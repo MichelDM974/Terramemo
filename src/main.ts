@@ -14,6 +14,7 @@ import { estNomProjection } from './map/projection';
 import { RelaisWebGL, type EtatRelais } from './map/relais-webgl';
 import { teintesDemo } from './map/teintes';
 import type { NomProjection, NomTerrain, Rendu, Transfo } from './map/types';
+import { REUNION, TERRAINS_LOCAUX } from './map/terrain';
 import { Mesures } from './mesure/mesures';
 import { panneauMesures } from './mesure/panneau';
 import type { Rapport } from './mesure/rapport';
@@ -51,7 +52,6 @@ import { remplirEssaiJ0, vueJouer, type VueJouer } from './vues/jouer';
 import { brancherRecherche } from './vues/recherche';
 import { vueSaisie } from './vues/saisie';
 import { vueConfidentialite } from './vues/confidentialite';
-import { vueCredits } from './vues/credits';
 import { creerSeances } from './vues/seance';
 import { apprendreLieu, lirePrefere } from './vues/apprendre-lieu';
 import { enregistrerServiceWorker, prendreMiseAJour } from './sw/enregistrer';
@@ -125,6 +125,8 @@ poserDrapeaux(params);
 /** Comptes montrés (⚙ › Compte, vue #compte) : en DEV, avec ?comptes, ou une fois ouverts au public (lot 8). */
 const COMPTES = comptesVisibles(params);
 const TEXTES_COMPTE = textes.compte;
+/** Les textes de l'attente de l'écran Crédits (chargé à la demande) : `textes` est masqué plus bas par les fichiers lus de la carte. */
+const TEXTES_CREDITS = textes.credits;
 const pRendu = params.get('rendu');
 const rendu: Rendu = pRendu === 'g' || pRendu === 'css' || pRendu === 'canvas' || pRendu === 'webgl' ? pRendu : RENDU_DEFAUT;
 const pProj = params.get('projection');
@@ -306,8 +308,11 @@ function poserLignes(): void {
   if (!terrains) return;
   const lignes = lignesDe(choixLignes, textes.lignes);
   terrains.monde.carte.lignes(lignes);
-  const ile = terrains.deja('reunion');
-  if (ile) ile.carte.lignes(lignesQuiCroisent(lignes, empriseDesLieux(ile.donnees.entites.map((e) => e.pays))));
+  // Chaque terrain local chargé : les lignes qui croisent son emprise.
+  for (const nom of TERRAINS_LOCAUX) {
+    const t = terrains.deja(nom);
+    if (t) t.carte.lignes(lignesQuiCroisent(lignes, empriseDesLieux(t.donnees.entites.map((e) => e.pays))));
+  }
 }
 
 // --- Vues, par l'ancre (décision « En-tête ») : la carte (l'accueil, où la
@@ -487,6 +492,8 @@ export interface Terramemo {
   terrain(): NomTerrain;
   /** La carte de l'île une fois chargée (rendu g, sans pastilles : pastilles [], dessin et webgl null). */
   ile: AideCarte | null;
+  /** La carte d'un terrain local une fois chargé, l'île comprise (la France du J6 : étude du J6, § 4.6) ; null avant. */
+  local(nom: NomTerrain): AideCarte | null;
   /**
    * Comptes (J1b) : état, claims du dernier jeton (S16) et erreurs brutes ;
    * null tant que le module n'est pas chargé (invité qui n'a pas ouvert #compte).
@@ -529,6 +536,8 @@ declare global {
 
 let pretOk!: () => void;
 let reposOk!: (p: number) => void;
+/** Les aides des terrains locaux chargés (window.terramemo.local). */
+const aidesLocales = new Map<NomTerrain, AideCarte>();
 window.terramemo = {
   version: VERSION,
   pret: new Promise<void>((ok) => (pretOk = ok)),
@@ -542,6 +551,7 @@ window.terramemo = {
   carte: null,
   terrain: () => terrains?.actif ?? 'monde',
   ile: null,
+  local: (nom) => aidesLocales.get(nom) ?? null,
   comptes: async () => {
     if (!comptesCharges) return null;
     try {
@@ -755,7 +765,10 @@ async function demarrer(): Promise<void> {
     hoteMonde: hote,
     surToucher,
     surCharge: (t) => {
-      window.terramemo.ile = aide(t.carte, t.carte.hote, t.jouables);
+      const a = aide(t.carte, t.carte.hote, t.jouables);
+      aidesLocales.set(t.nom, a);
+      // ile reste l'aide de l'île précisément (pilote) ; local(nom) sert tout terrain local.
+      if (t.nom === 'reunion') window.terramemo.ile = a;
       poserLignes();
     },
   });
@@ -876,7 +889,19 @@ async function demarrer(): Promise<void> {
   vues.set('quiz', quiz);
   vues.set('classement', vueGeneral(ctx, { retour, versCarte }));
   vues.set('saisie', vueSaisie(ctx, { versCarte }));
-  vues.set('credits', vueCredits(ctx, { retour, versCarte }));
+  // Crédits : un morceau chargé à la demande, ses textes avec lui (textes-credits.fr.json) ; rien au premier affichage.
+  const TC = TEXTES_CREDITS;
+  vues.set(
+    'credits',
+    vueALaDemande(
+      ctx,
+      'credits',
+      { titre: TC.titre, chargement: TC.chargement, echec: TC.echec, reessayer: TC.reessayer, retour: TC.retour },
+      () => import('./vues/credits').then(({ vueCredits }) => vueCredits(ctx, { retour, versCarte, dossierIle: REUNION.dossier })),
+      retour,
+      versCarte,
+    ),
+  );
   vues.set('confidentialite', vueConfidentialite(ctx, { retour, versCarte }));
   if (COMPTES) {
     const T = TEXTES_COMPTE;

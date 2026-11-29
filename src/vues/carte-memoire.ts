@@ -12,7 +12,7 @@
 import type { Memoire } from '../journal/memoire';
 import { estIdMer, IDS_MERS } from '../map/mers';
 import type { NomTerrain } from '../map/types';
-import { DOMAINES_JOUABLES, jouablesDu, type Domaine } from '../srs/fiches';
+import { aVoisins, DOMAINES_JOUABLES, jouablesDu, SANS_SILHOUETTE, SANS_VOISIN, type Domaine } from '../srs/fiches';
 import { maitrises, memoireEntite, seauxEntites, type Seau } from '../srs/planif';
 import { textesSujet } from './sujets';
 import { remplir, textes } from './textes';
@@ -87,7 +87,10 @@ export interface CarteMemoire {
   choisir(t: NomTerrain, d: Domaine): void;
   /** Le seau de chaque zone vue du terrain, dans le sujet montré (absente : jamais vue, elle garde --terre). */
   teintes(t: NomTerrain): Map<string, number> | null;
-  /** « 3/195 maîtrisés » sur `total` zones jouables, dans le sujet montré ; « 3/50 maîtrisées » pour les mers (leurs 50 zones, quel que soit `total`). */
+  /**
+   * « 3/195 maîtrisés » sur `total` zones jouables, dans le sujet montré ; « 3/50 maîtrisées » pour les mers (leurs 50 zones, quel que soit
+   * `total`) ; `total` moins les pays sans voisin pour les voisins (156), moins les micro-États pour les silhouettes (166).
+   */
   maitrises(t: NomTerrain, total: number): string | null;
   /**
    * « Vu 4 fois · revient dans 5 j », « Jamais vu » ; à partir de deux sujets
@@ -142,8 +145,9 @@ export function carteMemoire(m: Memoire, actif: () => boolean, o: OptionsCarteMe
     };
     // Une zone marine : sa mémoire des mers (« Vu 2 fois · revient demain »), quel que soit le sujet montré.
     if (estIdMer(id)) return jouables.includes('mers') ? [ligne('mers')] : null;
-    // Les sujets qui jouent cette zone : sur le monde, le pays, sa capitale, son drapeau ; les mers ont leurs propres zones.
-    const ici = jouablesDu(t, jouables).filter((x) => x !== 'mers');
+    // Les sujets qui jouent cette zone : sur le monde, le pays, sa capitale, son drapeau, ses voisins s'il en a (J4) ; les
+    // mers ont leurs propres zones.
+    const ici = jouablesDu(t, jouables).filter((x) => x !== 'mers' && (x !== 'voisins' || aVoisins(id)));
     // Un seul sujet : la ligne d'avant, telle quelle (celui de la zone, si le sujet montré est celui des mers).
     if (ici.length < 2) return [ligne(d === 'mers' ? (ici[0] ?? d) : d)];
     return ici.map((x) => {
@@ -171,7 +175,8 @@ export function carteMemoire(m: Memoire, actif: () => boolean, o: OptionsCarteMe
       if (!pret()) return null;
       // Les mers : leurs 50 zones, accordé à « mer » (textes.sujets.mers.memoire.maitrises) ; les autres sujets, le texte d'avant.
       if (sujet(t) === 'mers') return remplir((textesSujet('mers').memoire as { maitrises?: string }).maitrises ?? M.maitrises, { n: maitrises(seaux(t)), total: IDS_MERS.length });
-      return remplir(M.maitrises, { n: maitrises(seaux(t)), total });
+      const sans = sujet(t) === 'voisins' ? SANS_VOISIN.size : sujet(t) === 'silhouettes' ? SANS_SILHOUETTE.size : 0;
+      return remplir(M.maitrises, { n: maitrises(seaux(t)), total: total - sans });
     },
     detail(t, id, jouable) {
       return details(t, id, jouable)?.join(' · ') ?? null;
