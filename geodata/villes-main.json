@@ -15,7 +15,12 @@
       "raison": "doublon de New Delhi (capitale, retenue) : le territoire de Delhi contient New Delhi, leurs points sont à 5 km ; garder les deux rendrait l'une ou l'autre fausse au doigt (D610)"
     }
   },
-  "noms": {},
+  "noms": {
+    "Q1874": {
+      "nom": "Odessa",
+      "raison": "graphie française usuelle, titre de l'article de la Wikipédia en français ; « Odesa », la translittération de l'ukrainien, est le libellé de Wikidata (gardé en alias)"
+    }
+  },
   "alias": {
     "Q1156": {
       "alias": [
@@ -43,9 +48,9 @@
     },
     "Q1874": {
       "alias": [
-        "Odessa"
+        "Odesa"
       ],
-      "raison": "graphie française usuelle jusqu'en 2022 ; « Odesa », la translittération de l'ukrainien, est le libellé de Wikidata"
+      "raison": "translittération de l'ukrainien, libellé de Wikidata, de plus en plus courante depuis 2022 ; le nom affiché reste « Odessa » (noms)"
     },
     "Q36036": {
       "alias": [

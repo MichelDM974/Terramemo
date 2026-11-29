@@ -4,7 +4,7 @@
 
 Rien n'est visible dans l'appli : les deux fichiers ne sont lus par aucun écran avant le lot 4b (exercices, carte de la mémoire, recherche). Ce qu'on te demande : **relire la liste** (D608 : « liste montrée avant les épreuves ») et trancher les questions ci-dessous ; un échange se fait dans `geodata/villes-main.json` (ajouts, retraits, une raison par ligne), puis le build refait la liste et cette fiche.
 
-**La règle (D608 a, que tu as retenue).** Le vivier : les lieux habités de Wikidata d'au moins 100 000 habitants et 90 Wikipédias, plus toutes les capitales des pays et des territoires (931 villes rattachées). Chacune a un **rang combiné**, celui du quiz (D48 b) : la moyenne de son rang par nombre de Wikipédias et de son rang par vues de la Wikipédia en français sur 12 mois. On prend les 200 premières, **au plus 6 par pays**, puis chaque continent est porté à **10 villes au moins** (la suivante du continent entre, la moins connue d'un continent qui en a plus sort). Le pays et le continent sont ceux du **rattachement calculé** (D622 a) : l'entité de la carte dont le tracé de fait contient le point (ou à moins de 25 km de sa côte) ; le pays de Wikidata (P17) ne sert qu'à vérifier.
+**La règle (D608 a, que tu as retenue).** Le vivier : les lieux habités de Wikidata d'au moins 100 000 habitants et 90 Wikipédias, plus toutes les capitales des pays et des territoires (931 villes rattachées). Chacune a un **rang combiné**, celui du quiz (D48 b) : la moyenne de son rang par nombre de Wikipédias et de son rang par vues de la Wikipédia en français sur 12 mois. On prend les 200 premières, **au plus 6 par pays**, puis chaque continent est porté à **10 villes au moins** (la suivante du continent entre, la moins connue d'un continent qui en a plus sort). Le pays et le continent sont ceux du **rattachement calculé** (D622 a) : l'entité de la carte dont le tracé de fait contient le point (ou à moins de 25 km de sa côte) ; le pays de Wikidata (P17) ne sert qu'à vérifier. Les villes de Taïwan et du Kosovo suivent le paquet optionnel, en plus des 200 : leur capitale toujours (D622 a nomme Taipei et Pristina), une autre si son rang passe la coupe du rang (place 250, la moins connue des villes prises par le rang, avant les planchers).
 
 **Le résultat.** 200 villes (et 2 du paquet optionnel), dont 114 capitales de pays et 3 capitales de territoires : Europe 85, Amérique du Nord 14, Amérique du Sud 11, Afrique 29, Asie 51, Océanie 10. 8 pays ont leurs 6 villes (Allemagne, Australie, Espagne, États-Unis, France, Italie, Royaume-Uni, Russie). Le plancher a fait entrer Auckland, Adélaïde, Papeete, Port Moresby, et sortir La Havane, Wrocław, Windhoek, Almaty.
 
@@ -19,12 +19,14 @@ Rien n'est visible dans l'appli : les deux fichiers ne sont lus par aucun écran
 7. **Les villes-États et les items qui sont un pays ou un territoire** (Singapour, Monaco, Hong Kong, Macao, Gibraltar). Leur rang est celui de l'article du pays ou du territoire, très lu : Monaco est 2e, Singapour 3e. La Cité du Vatican est retirée (tableau 3 : son point est dans Rome). Recommandation : **les garder** : ce sont des villes qu'on place, et leur rang au quiz facile est juste.
 8. **Les noms.** Une capitale garde son nom de l'exercice des capitales ; les autres prennent le libellé français de Wikidata, sauf une ligne de `noms`. Les alias (tableau 3) sont ceux de la recherche (Mumbai pour Bombay). En vois-tu un faux ou un manquant ? Recommandation : **ceux proposés**.
 9. **La part de l'Europe (85 villes sur 200).** Les vues de la Wikipédia en français tirent vers l'Europe, la France et l'Afrique francophone (vues sur 12 mois : Bamako 83 978, Lagos 71 246 ; Ouagadougou 61 154, Nairobi 37 593). C'est le public de l'appli ; un plancher plus haut (15 par continent) donnerait plus d'Amérique du Sud et d'Océanie. Recommandation : **garder 10** : les villes que l'Océanie ou l'Amérique du Sud gagneraient (tableau 2) sont peu connues d'un Français.
+10. **Les villes contestées restées dehors (12, tableau 7 ; les mieux classées : Sébastopol (place 278), Donetsk (place 441), Diego Garcia (place 512), Laâyoune (place 549), Tiraspol (place 656)).** Le § 4.6 proposait Sébastopol et Laâyoune ; le rang les laisse dehors. En faire entrer une, avec son texte affiché ? Recommandation : **non pour la première version** ; Sébastopol seulement si tu le veux, avec le texte du § 4.6 (« Crimée, tenue par la Russie, revendiquée par l'Ukraine »).
 
 ## Comment corriger
 
 - Une ville en plus ou en moins : `geodata/villes-main.json`, `ajouts` ou `retraits` (Qid, nom, raison), puis `npm run wikidata -- --villes` pour un ajout hors du vivier, et `npm run geodata -- --seulement villes`. Un ajout prend la place de la moins connue ; il compte dans les 6 de son pays.
 - Un nom ou un alias : `noms`, `alias` de la même table (une capitale garde le nom de `public/geo/capitales.fr.json`, qu'on corrige dans `geodata/capitales-main.json`).
 - Le texte d'une ville contestée : `geodata/villes-contestees.json` (`affiche`, `raison`).
+- Un nouvel extrait (des vues plus récentes) : `npm run wikidata -- --villes --frais`, qui vide le cache `geodata/raw/wikidata-villes/` (≈ 70 min de vues) ; sans `--frais`, l'extrait est refait depuis le cache, à la même date.
 - Les nombres de la règle : `CIBLE`, `PLAFOND_PAYS`, `PLANCHER_CONTINENT` de `geodata/villes.mjs` ; la liste figée de `tests/donnees-villes.test.ts` est à refaire avec (elle fait échouer la CI tant que la nouvelle liste n'est pas relue).
 
 Colonnes : **combiné**, le rang combiné (moyenne des deux rangs ; plus petit = plus connu) ; **place**, la place dans le vivier par ce rang ; **Wikipédias**, le nombre d'articles ; **vues**, celles de l'article de la Wikipédia en français sur 12 mois. **Rattachement** : le nom du pays de la carte ; un * marque le texte d'une ville de la table des contestées (tableau 4), affiché à la place. **Habitants** : la déclaration la plus récente du meilleur rang de Wikidata, et son année (la ville, ou la commune, ou la municipalité selon l'item : Chongqing compte toute sa municipalité).
@@ -102,7 +104,7 @@ Colonnes : **combiné**, le rang combiné (moyenne des deux rangs ; plus petit =
 | 137 | Kaliningrad | Russie | 488 690 (2025) |  | 203 | 158 | 134 | 118 003 |
 | 138 | Minsk | Biélorussie | 1 995 091 (2026) | capitale | 206,5 | 159 | 200 | 37 423 |
 | 141 | Volgograd | Russie | 1 012 219 (2025) |  | 207,5 | 162 | 140 | 81 674 |
-| 144 | Odesa | Ukraine | 1 010 537 (2022) |  | 211 | 165 | 151 | 54 362 |
+| 144 | Odessa | Ukraine | 1 010 537 (2022) |  | 211 | 165 | 151 | 54 362 |
 | 149 | Malaga | Espagne | 599 063 (2025) |  | 215 | 172 | 128 | 138 233 |
 | 152 | Lviv | Ukraine | 717 273 (2022) |  | 219 | 177 | 153 | 49 632 |
 | 153 | Thessalonique | Grèce | 309 617 (2021) |  | 219,5 | 178 | 135 | 86 303 |
@@ -367,11 +369,12 @@ Les suivantes du rang combiné dans chaque continent, avec ce qui les laisse deh
 
 | Ville | Qid | Nom ou alias | Raison |
 |---|---|---|---|
+| Odesa | Q1874 | nom : Odessa | graphie française usuelle, titre de l'article de la Wikipédia en français ; « Odesa », la translittération de l'ukrainien, est le libellé de Wikidata (gardé en alias) |
 | Bombay | Q1156 | alias : Mumbai | nom officiel depuis 1995, d'usage en anglais et de plus en plus en français (étude J4, § 4.1) |
 | Canton | Q16572 | alias : Guangzhou | nom en pinyin, celui des cartes et de l'anglais (étude J4, § 4.1) |
 | Calcutta | Q1348 | alias : Kolkata | nom officiel depuis 2001, d'usage en anglais |
 | Hô Chi Minh-Ville | Q1854 | alias : Saïgon | ancien nom, toujours courant en français (Wikipédia en français, « Hô Chi Minh-Ville ») |
-| Odesa | Q1874 | alias : Odessa | graphie française usuelle jusqu'en 2022 ; « Odesa », la translittération de l'ukrainien, est le libellé de Wikidata |
+| Odessa | Q1874 | alias : Odesa | translittération de l'ukrainien, libellé de Wikidata, de plus en plus courante depuis 2022 ; le nom affiché reste « Odessa » (noms) |
 | Lviv | Q36036 | alias : Lvov, Lemberg | noms russe et allemand, courants dans les textes d'histoire en français |
 | Thessalonique | Q17151 | alias : Salonique | nom français traditionnel (Wikipédia en français, « Thessalonique ») |
 | Francfort-sur-le-Main | Q1794 | alias : Francfort | forme courte usuelle en français |
@@ -411,3 +414,22 @@ Au lot 4b, Trouver est juste si la ville demandée est à 100 km au plus du doig
 Pour information : la règle ne prend pas toutes les capitales (D608 les comprend dans le vivier, pas dans la liste).
 
 Accra (Ghana), Achgabat (Turkménistan), Amman (Jordanie), Apia (Samoa), Asmara (Érythrée), Asuncion (Paraguay), Bandar Seri Begawan (Brunei), Banjul (Gambie), Basseterre (Saint-Christophe-et-Niévès), Belmopan (Belize), Bichkek (Kirghizstan), Bissau (Guinée-Bissau), Bridgetown (Barbade), Castries (Sainte-Lucie), Cité du Vatican (État de la Cité du Vatican), Ciudad de la Paz (Guinée équatoriale), Dili (Timor oriental), Djibouti (Djibouti), Djouba (Soudan du Sud), Dodoma (Tanzanie), Douchanbé (Tadjikistan), Freetown (Sierra Leone), Funafuti (Tuvalu), Gaborone (Botswana), Georgetown (Guyana), Gitega (Burundi), Guatemala (Guatemala), Harare (Zimbabwe), Honiara (Îles Salomon), Jérusalem-Est (Palestine), Khartoum (Soudan), Kigali (Rwanda), Kingston (Jamaïque), Kingstown (Saint-Vincent-et-les Grenadines), Koweït (Koweït), La Havane (Cuba), Lilongwe (Malawi), Lomé (Togo), Lusaka (Zambie), Majuro (Îles Marshall), Malé (Maldives), Managua (Nicaragua), Manama (Bahreïn), Maputo (Mozambique), Mascate (Oman), Maseru (Lesotho), Mbabane (Eswatini), Mogadiscio (Somalie), Monrovia (Liberia), Moroni (Comores), Nassau (Bahamas), Naypyidaw (Myanmar (Birmanie)), Ngerulmud (Palaos), Niamey (Niger), Nouakchott (Mauritanie), Nukuʻalofa (Tonga), Palikir (Micronésie), Panama (Panama), Paramaribo (Suriname), Podgorica (Monténégro), Port-au-Prince (Haïti), Port-d'Espagne (Trinité-et-Tobago), Port-Louis (Maurice), Port-Vila (Vanuatu), Porto-Novo (Bénin), Praia (Cap-Vert), Roseau (Dominique), Saint John's (Antigua-et-Barbuda), Saint-Domingue (République dominicaine), Saint-Georges (Grenade), Saint-Marin (Saint-Marin), San José (Costa Rica), San Salvador (Salvador), Sanaa (Yémen), São Tomé (Sao Tomé-et-Principe), Sri Jayawardenapura Kotte (Sri Lanka), Suva (Fidji), Tarawa-Sud (Kiribati), Tegucigalpa (Honduras), Thimphou (Bhoutan), Tripoli (Libye), Vaduz (Liechtenstein), Victoria (Seychelles), Vientiane (Laos), Windhoek (Namibie), Yaren (Nauru).
+
+## 7. Les villes du vivier en zone contestée, restées dehors
+
+Les candidates du § 4.6 de l'étude (« à confirmer sur la liste du lot 4a ») et les autres villes du vivier dont le point tombe dans une zone hachurée ou une entité contestée, que le rang laisse dehors (les capitales des territoires n'y sont pas : question 3). En faire entrer une demande un ajout (`geodata/villes-main.json`) **et** une ligne de la table des contestées, avec son texte affiché. Famagouste, Nicosie-Nord ne sont pas au vivier (sous ses seuils).
+
+| Ville | Tracé de fait | Zone hachurée | P17 (Wikidata) | Texte du § 4.6 | Combiné | Place | Wikipédias | Vues |
+|---|---|---|---|---|---|---|---|---|
+| Sébastopol | Russie (RUS, jouable) | Crimée (NE_B89) | Ukraine | « Crimée, tenue par la Russie, revendiquée par l'Ukraine » | 310 | 278 | 128 | 48 068 |
+| Donetsk | Ukraine (UKR, jouable) | République populaire de Donetsk (NE_C02) | Ukraine | — | 445 | 441 | 131 | 21 610 |
+| Diego Garcia | Territoire britannique de l’océan Indien (IOT, territoire) | Base de Diego Garcia (NE_B44) | Royaume-Uni | — | 494,5 | 512 | 69 | 131 215 |
+| Laâyoune | Maroc (MAR, jouable) | Sahara occidental (administré par le Maroc) (NE_B19) | Maroc, Q40362 | « Sahara occidental, statut contesté » | 525 | 549 | 100 | 33 242 |
+| Tiraspol | Moldavie (MDA, jouable) | Transnistrie (NE_B36) | Moldavie, Q907112 | — | 611 | 656 | 98 | 22 954 |
+| Louhansk | Ukraine (UKR, jouable) | République populaire de Louhansk (NE_C03) | Russie, Ukraine | — | 652 | 691 | 113 | 8 121 |
+| Simferopol | Russie (RUS, jouable) | Crimée (NE_B89) | Ukraine | — | 705,5 | 744 | 106 | 7 504 |
+| Hargeisa | Somaliland (NE_SOL, conteste) | — | Somaliland | — | 731 | 771 | 92 | 16 131 |
+| Jérusalem-Est | Israël (ISR, jouable) | Jérusalem Est (NE_B98) | État de Palestine | — | 744,5 | 782 | 74 | 19 133 |
+| Port Stanley | Îles Malouines (FLK, territoire) | Malouines (zone revendiquée par l’Argentine) (NE_B12) | îles Malouines | — | 755 | 796 | 86 | 17 785 |
+| Grytviken | Géorgie du Sud-et-les Îles Sandwich du Sud (SGS, territoire) | Île de Géorgie du Sud (NE_B32) | Royaume-Uni, Argentine | — | 887 | 916 | 56 | 6 156 |
+| King Edward Point | Géorgie du Sud-et-les Îles Sandwich du Sud (SGS, territoire) | Île de Géorgie du Sud (NE_B32) | Royaume-Uni | — | 922 | 929 | 51 | 2 208 |

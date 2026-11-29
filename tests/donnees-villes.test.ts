@@ -203,7 +203,7 @@ const LISTE: string[] = [
   "Q914 Volgograd",
   "Q1335 Montevideo",
   "Q16572 Canton",
-  "Q1874 Odesa",
+  "Q1874 Odessa",
   "Q3037 Katmandou",
   "Q1867 Taipei",
   "Q2145 Québec",
@@ -387,13 +387,51 @@ describe('rattachement calculé sur le tracé de fait (D622 a, le test de S38)',
     expect(villes.find((v) => v.q === 'Q25270')?.pays).toBe('XKX');
   });
 
-  it('aucune ville de la table dans le plafond d’un pays : avec elles, un pays pourrait dépasser 6', () => {
-    // Le plafond se compte sans elles (D622 a) : une ville de la table rattachée à un pays au
-    // plafond (Jérusalem, Donetsk…) ne lui retire pas une place.
-    const n = new Map<string, number>();
-    for (const v of villes) if (!v.x) n.set(v.pays, (n.get(v.pays) ?? 0) + 1);
-    for (const v of villes.filter((x) => x.x)) expect((n.get(v.pays) ?? 0) <= 6, v.q).toBe(true);
-  });
+});
+
+describe('la règle, rejouée sur les données (calculer de geodata/villes.mjs)', () => {
+  type Pool = { q: string; entite: string | null; statut: string | null; place?: number; plancher?: boolean; sortiePourPlancher?: string; capitalePaquet?: boolean };
+  type R = { liste: string[]; pool: Map<string, Pool>; coupe: number; fautes: string[] };
+  type D = { contestees: { villes: Record<string, LigneTable> }; main: Record<string, Record<string, unknown>> };
+  // Import dynamique sans types : les modules sont en JavaScript, sans déclaration.
+  // Lu et calculé une fois pour les deux tests (≈ 2 s chacun sur un PC chargé).
+  let lu: Promise<{ d: D; calculer: (d: D) => R; r: R }> | undefined;
+  const charger = () =>
+    (lu ??= (async () => {
+      const m = (await import('../geodata/villes.mjs' as string)) as { lireDonnees: (racine: string) => Promise<{ d: D }>; calculer: (d: D) => R };
+      const { d } = await m.lireDonnees('.');
+      return { d, calculer: m.calculer, r: m.calculer(d) };
+    })());
+
+  it('une ville de la table ne prend pas de place dans le plafond de son pays (D622 a)', async () => {
+    // La France est au plafond. Une de ses six villes (la 2e, Paris mise à part), mise dans la
+    // table, libère sa place : la 7e française par le rang entre, sans qu'aucune des six sorte.
+    // Comptée dans le plafond, elle laisserait la 7e dehors.
+    const { d, calculer, r } = await charger();
+    const francaises = r.liste.filter((q) => r.pool.get(q)!.entite === 'FRA');
+    expect(francaises).toHaveLength(6);
+    const septieme = [...r.pool.values()].filter((p) => p.entite === 'FRA' && p.place && !r.liste.includes(p.q)).sort((a, b) => a.place! - b.place!)[0]!;
+    expect(septieme.place!).toBeLessThan(r.coupe + 1); // dehors par le plafond, pas par le rang
+    const marquee = francaises[1]!;
+    const d2 = { ...d, contestees: { villes: { ...d.contestees.villes, [marquee]: { nom: 'essai', entite: 'FRA', zone: null, affiche: 'essai', raison: 'essai' } } } };
+    const r2 = calculer(d2);
+    expect(r2.fautes).toEqual([]);
+    expect(francaises.filter((q) => !r2.liste.includes(q))).toEqual([]);
+    expect(r2.liste).toContain(septieme.q);
+  }, 30_000);
+
+  it('la coupe du paquet optionnel est celle du rang, avant les planchers ; sa capitale entre avec lui', async () => {
+    const { r } = await charger();
+    // Prises par le rang : les retenues hors planchers et paquet, et celles que les planchers ont fait sortir.
+    const parRang = [...r.pool.values()].filter((p) => (r.liste.includes(p.q) && !p.plancher && p.statut !== 'optionnel') || p.sortiePourPlancher);
+    expect(r.coupe + 1).toBe(Math.max(...parRang.map((p) => p.place!)));
+    expect(r.liste.filter((q) => r.pool.get(q)!.plancher).every((q) => r.pool.get(q)!.place! > r.coupe + 1)).toBe(true);
+    for (const q of r.liste.filter((x) => r.pool.get(x)!.statut === 'optionnel')) {
+      const p = r.pool.get(q)!;
+      expect(p.capitalePaquet || p.place! <= r.coupe + 1, q).toBe(true);
+    }
+    expect(r.pool.get('Q25270')!.capitalePaquet).toBe(true); // Pristina, capitale du Kosovo
+  }, 30_000);
 });
 
 describe('fichiers, sources et reproduction', () => {
@@ -403,7 +441,15 @@ describe('fichiers, sources et reproduction', () => {
 
   it('aucun module de l’appli ne lit encore les villes (lot 4b) : rien de visible', () => {
     const fichiers = readdirSync('src', { recursive: true }).map(String).filter((f) => /\.(ts|js|json)$/.test(f));
-    for (const f of fichiers) expect(readFileSync(join('src', f), 'utf8'), f).not.toMatch(/villes(\.fr)?\.json/);
+    for (const f of fichiers) {
+      const code = readFileSync(join('src', f), 'utf8');
+      expect(code, f).not.toMatch(/villes(\.fr)?\.json/);
+      // Aucun chemin de /geo/ construit (concaténé ou gabarit) : la recherche ci-dessus suffit.
+      expect(code, f).not.toMatch(/geo\/['"`]\s*\+|geo\/\$\{/);
+    }
+    // Ni préchargé par la page ni par le service worker (src/sw/construction.ts) à la première visite.
+    expect(readFileSync('index.html', 'utf8')).not.toMatch(/villes/);
+    expect(readFileSync('src/sw/construction.ts', 'utf8')).toMatch(/EN_PLUS_PREMIERE_VISITE = \['\/geo\/monde-leger\.topo\.json'\];/);
   });
 
   it('le vivier garde les villes dont la seule classe est la commune ou la municipalité de leur pays', () => {
@@ -444,5 +490,5 @@ describe('fichiers, sources et reproduction', () => {
     expect(r.fichiers['villes.fr.json']).toBe(texteFr);
     for (const x of r.relectures) expect(x.texte, x.chemin).toBe(readFileSync(x.chemin, 'utf8'));
     expect(JSON.stringify(o.fusionnerPartie(sources, r), null, 2) + '\n').toBe(readFileSync('public/geo/sources.json', 'utf8'));
-  });
+  }, 30_000);
 });

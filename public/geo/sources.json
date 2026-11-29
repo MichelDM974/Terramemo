@@ -577,8 +577,8 @@
       "geodata/fiches-mers.mjs": "83ed264a066a6bd6056bcff2b57ef5c6bc89bbc1e21b04c91c0000b663fbc8c3",
       "geodata/mers-affectations.json": "ea5f958e79ecf206e4d35c6bc7c464df623bfe7974e05806ab8add8e4270d416",
       "geodata/fiches-communes.mjs": "1aaff44ab835b56bec7816cd7a5ea36012ff314e0c34ed92413a77579d80b169",
-      "geodata/villes.mjs": "caa0db2cd6e0ceb4e51be1f52fa076fd35f5fc8746d0e9f4c17888e47f1655c5",
-      "geodata/villes-main.json": "188d093702e2a5f08dae6bfc6a0bb388f00b1d3b8b495491b9683f62ac13e4da",
+      "geodata/villes.mjs": "e23f4fb60721f1055da428193ee5ad865b4731f7e022a67134cf30faebb57a0f",
+      "geodata/villes-main.json": "1ec690298880b8619451382ee41433d4b59901be3c5bbfc80acfa9335057adfb",
       "geodata/villes-contestees.json": "5077f699a332f15bf096e7296e2c5bb4995c50ee8bc72ca5221da4257cf7566e"
     },
     "superficies": "aire de la géométrie Natural Earth de fait, pas une superficie officielle (Monaco ×9, Chypre sans le Nord, Maroc avec le Sahara occidental) : géodésique, d3-geo geoArea × R², R = 6371.0088 km, sur la géométrie non simplifiée",

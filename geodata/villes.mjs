@@ -30,8 +30,9 @@
 // PLAFOND_PAYS par pays ; puis chaque continent porté à PLANCHER_CONTINENT, en retirant la
 // moins connue d'un continent qui en a plus. Le pays et le continent sont ceux du
 // rattachement calculé (D622 a) ; P17 ne sert qu'à vérifier. Les villes des entités du
-// paquet optionnel (Taïwan, Kosovo) suivent le paquet : hors du compte de CIBLE, gardées si
-// leur rang passe la coupe.
+// paquet optionnel (Taïwan, Kosovo) suivent le paquet, hors du compte de CIBLE : leur
+// capitale toujours (D622 a nomme Taipei et Pristina), une autre si son rang passe la coupe
+// du rang (la place de la moins connue des villes prises par le rang, avant les planchers).
 // Échoue (exception) si l'extrait et les tables ne s'accordent plus : une ligne qui ne
 // s'applique plus, une ville retenue sans rattachement, hors d'un pays jouable ou dans une
 // zone hachurée sans ligne de la table, dont P17 ne nomme pas son entité sans ligne de la
@@ -226,6 +227,9 @@ export function calculer(d) {
     if (pris.has(c.id) || optionnelle(c.id) || !CONTINENTS.includes(pool.get(c.id).continent)) continue;
     if (place(c.id)) prendre(c.id);
   }
+  // La coupe du rang : la place de la moins connue des villes prises par le rang seul (avant
+  // les planchers, qui font entrer des villes bien plus bas, et sans les ajouts).
+  const coupe = Math.max(-1, ...[...pris].filter((q) => !ajouts.has(q)).map((q) => position.get(q)));
   // Les planchers : la prochaine du continent qui manque entre, la moins connue d'un continent qui a de quoi sort.
   for (const k of CONTINENTS) {
     while ((parContinent.get(k) ?? 0) < PLANCHER_CONTINENT) {
@@ -245,9 +249,15 @@ export function calculer(d) {
       pool.get(entre.id).plancher = true;
     }
   }
-  // Le paquet optionnel : ses villes gardées si leur rang passe la coupe (la moins connue des retenues).
-  const coupe = Math.max(...[...pris].map((q) => position.get(q)));
-  for (const c of ordre) if (optionnelle(c.id) && position.get(c.id) <= coupe) prendre(c.id);
+  // Le paquet optionnel (D622 a : « Taipei et Pristina avec le paquet optionnel ») : la
+  // capitale d'une de ses entités entre avec lui, comme les capitales de l'exercice des
+  // capitales ; une autre de ses villes, si son rang passe la coupe du rang.
+  for (const c of ordre) {
+    if (!optionnelle(c.id)) continue;
+    if (capitales.get(c.id) === pool.get(c.id).entite) pool.get(c.id).capitalePaquet = true;
+    else if (position.get(c.id) > coupe) continue;
+    prendre(c.id);
+  }
 
   const liste = [...pris].sort((a, b) => position.get(a) - position.get(b));
 
@@ -390,7 +400,7 @@ export function relecture(r, d) {
     '',
     `Rien n'est visible dans l'appli : les deux fichiers ne sont lus par aucun écran avant le lot 4b (exercices, carte de la mémoire, recherche). Ce qu'on te demande : **relire la liste** (D608 : « liste montrée avant les épreuves ») et trancher les questions ci-dessous ; un échange se fait dans \`geodata/villes-main.json\` (ajouts, retraits, une raison par ligne), puis le build refait la liste et cette fiche.`,
     '',
-    `**La règle (D608 a, que tu as retenue).** Le vivier : les lieux habités de Wikidata d'au moins ${entier(d.extrait.vivier.habitants)} habitants et ${d.extrait.vivier.wikipedias} Wikipédias, plus toutes les capitales des pays et des territoires (${r.ordre.length} villes rattachées). Chacune a un **rang combiné**, celui du quiz (D48 b) : la moyenne de son rang par nombre de Wikipédias et de son rang par vues de la Wikipédia en français sur 12 mois. On prend les ${CIBLE} premières, **au plus ${PLAFOND_PAYS} par pays**, puis chaque continent est porté à **${PLANCHER_CONTINENT} villes au moins** (la suivante du continent entre, la moins connue d'un continent qui en a plus sort). Le pays et le continent sont ceux du **rattachement calculé** (D622 a) : l'entité de la carte dont le tracé de fait contient le point (ou à moins de ${COTE_KM} km de sa côte) ; le pays de Wikidata (P17) ne sert qu'à vérifier.`,
+    `**La règle (D608 a, que tu as retenue).** Le vivier : les lieux habités de Wikidata d'au moins ${entier(d.extrait.vivier.habitants)} habitants et ${d.extrait.vivier.wikipedias} Wikipédias, plus toutes les capitales des pays et des territoires (${r.ordre.length} villes rattachées). Chacune a un **rang combiné**, celui du quiz (D48 b) : la moyenne de son rang par nombre de Wikipédias et de son rang par vues de la Wikipédia en français sur 12 mois. On prend les ${CIBLE} premières, **au plus ${PLAFOND_PAYS} par pays**, puis chaque continent est porté à **${PLANCHER_CONTINENT} villes au moins** (la suivante du continent entre, la moins connue d'un continent qui en a plus sort). Le pays et le continent sont ceux du **rattachement calculé** (D622 a) : l'entité de la carte dont le tracé de fait contient le point (ou à moins de ${COTE_KM} km de sa côte) ; le pays de Wikidata (P17) ne sert qu'à vérifier. Les villes de Taïwan et du Kosovo suivent le paquet optionnel, en plus des ${CIBLE} : leur capitale toujours (D622 a nomme Taipei et Pristina), une autre si son rang passe la coupe du rang (place ${r.coupe + 1}, la moins connue des villes prises par le rang, avant les planchers).`,
     '',
     `**Le résultat.** ${nombre} villes${r.liste.length > nombre ? ` (et ${r.liste.length - nombre} du paquet optionnel)` : ''}, dont ${nCap} capitales de pays et ${nTer} capitales de territoires : ${CONTINENTS.map((k) => `${NOMS_CONTINENTS[k]} ${parK(k).filter((q) => r.pool.get(q).statut !== 'optionnel').length}`).join(', ')}. ${pleins.length} pays ont leurs ${PLAFOND_PAYS} villes (${pleins.map(nomPays).join(', ')}). ${plancher.length ? `Le plancher a fait entrer ${plancher.map(nom).join(', ')}${sorties.length ? `, et sortir ${sorties.map((p) => nom(p.q)).join(', ')}` : ''}.` : 'Le plancher n\'a rien changé : chaque continent a ses 10 villes par le rang seul.'}`,
     '',
@@ -403,6 +413,7 @@ export function relecture(r, d) {
     `- Une ville en plus ou en moins : \`geodata/villes-main.json\`, \`ajouts\` ou \`retraits\` (Qid, nom, raison), puis \`npm run wikidata -- --villes\` pour un ajout hors du vivier, et \`npm run geodata -- --seulement villes\`. Un ajout prend la place de la moins connue ; il compte dans les ${PLAFOND_PAYS} de son pays.`,
     '- Un nom ou un alias : `noms`, `alias` de la même table (une capitale garde le nom de `public/geo/capitales.fr.json`, qu\'on corrige dans `geodata/capitales-main.json`).',
     `- Le texte d'une ville contestée : \`geodata/villes-contestees.json\` (\`affiche\`, \`raison\`).`,
+    `- Un nouvel extrait (des vues plus récentes) : \`npm run wikidata -- --villes --frais\`, qui vide le cache \`geodata/raw/wikidata-villes/\` (≈ 70 min de vues) ; sans \`--frais\`, l'extrait est refait depuis le cache, à la même date.`,
     `- Les nombres de la règle : \`CIBLE\`, \`PLAFOND_PAYS\`, \`PLANCHER_CONTINENT\` de \`geodata/villes.mjs\` ; la liste figée de \`tests/donnees-villes.test.ts\` est à refaire avec (elle fait échouer la CI tant que la nouvelle liste n'est pas relue).`,
     '',
     `Colonnes : **combiné**, le rang combiné (moyenne des deux rangs ; plus petit = plus connu) ; **place**, la place dans le vivier par ce rang ; **Wikipédias**, le nombre d'articles ; **vues**, celles de l'article de la Wikipédia en français sur 12 mois. **Rattachement** : le nom du pays de la carte ; un * marque le texte d'une ville de la table des contestées (tableau 4), affiché à la place. **Habitants** : la déclaration la plus récente du meilleur rang de Wikidata, et son année (la ville, ou la commune, ou la municipalité selon l'item : Chongqing compte toute sa municipalité).`,
@@ -453,7 +464,30 @@ export function relecture(r, d) {
     L.push('', `## 6. Les ${capitalesHors.length} capitales de pays jouables hors de la liste`, '', 'Pour information : la règle ne prend pas toutes les capitales (D608 les comprend dans le vivier, pas dans la liste).', '');
     L.push(capitalesHors.map((l) => `${d.capitalesFr.noms[l.c[0].q] ?? l.c[0].q} (${nomPays(l.pays)})`).sort((a, b) => a.localeCompare(b, 'fr')).join(', ') + '.');
   }
+  const dehors = contesteesDehors(r);
+  L.push('', `## 7. Les villes du vivier en zone contestée, restées dehors`, '', `Les candidates du § 4.6 de l'étude (« à confirmer sur la liste du lot 4a ») et les autres villes du vivier dont le point tombe dans une zone hachurée ou une entité contestée, que le rang laisse dehors (les capitales des territoires n'y sont pas : question 3). En faire entrer une demande un ajout (\`geodata/villes-main.json\`) **et** une ligne de la table des contestées, avec son texte affiché. ${CANDIDATES_ABSENTES.join(', ')} ne sont pas au vivier (sous ses seuils).`, '', '| Ville | Tracé de fait | Zone hachurée | P17 (Wikidata) | Texte du § 4.6 | Combiné | Place | Wikipédias | Vues |', '|---|---|---|---|---|---|---|---|---|');
+  for (const p of dehors) L.push(`| ${villes[p.q].fr ?? p.q} | ${nomPays(p.entite)} (${p.entite}, ${p.statut}) | ${p.zone ? `${nomPays(p.zone)} (${p.zone})` : '—'} | ${villes[p.q].p17.map((x) => d.libellesItems[x] ?? x).join(', ') || '—'} | ${CANDIDATES_46[p.q] ? `« ${CANDIDATES_46[p.q]} »` : '—'} | ${mesure(p.q)} |`);
   return `${L.join('\n')}\n`;
+}
+
+/**
+ * Les candidates contestées du § 4.6 de l'étude, avec le texte qu'il propose (Taipei et
+ * Pristina, du paquet optionnel, sont dans la table).
+ */
+export const CANDIDATES_46 = {
+  Q7525: "Crimée, tenue par la Russie, revendiquée par l'Ukraine",
+  Q47837: 'Sahara occidental, statut contesté',
+};
+/** Les candidates du § 4.6 absentes du vivier. */
+export const CANDIDATES_ABSENTES = ['Famagouste', 'Nicosie-Nord'];
+
+/**
+ * Les villes du vivier hors de la liste en zone hachurée ou dans une entité contestée (D622 a),
+ * par rang ; les capitales des territoires, sans zone, n'y sont pas (question 3, tableau 6
+ * de la fiche des territoires).
+ */
+export function contesteesDehors(r) {
+  return [...r.pool.values()].filter((p) => p.entite && p.place && !r.liste.includes(p.q) && (p.zone !== null || p.statut === 'conteste')).sort((a, b) => a.place - b.place);
 }
 
 /** Les questions de la fiche, numérotées, chacune avec sa recommandation (écrites à la main, chiffres du build). */
@@ -464,6 +498,7 @@ function QUESTIONS(r, d, { nom, nomPays, proches, capitalesHors, pleins }) {
   const contest = table.filter((q) => r.pool.get(q).statut !== 'territoire' && r.pool.get(q).statut !== 'optionnel');
   const opt = table.filter((q) => r.pool.get(q).statut === 'optionnel');
   const tres = proches.filter((p) => p[2] < 25);
+  const dehors = contesteesDehors(r);
   return [
     `1. **La liste (D608).** ${r.liste.length} villes au tableau 1, et les ${SOUS_LA_COUPE} suivantes de chaque continent au tableau 2. Faut-il en échanger (une ville du tableau 2 pour une du tableau 1, du même continent) ? Recommandation : **la garder telle quelle** pour la première version, sauf une ville qui te paraît inconnue d'un Français moyen ; le niveau facile du quiz (lot 4b) prendra de toute façon les plus connues.`,
     `2. **Les plafonds et les planchers.** ${pleins.length} pays sont au plafond de ${PLAFOND_PAYS} (${pleins.map(nomPays).join(', ')}) ; ${PLANCHER_CONTINENT} par continent. Recommandation : **les garder** (D608) ; ils évitent une liste faite de villes chinoises, américaines et indiennes que personne ne place.`,
@@ -474,6 +509,7 @@ function QUESTIONS(r, d, { nom, nomPays, proches, capitalesHors, pleins }) {
     `7. **Les villes-États et les items qui sont un pays ou un territoire** (${['Q334', 'Q235', 'Q8646', 'Q14773', 'Q1410'].filter((q) => r.liste.includes(q)).map(nom).join(', ') || 'aucune dans la liste'}). Leur rang est celui de l'article du pays ou du territoire, très lu : Monaco est 2e, Singapour 3e. La Cité du Vatican est retirée (tableau 3 : son point est dans Rome). Recommandation : **les garder** : ce sont des villes qu'on place, et leur rang au quiz facile est juste.`,
     `8. **Les noms.** Une capitale garde son nom de l'exercice des capitales ; les autres prennent le libellé français de Wikidata, sauf une ligne de \`noms\`. Les alias (tableau 3) sont ceux de la recherche (Mumbai pour Bombay). En vois-tu un faux ou un manquant ? Recommandation : **ceux proposés**.`,
     `9. **La part de l'Europe (${r.liste.filter((q) => r.pool.get(q).continent === 'Europe' && r.pool.get(q).statut !== 'optionnel').length} villes sur ${r.liste.filter((q) => r.pool.get(q).statut !== 'optionnel').length}).** Les vues de la Wikipédia en français tirent vers l'Europe, la France et l'Afrique francophone (vues sur 12 mois : Bamako ${vu('Q3703')}, Lagos ${vu('Q8673')} ; Ouagadougou ${vu('Q3777')}, Nairobi ${vu('Q3870')}). C'est le public de l'appli ; un plancher plus haut (15 par continent) donnerait plus d'Amérique du Sud et d'Océanie. Recommandation : **garder 10** : les villes que l'Océanie ou l'Amérique du Sud gagneraient (tableau 2) sont peu connues d'un Français.`,
+    `10. **Les villes contestées restées dehors (${dehors.length}, tableau 7 ; les mieux classées : ${dehors.slice(0, 5).map((p) => `${d.extrait.villes[p.q].fr} (place ${p.place})`).join(', ')}).** Le § 4.6 proposait Sébastopol et Laâyoune ; le rang les laisse dehors. En faire entrer une, avec son texte affiché ? Recommandation : **non pour la première version** ; Sébastopol seulement si tu le veux, avec le texte du § 4.6 (« Crimée, tenue par la Russie, revendiquée par l'Ukraine »).`,
   ];
 }
 
@@ -483,6 +519,37 @@ function QUESTIONS(r, d, { nom, nomPays, proches, capitalesHors, pleins }) {
  * sources et entrees vont dans public/geo/sources.json (fusionnerPartie d'outils.mjs).
  */
 export async function construireVilles(racine) {
+  const { d, bruts } = await lireDonnees(racine);
+  const extrait = d.extrait;
+  const fautes = [];
+  if (extrait.requetes_sha256 !== sha256(bruts.requetes)) fautes.push(`${CHEMINS.requetes} a changé depuis l'extrait du ${extrait.extrait_le} : relancer npm run wikidata -- --villes`);
+  const r = calculer(d);
+  fautes.push(...r.fautes);
+  if (fautes.length) throw new Error(`villes :\n  ${fautes.join('\n  ')}`);
+  const source = {
+    nom: 'Wikidata, villes du J4 : lieux habités, coordonnées (P625), habitants (P1082, P585), pays (P17, pour vérifier) et notoriété (nombre de Wikipédias, vues de la Wikipédia en français)',
+    url: URL_SOURCE,
+    version: `extrait du ${extrait.extrait_le} (SPARQL), API du ${extrait.api_le}, vues du ${extrait.vues.du} au ${extrait.vues.au}`,
+    licence: 'CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), aucune mention obligatoire : citée par courtoisie',
+    telecharge_le: extrait.date,
+    requetes: { chemin: CHEMINS.requetes, sha256: sha256(bruts.requetes) },
+    fichiers: [{ chemin: CHEMINS.extrait, sha256: sha256(bruts.extrait) }],
+  };
+  return {
+    fichiers: textes(r, extrait.villes),
+    relectures: [{ chemin: CHEMINS.relecture, texte: relecture(r, d) }],
+    sources: [source],
+    entrees: { [CHEMINS.script]: sha256(bruts.script), [CHEMINS.main]: sha256(bruts.main), [CHEMINS.contestees]: sha256(bruts.contestees) },
+    notes: r.notes,
+  };
+}
+
+/**
+ * Les données de calculer() lues sur le disque (racine : la racine du dépôt), et les octets
+ * bruts des fichiers de CHEMINS (pour les empreintes). Les tests s'en servent pour rejouer
+ * calculer() sur des tables modifiées.
+ */
+export async function lireDonnees(racine) {
   const lire = (c) => readFile(join(racine, c));
   const json = async (c) => JSON.parse((await lire(c)).toString('utf8'));
   const bruts = Object.fromEntries(await Promise.all(Object.entries(CHEMINS).filter(([k]) => k !== 'relecture').map(async ([k, c]) => [k, await lire(c)])));
@@ -513,25 +580,5 @@ export async function construireVilles(racine) {
     itemsEntites,
     libellesItems,
   };
-  const fautes = [];
-  if (extrait.requetes_sha256 !== sha256(bruts.requetes)) fautes.push(`${CHEMINS.requetes} a changé depuis l'extrait du ${extrait.extrait_le} : relancer npm run wikidata -- --villes`);
-  const r = calculer(d);
-  fautes.push(...r.fautes);
-  if (fautes.length) throw new Error(`villes :\n  ${fautes.join('\n  ')}`);
-  const source = {
-    nom: 'Wikidata, villes du J4 : lieux habités, coordonnées (P625), habitants (P1082, P585), pays (P17, pour vérifier) et notoriété (nombre de Wikipédias, vues de la Wikipédia en français)',
-    url: URL_SOURCE,
-    version: `extrait du ${extrait.extrait_le} (SPARQL), API du ${extrait.api_le}, vues du ${extrait.vues.du} au ${extrait.vues.au}`,
-    licence: 'CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), aucune mention obligatoire : citée par courtoisie',
-    telecharge_le: extrait.date,
-    requetes: { chemin: CHEMINS.requetes, sha256: sha256(bruts.requetes) },
-    fichiers: [{ chemin: CHEMINS.extrait, sha256: sha256(bruts.extrait) }],
-  };
-  return {
-    fichiers: textes(r, extrait.villes),
-    relectures: [{ chemin: CHEMINS.relecture, texte: relecture(r, d) }],
-    sources: [source],
-    entrees: { [CHEMINS.script]: sha256(bruts.script), [CHEMINS.main]: sha256(bruts.main), [CHEMINS.contestees]: sha256(bruts.contestees) },
-    notes: r.notes,
-  };
+  return { d, bruts };
 }
