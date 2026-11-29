@@ -537,12 +537,12 @@
       "telecharge_le": "2026-11-29",
       "requetes": {
         "chemin": "geodata/wikidata/requetes-villes.rq",
-        "sha256": "7293ce06d75ed71efa59c1f2b2ee3aaf58090da36b6493fff73588c677623310"
+        "sha256": "dcc82204fd696b8976900816424f4a7dd0c04f1e543a0f03de539ecab01f6294"
       },
       "fichiers": [
         {
           "chemin": "geodata/wikidata/villes.json",
-          "sha256": "304878153c925abe9786a9d3b0188e8ea2d9d1805ab0de73261ce47c378137f2"
+          "sha256": "f8079b51971061722d401d2f06e4fb7db9a2a229d87bea1cdcd4d7a5be7ee490"
         }
       ]
     }

@@ -22,11 +22,17 @@ SELECT ?ville ?liens (GROUP_CONCAT(DISTINCT STRAFTER(STR(?c), "entity/"); separa
 } GROUP BY ?ville ?liens
 
 #= classes
-# Parmi les classes du vivier, celles qui sont un lieu habité (sous-classe, à toute
-# profondeur, de « localité » Q486972) : ville, grande ville, capitale, commune…
+# Parmi les classes du vivier, celles qui sont un lieu habité : sous-classe, à toute
+# profondeur, de « localité » (Q486972 : ville, grande ville, capitale…) ou de
+# « municipalité » (Q15284), sauf les comtés (Q28575, le comté de Los Angeles). La
+# municipalité est là pour les items dont la seule classe est la commune ou la municipalité
+# de leur pays, qui ne descend plus de « localité » : Marseille et Nantes (commune de France,
+# Q484170), Séville et Valence (municipalité d'Espagne, Q2074737), Bologne (comune, Q747074).
 SELECT DISTINCT ?c WHERE {
   VALUES ?c { {{classes}} }
-  ?c wdt:P279* wd:Q486972 .
+  { ?c wdt:P279* wd:Q486972 . }
+  UNION
+  { ?c wdt:P279* wd:Q15284 . FILTER NOT EXISTS { ?c wdt:P279* wd:Q28575 . } }
 }
 
 #= habitants

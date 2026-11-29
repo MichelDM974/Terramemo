@@ -42,13 +42,16 @@
 // geodata/villes-main.json ; leurs coordonnées, habitants datés, pays (P17, pour vérifier
 // seulement), libellés, Wikipédias et vues sur 12 mois, dans geodata/wikidata/villes.json ;
 // puis npm run geodata -- --seulement villes. Les réponses (SPARQL, API, vues) sont gardées
-// dans geodata/raw/wikidata-villes/ (ignoré par git) : une reprise ne les redemande pas.
+// dans geodata/raw/wikidata-villes/ (ignoré par git) : une reprise ne les redemande pas, et
+// l'extrait garde la date du cache (extrait_le, celle du vivier). Un vrai nouvel extrait (le
+// mois suivant, des vues plus récentes) : npm run wikidata -- --villes --frais, qui vide ce
+// dossier d'abord (≈ 70 min de vues à redemander).
 // Portage en Node des scripts du relevé (wikidata.py, wikidata_sieges.py, vues.py,
 // ~/Sauvegardes/terramemo/j2-conception/capitales/scripts/). User-Agent générique, sans
 // adresse ni nom. Le point SPARQL était bridé à une requête par minute le 10/11/2026 :
 // 65 s d'attente quand il le dit (429), 4 s entre deux requêtes de vues (§ 2.5).
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aujourdhui, sha256 } from './outils.mjs';
@@ -791,6 +794,10 @@ async function vuesEnCache(titres, maintenant) {
  */
 async function villes() {
   const debut = Date.now();
+  if (process.argv.includes('--frais')) {
+    console.log(`--frais : ${CACHE_VILLES} vidé, tout est redemandé`);
+    await rm(CACHE_VILLES, { recursive: true, force: true });
+  }
   const texteRequetes = await readFile(REQUETES_VILLES, 'utf8');
   const req = sections(texteRequetes);
   for (const n of ['vivier', 'classes', 'habitants', 'pays', 'coordonnees']) if (!req[n]) echec(`requetes-villes.rq : section ${n} absente`);
@@ -890,6 +897,8 @@ async function villes() {
     `${viv.v.length} items du SPARQL, ${lieux.length} lieux habités ; ${ids.length} villes au vivier (sans coordonnées ${sans('lon')}, sans vues ${sans('vues_fr')}, sans libellé fr ${sans('fr')}) ; ` +
       `vues du ${v.du} au ${v.au} ; ${Math.round((Date.now() - debut) / 1000)} s`,
   );
+  if (Date.parse(extraitLe) < debut - 3_600_000)
+    console.log(`Cache réutilisé : vivier du ${extraitLe}, API du ${ent.le} (extrait_le inchangé) ; npm run wikidata -- --villes --frais pour un nouvel extrait`);
 }
 
 if (process.argv.includes('--villes')) await villes();
