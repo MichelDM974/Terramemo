@@ -92,3 +92,44 @@ describe('page de relecture (relecture-logique.mjs)', () => {
     expect(h.essai(9000)).toBe('valider');
   });
 });
+
+// Le serveur lui-même, sur un port et un fichier des choix à part : la planche servie sans
+// cache, et un lieu posté par la planche arrive sur le disque (le 28/11/2026, une relecture
+// faite au navigateur n'était arrivée nulle part : ce chemin doit rester sûr).
+describe('serveur de relecture (relecture.mjs)', () => {
+  it('sert /planche sans cache, et un POST de lieu est écrit dans le fichier des choix', async () => {
+    const { spawn } = await import('node:child_process');
+    const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const d = mkdtempSync(join(tmpdir(), 'relecture-'));
+    const port = 18064 + Math.floor(Math.random() * 1000);
+    const p = spawn(process.execPath, ['geodata/photos/relecture.mjs', '--port', String(port), '--choix', join(d, 'choix.json')], { stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      await new Promise<void>((ok, ko) => {
+        const t = setTimeout(() => ko(new Error('serveur muet')), 20000);
+        p.stdout.on('data', (x: Buffer) => { if (String(x).includes('Relecture des photos')) { clearTimeout(t); ok(); } });
+        p.on('exit', (c) => ko(new Error(`serveur arrêté (${c})`)));
+      });
+      const base = `http://127.0.0.1:${port}`;
+      const planche = await fetch(`${base}/planche`);
+      expect(planche.status).toBe(200);
+      expect(planche.headers.get('cache-control')).toBe('no-store');
+      expect(await planche.text()).toContain('Planche des photos');
+      const etat = (await (await fetch(`${base}/api/etat`)).json()) as { lieux: { id: string; candidats: Candidat[] }[] };
+      const l = etat.lieux.find((x) => x.candidats.length > 0)!;
+      const c = l.candidats[0]!;
+      const e = { etat: 'relu', relu_le: '2026-11-29T08:00:00Z', gardees: [{ fichier: c.fichier, sujet: 'essai', licence: c.licence, licence_url: c.licence_url, auteur: c.auteur, titre: c.titre ?? null, page: c.page }], ecartees: {}, note: 'essai du test' };
+      const rep = await fetch(`${base}/api/lieu/${l.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e) });
+      expect(rep.status).toBe(200);
+      const disque = JSON.parse(readFileSync(join(d, 'choix.json'), 'utf8')) as { lieux: Record<string, Entree & { note?: string }> };
+      expect(disque.lieux[l.id]?.gardees[0]?.fichier).toBe(c.fichier);
+      expect(disque.lieux[l.id]?.note).toBe('essai du test');
+      const faux = await fetch(`${base}/api/lieu/${l.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...e, gardees: [] }) });
+      expect(faux.status).toBe(400);
+    } finally {
+      p.kill();
+      rmSync(d, { recursive: true, force: true });
+    }
+  }, 30000);
+});

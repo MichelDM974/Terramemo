@@ -6,7 +6,9 @@
 // npm run photos:candidats), l'utilisateur relit, le résultat est versionné : le modèle
 // du niveau facile du quiz.
 //
-// Usage : npm run photos:relecture, puis http://localhost:8064/ dans le navigateur.
+// Usage : npm run photos:relecture, puis http://localhost:8064/ dans le navigateur ;
+//   http://localhost:8064/planche : tous les lieux sur une page, pour valider d'un coup
+//   d'œil (un clic retire ou ajoute une photo ; geodata/photos/planche.html).
 //   --reseau      écoute aussi sur le réseau local (relire depuis le téléphone, même
 //                 Wi-Fi) ; l'adresse s'affiche au démarrage, avec un jeton tiré au
 //                 démarrage (?j=…) sans lequel le serveur refuse d'écrire : un autre
@@ -178,6 +180,7 @@ async function main() {
       const url = new URL(req.url, 'http://localhost');
       const lecture = req.method === 'GET' || req.method === 'HEAD';
       if (lecture && (url.pathname === '/' || url.pathname === '/index.html')) return envoyer(rep, 200, 'text/html; charset=utf-8', await page());
+      if (lecture && url.pathname === '/planche') return envoyer(rep, 200, 'text/html; charset=utf-8', await readFile(join(DOSSIER, 'planche.html')));
       if (lecture && url.pathname === '/logique.mjs') return envoyer(rep, 200, 'text/javascript; charset=utf-8', await readFile(join(DOSSIER, 'relecture-logique.mjs')));
       if (req.method === 'POST' && !jetonBon(req)) return json(rep, 403, { erreur: 'jeton absent ou faux : ouvrez l’adresse affichée au démarrage du serveur (?j=…)' });
       if (lecture && url.pathname === '/inter.woff2') return envoyer(rep, 200, 'font/woff2', await readFile(join(RACINE, 'public', 'vendor', 'inter', 'InterVariable.woff2')));
@@ -229,7 +232,7 @@ async function main() {
   const hote = o.reseau ? '0.0.0.0' : '127.0.0.1';
   serveur.listen(o.port, hote, () => {
     const relus = Object.values(choix.lieux).filter((e) => e.etat === 'relu').length;
-    console.log(`Relecture des photos : http://localhost:${o.port}/ (${relus} lieux relus sur ${ordre.length} ; choix : ${o.choix})`);
+    console.log(`Relecture des photos : http://localhost:${o.port}/ (${relus} lieux relus sur ${ordre.length} ; choix : ${o.choix}) ; planche : http://localhost:${o.port}/planche`);
     if (o.reseau) {
       console.log(`  sur ce PC : http://localhost:${o.port}/?j=${jeton}`);
       for (const l of Object.values(networkInterfaces()).flat()) if (l && l.family === 'IPv4' && !l.internal) console.log(`  depuis le téléphone : http://${l.address}:${o.port}/?j=${jeton}`);
