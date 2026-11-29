@@ -4,6 +4,14 @@
      --hachure, --pastille, --good, --danger). Palette A de #28 (décision « Carte
      en plein soleil ») : terre et mer à 1,98:1, contre 1,21 avant. */
   --mer: #090e18;
+  /* Le plein écran d'une photo d'une fiche (#34, lot P2) : un fond noir, la « × » blanche, le crédit clair. */
+  --plein-fond: #000;
+  --plein-texte: #fff;
+  --plein-credit: #c9cbd1;
+  /* Les flèches et le compteur posés sur une photo du carrousel : un voile sombre sous le texte blanc
+     (--plein-texte), lisible sur un ciel clair comme sur une ombre ; plus dense au survol d'une flèche. */
+  --photo-voile: rgba(0, 0, 0, 0.55);
+  --photo-voile-fort: rgba(0, 0, 0, 0.75);
   /* Frontières des rendus canvas et webgl : d'un pixel physique pendant un geste
      (le trait fin ne saccade pas), de --frontiere-repos px CSS à l'arrêt (et
      dans les rendus SVG, l'île comprise). Une seule couleur pour les deux. */
@@ -621,6 +629,103 @@ body[data-terrain="reunion"] .fiche { top: 40px; }
 .situation-eau { fill: var(--mer-choisie); }
 .situation-anneau { fill: none; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .fiche-drapeaux { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+/* Les photos (lot P2, § 3.5, § 4.12) : un carrousel 3:2 sur toute la largeur de la fiche, sous la tête ; il
+   défile par accrochage, à l'horizontale, d'un doigt (pan-x : le défilement vertical de la fiche n'est pas
+   gêné). Chaque case a sa place réservée (aspect-ratio) : la fiche ne saute pas à l'arrivée d'une photo ; la
+   case d'attente tient la place tant que la liste n'est pas lue. Le crédit sous chaque photo, du texte. */
+.fiche-photos { position: relative; margin: 0 -16px 6px; }
+.fiche-carrousel {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  touch-action: pan-x pan-y;
+  scrollbar-width: thin;
+}
+.fiche-photo { flex: 0 0 100%; scroll-snap-align: start; }
+.fiche-photo figure { margin: 0; }
+.fiche-photo-bouton { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; cursor: zoom-in; }
+.fiche-photo-bouton:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fiche-photo-cadre { display: block; width: 100%; aspect-ratio: 3 / 2; background: var(--panel-2); }
+.fiche-photo-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Les flèches ‹ › et le compteur « 1 / 3 » (décision « Photos de la fiche : carrousel et Crédits ») : posés sur
+   la photo (une couche de sa taille, 3:2, qui laisse passer le toucher), sans place à eux. Le compteur partout ;
+   les flèches au survol d'une souris seulement (un doigt glisse) et à leur focus clavier, toujours atteignables
+   au Tab ; sans pointeur dessus, elles ne prennent pas le toucher. Celle qui ne mène nulle part se cache. */
+.fiche-photos-commandes { position: absolute; top: 0; left: 0; right: 0; aspect-ratio: 3 / 2; pointer-events: none; }
+.fiche-photos-commandes[hidden] { display: none; }
+.fiche-photos-compteur {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--photo-voile);
+  color: var(--plein-texte);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.fiche-fleche {
+  position: absolute;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  display: grid;
+  place-items: center;
+  padding: 0 0 3px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--photo-voile);
+  color: var(--plein-texte);
+  font-size: 1.6rem;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.fiche-fleche-avant { left: 10px; }
+.fiche-fleche-apres { right: 10px; }
+.fiche-fleche:hover { background: var(--photo-voile-fort); }
+.fiche-fleche:focus-visible { opacity: 1; pointer-events: auto; outline: 2px solid var(--accent); outline-offset: 2px; }
+.fiche-fleche:disabled { visibility: hidden; }
+@media (hover: hover) and (pointer: fine) {
+  /* Le survol de la photo seule (pas de son crédit dessous), ou d'une flèche : la couche laisse passer le pointeur. */
+  .fiche-carrousel:has(.fiche-photo-bouton:hover) ~ .fiche-photos-commandes .fiche-fleche,
+  .fiche-photos-commandes:has(.fiche-fleche:hover) .fiche-fleche { opacity: 1; pointer-events: auto; }
+}
+.fiche-credit { margin: 4px 16px 0; color: var(--muted); font-size: 0.78rem; line-height: 1.35; overflow-wrap: anywhere; }
+.fiche-credit a { color: var(--accent); }
+/* Le plein écran d'une photo : par-dessus la fiche, à sa place (mêmes bords), sombre ; la photo entière
+   (contain), son crédit dessous, « × » en haut à droite. Un toucher le ferme (le retour de l'historique). */
+.fiche-plein {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 52px 0 16px;
+  background: var(--plein-fond);
+  border-radius: 14px;
+  touch-action: none;
+}
+.fiche-plein[hidden] { display: none; }
+.fiche-plein > .croix { position: absolute; top: 4px; right: 4px; margin: 0; float: none; background: transparent; color: var(--plein-texte); }
+.fiche-plein-img { display: block; width: 100%; max-height: calc(100% - 3.5em); object-fit: contain; aspect-ratio: 3 / 2; }
+.fiche-plein-avis { margin: 0 16px; color: var(--muted); text-align: center; }
+.fiche-plein-credit .fiche-credit { color: var(--plein-credit); }
+body[data-terrain="reunion"] .fiche-plein { top: 40px; }
 .fiche-drapeaux .drapeau { width: 64px; height: 48px; }
 .fiche-titre { margin: 0; font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; }
 .fiche-titre:focus { outline: none; }
@@ -647,7 +752,7 @@ body[data-terrain="reunion"] .fiche { top: 40px; }
 .fiche-pied a { color: var(--accent); }
 .fiche-wikipedia { display: inline-block; padding: 10px 0; font-size: 0.95rem; }
 @media (max-width: 700px) {
-  .fiche { top: 8px; bottom: 8px; left: 8px; right: 8px; }
+  .fiche, .fiche-plein { top: 8px; bottom: 8px; left: 8px; right: 8px; }
 }
 /* PC : un peu plus grand, comme le panneau de Jouer. */
 @media (min-width: 701px) {
@@ -1210,6 +1315,8 @@ body[data-vue="compte"] .panneau-mesures { display: none; }
 .credits-liste li:last-child { border-bottom: none; }
 .credits-nom { color: var(--text); font-weight: 600; }
 .credits-paquet { white-space: nowrap; }
+/* Le titre de Commons d'une photo, sous sa ligne de tête (lieu · sujet) : en petit, il se coupe n'importe où (souvent un nom de fichier). */
+.credits-titre { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
 .credits-detail { margin: 0; font-size: 0.85rem; }
 .credits-detail a { color: var(--accent); }
 /* Textes des licences (#20) : un dépliant en lien du contenu, le texte brut

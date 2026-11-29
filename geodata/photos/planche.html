@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Terramemo — Planche des photos</title>
+<link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin>
+<!--
+  Planche de validation des photos (#34), servie par geodata/photos/relecture.mjs sous
+  /planche : tous les lieux sur une page, les photos gardées dans l'ordre du carrousel et
+  recadrées comme sur le site, les autres candidats en petit. Un clic retire une photo
+  gardée ou ajoute un candidat ; chaque clic passe par POST /api/lieu/<id> (le même
+  contrôle que la page de relecture) et la barre du bas dit ce qui est enregistré.
+  Faite pour valider d'un coup d'œil un choix fait par des agents (29/11/2026) ; le détail
+  d'un lieu (sujet, point du recadrage, raisons) reste à la page de relecture (« détails »).
+  Couleurs : celles de relecture.html.
+-->
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #080809; --bg-top: #090e1a; --bg-glow: rgba(61, 114, 240, 0.22);
+  --panel: #111214; --panel-2: #1a1b1f; --border: rgba(236, 241, 254, 0.08); --border-2: rgba(236, 241, 254, 0.13);
+  --text: #eff0f3; --muted: #91949b; --accent: #3d72f0; --accent-text: #02050a;
+  --good: #34c77b; --good-soft: rgba(52, 199, 123, 0.14); --danger: #f0686b; --danger-soft: rgba(240, 104, 107, 0.14);
+  --attention: #e6b93c; --popup-bg: rgba(17, 18, 20, 0.88);
+}
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/inter.woff2") format("woff2"); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; min-height: 100dvh; color: var(--text);
+  font-family: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+  background: radial-gradient(ellipse 100% 70% at 0% 0%, var(--bg-glow), transparent 70%), linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 70%) fixed;
+}
+button { font-family: inherit; font-size: inherit; background: transparent; color: var(--text); border: 1px solid var(--border-2); border-radius: 8px; padding: 6px 12px; cursor: pointer; min-height: 36px; }
+button:hover { background: var(--panel-2); }
+button[aria-pressed="true"] { background: var(--panel-2); border-color: var(--text); }
+a { color: var(--accent); }
+.page { max-width: 1400px; margin: 0 auto; padding: 14px 16px 90px; }
+.entete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.entete h1 { margin: 0; font-size: 1.6rem; font-weight: 800; color: var(--accent); }
+.entete .avance { color: var(--muted); }
+.aide { color: var(--muted); font-size: 0.9rem; margin: 6px 0 10px; line-height: 1.45; }
+.filtres { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.ligne { padding: 10px 0 12px; border-top: 1px solid var(--border); }
+.tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 6px; }
+.tete h2 { margin: 0; font-size: 1.1rem; }
+.tete .sorte { color: var(--muted); font-size: 0.85rem; }
+.tete a { font-size: 0.85rem; }
+.note { margin: 0 0 6px; padding: 5px 10px; border-radius: 8px; background: rgba(230, 185, 60, 0.14); font-size: 0.88rem; }
+.aucune { margin: 0 0 6px; padding: 5px 10px; border-radius: 8px; background: var(--danger-soft); font-size: 0.88rem; }
+.photos { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.ph { width: 210px; padding: 0; border: 2px solid var(--good); border-radius: 10px; overflow: hidden; background: var(--panel); text-align: left; display: flex; flex-direction: column; min-height: 0; }
+.ph .cadre { display: block; position: relative; width: 100%; aspect-ratio: 3 / 2; background: var(--panel-2); }
+.ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph .num { position: absolute; top: 5px; left: 5px; min-width: 22px; padding: 1px 6px; border-radius: 6px; background: var(--popup-bg); font-weight: 700; font-size: 0.85rem; text-align: center; }
+.ph .sujet { display: block; padding: 5px 8px 6px; font-size: 0.82rem; line-height: 1.3; }
+.ph:hover { border-color: var(--danger); }
+.ph:hover .num::after { content: " ✕"; color: var(--danger); }
+.autres { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--border-2); }
+.ca { width: 96px; padding: 0; border: 1px solid var(--border-2); border-radius: 8px; overflow: hidden; opacity: 0.45; min-height: 0; }
+.ca .cadre { display: block; position: relative; width: 100%; aspect-ratio: 3 / 2; }
+.ca img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ca .num { position: absolute; top: 2px; left: 2px; padding: 0 4px; border-radius: 4px; background: var(--popup-bg); font-size: 0.72rem; font-weight: 700; }
+.ca.ecartee { border-color: var(--danger); }
+.ca:hover { opacity: 1; border-color: var(--good); }
+.barre { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--panel); border-top: 1px solid var(--border-2); padding: 10px 16px; }
+.barre p { max-width: 1400px; margin: 0 auto; font-size: 0.92rem; }
+.barre .bon { color: var(--good); }
+.barre .erreur { color: var(--danger); font-weight: 600; }
+.vide { padding: 40px 0; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="entete"><h1>Planche des photos</h1><span class="avance" id="avance"></span></div>
+  <p class="aide">Les photos gardées, dans l'ordre du carrousel et recadrées comme sur le site (bord vert). <b>Cliquer une photo gardée la retire</b> ; cliquer une petite photo grise à droite l'ajoute à la fin (bord rouge : écartée par la règle, la raison au survol). Chaque clic est enregistré tout de suite dans choix.json : la barre du bas le confirme. Le sujet, l'ordre et le centre du recadrage se corrigent dans « détails ».</p>
+  <div class="filtres">
+    <button type="button" data-f="tous" aria-pressed="true">Tous</button>
+    <button type="button" data-f="note" aria-pressed="false">Avec une note</button>
+    <button type="button" data-f="aucune" aria-pressed="false">Sans photo</button>
+    <button type="button" data-f="pas-relu" aria-pressed="false">Pas encore relus</button>
+  </div>
+  <main id="lieux"><p class="vide">Chargement…</p></main>
+</div>
+<div class="barre"><p id="statut" role="status" aria-live="polite">Rien de changé depuis l'ouverture de la page.</p></div>
+<script type="module">
+import { cadrage, candidatsDe, garde } from '/logique.mjs';
+const SORTES = { pays: 'Pays', territoire: 'Territoire', zone: 'Zone contestée', continent: 'Continent', mer: 'Océan ou mer', commune: 'Commune de La Réunion' };
+const $ = (s) => document.querySelector(s);
+let E = null;
+let filtre = 'tous';
+let changes = 0;
+const JETON = new URLSearchParams(location.search).get('j') ?? '';
+const heure = () => new Date().toLocaleTimeString('fr-FR');
+function statut(t, sorte = '') { const s = $('#statut'); s.textContent = t; s.className = sorte; }
+const el = (tag, cls, texte) => { const x = document.createElement(tag); if (cls) x.className = cls; if (texte !== undefined) x.textContent = texte; return x; };
+
+async function enregistrer(l, e) {
+  let rep;
+  try {
+    rep = await fetch(`/api/lieu/${encodeURIComponent(l.id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jeton': JETON }, body: JSON.stringify(e) });
+  } catch {
+    statut(`Serveur injoignable : ${l.nom} n'est PAS enregistré. Relancez npm run photos:relecture.`, 'erreur');
+    return false;
+  }
+  const r = await rep.json().catch(() => ({}));
+  if (!rep.ok) { statut(`${l.nom} n'est PAS enregistré : ${r.erreur ?? rep.status}`, 'erreur'); return false; }
+  E.choix[l.id] = e;
+  changes++;
+  statut(`${heure()} · ${l.nom} enregistré dans choix.json (${e.gardees.length} photo${e.gardees.length > 1 ? 's' : ''}) · ${changes} changement${changes > 1 ? 's' : ''} depuis l'ouverture.`, 'bon');
+  return true;
+}
+
+function entreeDe(l) {
+  const e = structuredClone(E.choix[l.id] ?? { etat: 'en_cours', gardees: [], ecartees: {} });
+  e.etat = 'relu';
+  e.relu_le = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  return e;
+}
+
+async function retirer(l, fichier) {
+  const e = entreeDe(l);
+  e.gardees = e.gardees.filter((g) => g.fichier !== fichier);
+  if (!e.gardees.length) {
+    const r = prompt(`Plus aucune photo pour ${l.nom} : pourquoi ?`, 'aucune photo convenable');
+    if (!r || !r.trim()) return;
+    e.aucune = r.trim();
+  }
+  if (await enregistrer(l, e)) rendreLigne(l);
+}
+
+async function ajouter(l, c) {
+  const e = entreeDe(l);
+  if (e.gardees.length >= E.max) return statut(`${E.max} photos au plus pour ${l.nom} : retirez-en une d'abord.`, 'erreur');
+  e.gardees.push(garde(l, c));
+  delete e.aucune;
+  if (e.ecartees) delete e.ecartees[c.fichier];
+  if (await enregistrer(l, e)) rendreLigne(l);
+}
+
+function vignette(c, point, cls) {
+  const cadre = el('span', 'cadre');
+  const img = el('img');
+  img.loading = 'lazy'; img.decoding = 'async'; img.alt = ''; img.src = c.miniature;
+  img.style.objectPosition = cadrage(c, point).position;
+  cadre.append(img);
+  return cadre;
+}
+
+function ligne(l) {
+  const e = E.choix[l.id];
+  const cs = candidatsDe(l, e);
+  const d = el('section', 'ligne'); d.id = `l-${l.id}`;
+  const tete = el('div', 'tete');
+  tete.append(el('h2', '', l.nom), el('span', 'sorte', `${SORTES[l.sorte] ?? l.sorte} · ${l.id}`));
+  const a = el('a', '', 'détails ›'); a.href = `/#${l.id}`; a.target = '_blank'; a.rel = 'noopener';
+  tete.append(a);
+  d.append(tete);
+  if (!e) d.append(el('p', 'aucune', 'Pas encore relu.'));
+  if (e?.note) d.append(el('p', 'note', `Note : ${e.note}`));
+  if (e && !e.gardees.length) d.append(el('p', 'aucune', `Aucune photo : ${e.aucune ?? '—'}`));
+  const photos = el('div', 'photos');
+  const gardes = new Set();
+  (e?.gardees ?? []).forEach((g, i) => {
+    const c = cs.find((x) => x.fichier === g.fichier) ?? { fichier: g.fichier, miniature: '', w: 3, h: 2 };
+    gardes.add(g.fichier);
+    const b = el('button', 'ph'); b.type = 'button';
+    b.title = `Retirer « ${g.sujet} » (${c.titre ?? g.fichier})`;
+    const cadre = vignette(c, g.point);
+    cadre.append(el('span', 'num', String(i + 1)));
+    b.append(cadre, el('span', 'sujet', g.sujet));
+    b.onclick = () => retirer(l, g.fichier);
+    photos.append(b);
+  });
+  const reste = cs.map((c, k) => [c, k]).filter(([c]) => !gardes.has(c.fichier));
+  if (reste.length) {
+    const autres = el('div', 'autres');
+    for (const [c, k] of reste) {
+      const raison = e?.ecartees?.[c.fichier];
+      const b = el('button', `ca${raison ? ' ecartee' : ''}`); b.type = 'button';
+      b.title = `${raison ? `Écartée : ${raison}. ` : ''}Ajouter « ${c.titre ?? c.fichier} »`;
+      const cadre = vignette(c);
+      cadre.append(el('span', 'num', String(k + 1)));
+      b.append(cadre);
+      b.onclick = () => ajouter(l, c);
+      autres.append(b);
+    }
+    photos.append(autres);
+  }
+  d.append(photos);
+  return d;
+}
+
+const garde_filtre = (l) => {
+  const e = E.choix[l.id];
+  if (filtre === 'note') return Boolean(e?.note);
+  if (filtre === 'aucune') return Boolean(e && !e.gardees.length);
+  if (filtre === 'pas-relu') return e?.etat !== 'relu';
+  return true;
+};
+
+function avance() {
+  const relus = E.lieux.filter((l) => E.choix[l.id]?.etat === 'relu');
+  const n = relus.reduce((s, l) => s + E.choix[l.id].gardees.length, 0);
+  const notes = E.lieux.filter((l) => E.choix[l.id]?.note).length;
+  $('#avance').textContent = `${relus.length} lieux relus sur ${E.lieux.length} · ${n} photo${n > 1 ? 's' : ''} gardée${n > 1 ? 's' : ''} · ${notes} note${notes > 1 ? 's' : ''}`;
+}
+
+function rendreLigne(l) {
+  const vieille = document.getElementById(`l-${l.id}`);
+  if (vieille) vieille.replaceWith(ligne(l));
+  avance();
+}
+
+function rendre() {
+  const m = $('#lieux'); m.replaceChildren();
+  const liste = E.lieux.filter(garde_filtre);
+  if (!liste.length) m.append(el('p', 'vide', 'Aucun lieu dans ce filtre.'));
+  for (const l of liste) m.append(ligne(l));
+  avance();
+}
+
+for (const b of document.querySelectorAll('.filtres button')) b.onclick = () => {
+  filtre = b.dataset.f;
+  for (const x of document.querySelectorAll('.filtres button')) x.setAttribute('aria-pressed', String(x === b));
+  rendre();
+};
+
+try {
+  E = await (await fetch('/api/etat', { cache: 'no-store' })).json();
+  rendre();
+} catch {
+  $('#lieux').replaceChildren(el('p', 'vide', 'Serveur injoignable : relancez npm run photos:relecture.'));
+}
+</script>
+</body>
+</html>

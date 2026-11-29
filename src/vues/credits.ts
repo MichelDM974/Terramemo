@@ -14,6 +14,13 @@
 // l'appli (choix du 06/11). Les versions des dépendances directes viennent de
 // package.json, pour ne pas vieillir. Textes : textes-credits.fr.json, et textes.fr.json
 // (credits) pour ce qui sert avant ce morceau, chargé à la demande (main.ts).
+//
+// Les photos des fiches (#34, lot P2 ; étude docs/etudes/2026-11-16-fiche-lieu-conception.md,
+// § 3.2) : une ligne « Wikimedia Commons » à la fin des données, la phrase qui dit
+// la modification (« Photos recadrées et réduites ; chacune garde la licence de
+// son auteur. ») et la rubrique « Photos », dépliée à la demande : chaque photo,
+// son lieu et son sujet, son titre de Commons, son auteur, sa licence, son lien (src/vues/credits-photos.ts,
+// un morceau à part chargé à la première ouverture, avec photos/credits.json).
 import { dependencies } from '../../package.json';
 import { dateCredit, type SourcesTerrain } from '../map/donnees-terrain';
 import { creer, croix, type ContexteVue, type Vue } from './commun';
@@ -101,6 +108,14 @@ export function vueCredits(ctx: ContexteVue, o: { retour: () => void; versCarte:
       });
   });
 
+  // Les crédits des photos des fiches (lot P2) : leur morceau et leur liste lus à la première ouverture du dépliant
+  // (credits-photos.ts) ; un échec (hors ligne) se retente à la suivante.
+  const listePhotos = creer('ul', { class: 'credits-liste', id: 'credits-photos-liste' }, creer('li', { class: 'hint' }, T.licences_chargement));
+  const photos = creer('details', { class: 'credits-licences', id: 'credits-photos' }, creer('summary', {}, T.photos_resume), listePhotos);
+  photos.addEventListener('toggle', () => {
+    if (photos.open) import('./credits-photos').then((m) => m.remplir(listePhotos, T.licences_erreur), () => listePhotos.replaceChildren(T.licences_erreur));
+  });
+
   const retour = creer('button', { type: 'button', class: 'secondary', id: 'credits-retour' }, textes.credits.retour);
   retour.addEventListener('click', () => o.retour());
   const section = creer(
@@ -116,6 +131,8 @@ export function vueCredits(ctx: ContexteVue, o: { retour: () => void; versCarte:
       creer('p', { class: 'credits-confidentialite' }, creer('a', { href: '#confidentialite', id: 'credits-confidentialite' }, T.confidentialite)),
       creer('h3', {}, T.donnees_titre),
       creer('ul', { class: 'credits-liste', id: 'credits-liste-donnees' }, ...T.donnees.map((c, i) => ligne(c, i === 2 ? { id: 'ign', auteur: auteurIgn } : {}))),
+      creer('p', { class: 'hint', id: 'credits-photos-modifiees' }, T.photos_modifiees),
+      photos,
       creer('h3', {}, T.bibliotheques_titre),
       creer('p', { class: 'hint' }, T.bibliotheques_aide),
       creer(

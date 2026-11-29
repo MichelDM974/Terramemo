@@ -66,6 +66,13 @@
       "licence": "Domaine public",
       "auteur": "Central Intelligence Agency (États-Unis)",
       "lien": "https://web.archive.org/web/20251205053024/https://www.cia.gov/the-world-factbook/about/copyright-and-contributors/"
+    },
+    {
+      "nom": "Wikimedia Commons",
+      "detail": "Photos des fiches · auteur et licence sous chaque photo",
+      "licence": "celle de chaque photo",
+      "auteur": "les auteurs de chaque photo",
+      "lien": "https://commons.wikimedia.org/"
     }
   ],
   "ign_date": "Source : IGN, à jour au {date}",
@@ -242,6 +249,8 @@
   "licences_resume": "Textes des licences et avis de copyright",
   "licences_chargement": "Chargement…",
   "licences_erreur": "Textes indisponibles (hors ligne ?) : refermer puis rouvrir pour réessayer.",
+  "photos_resume": "Photos",
+  "photos_modifiees": "Photos recadrées et réduites ; chacune garde la licence de son auteur.",
   "fichier_titre": "Terramemo : licences des bibliothèques tierces",
   "fichier_intro": "Le site et l'appli Android embarquent ces bibliothèques. Pour chacune : sa version, sa licence et son texte, avec les avis de copyright de ses auteurs. Puis les données dont la licence demande le texte (les drapeaux) ; les autres données et la police ont leurs licences dans l'écran Crédits.",
   "fichier_android": "Dans l'appli Android seulement",
