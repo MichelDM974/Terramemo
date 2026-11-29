@@ -3,38 +3,56 @@
 Conception : `docs/etudes/2026-11-16-fiche-lieu-conception.md`, § 3 et lots P1 à P3 ;
 écarts du code au lot P2 : § 22 de la même étude.
 
-## Avant le premier déploiement (à faire par l'utilisateur)
+## Où on en est (29/11/2026)
 
-La branche `photos-p2` (lot P2) est codée et testée sur des lieux d'essai, **jamais
-déployée**. Dans l'ordre :
+Le lot P2 est sur `main` (fusion a8499c0) et **en ligne depuis le 29/11/2026**.
 
-1. **Relire les photos** : `npm run photos:relecture`, puis http://localhost:8064/
-   (au clavier, sur le PC ; 1 à 2 h pour les lieux riches, d'après le relevé). Le 25/11,
-   `choix.json` n'a encore aucun lieu relu. On peut commencer par 2 ou 3 lieux (le Japon,
-   Cilaos) pour juger le rendu avant de relire les 332.
-2. **Borner les versions gardées de Hosting à 10** : **fait le 28/11/2026** (S48 ;
-   1,4 Go au plus sur 10), par l'API de Hosting plutôt que la console : `PATCH
+1. **Relecture** : les 332 lieux sont relus. Des agents ont choisi les photos, chacun
+   sur la planche de contact des candidats d'un lieu, d'après la règle de la page de
+   relecture. L'utilisateur a validé leurs choix sur http://localhost:8064/planche
+   (décision « Photos choisies par des agents, validées sur une planche »). Résultat :
+   1 227 photos gardées (1 213 fichiers, dont 13 servent à deux fiches), 16 lieux sans
+   photo (raison dans `aucune`) et 53 notes de doute. La relecture à la main du 28/11
+   au soir n'était arrivée dans aucun `choix.json`, cause non trouvée. Depuis, la
+   planche confirme chaque enregistrement (« … enregistré dans choix.json »).
+   **Corriger plus tard** : `npm run photos:relecture` **depuis `main`** (la branche
+   `photos-p2` est close), puis `/planche` ou la page de relecture, `photos:traiter`,
+   commit de `choix.json` et `licences.json`, build et déploiement.
+2. **Versions gardées de Hosting bornées à 10** (28/11/2026), par l'API de Hosting
+   plutôt que la console : `PATCH
    https://firebasehosting.googleapis.com/v1beta1/sites/terramemo-geo/config?updateMask=maxVersions`
    avec `{"maxVersions": "10"}` (jeton de firebase-tools, `getAccessToken` de
-   `node_modules/firebase-tools/lib/auth.js`) ; un `GET` de la même adresse rend
+   `node_modules/firebase-tools/lib/auth.js`). Un `GET` de la même adresse rend
    `"maxVersions": "10"` (avant : 999999). Dans la console : Hosting, historique des
-   versions, « Release storage settings ». Terramemo se déploie plusieurs fois par jour :
-   sans cette borne, chaque version garderait sa copie des 105 à 138 Mo de photos.
-3. **Traiter les photos relues** : `npm run photos:traiter -- --max 50` d'abord (S50 :
-   la miniature de Commons se télécharge-t-elle sans blocage, une requête à la fois ?),
-   puis `npm run photos:traiter`. Écrit `public/photos/` (ignoré par git), une copie
-   sous `~/Sauvegardes/terramemo/photos/` et `geodata/photos/licences.json`, à commiter
-   avec `choix.json`.
-4. **Regarder le rendu** : `driver.py serve`, une fiche avec photos sur le PC puis sur
-   l'A37 (S52 : une vignette de 480 × 320 est-elle nette sur le téléphone ?).
-5. **Fusionner `photos-p2` dans `main`** (la décision est à l'utilisateur), puis un
-   **déploiement d'essai** de quelques photos (`npm run build && npx firebase deploy
-   --only hosting` ; le predeploy lance `verifier.mjs --dist`), et lire dans la console :
-   une limite de fichiers par site (S48 ; ≈ 630 fichiers avec les listes, 2 400 à 3 000 avec
-   les photos) ; un fichier inchangé compte-t-il une fois ou à chaque version (S49, après
-   un second déploiement) ; `curl -sI` d'une photo répond `immutable`.
-6. **Relire S54** : des photos CC BY-SA dans la fiche ne changent pas la licence du code
-   ni des autres données (une collection) ; la phrase des Crédits le dit.
+   versions, « Release storage settings ».
+3. **Traitement** : `--max 50`, puis les 1 213 photos (S50 : aucun échec, une requête
+   à la fois). Copie sous `~/Sauvegardes/terramemo/photos/` (2 426 WebP, 139 Mo).
+4. **Rendu** : pilote sur les vraies photos (le Japon, Cilaos, les îles Marshall, les
+   Crédits), au téléphone et sur PC, en local puis sur le site en ligne. Aucun défaut ;
+   les vignettes se chargent une à une, au défilé. **S52 reste à voir sur l'A37** : une
+   vignette de 480 × 320 est-elle nette dans la fiche du téléphone ?
+5. **Déploiement d'essai** (29/11/2026) : 3 062 fichiers dans `dist/` (147 Mo), 2 758
+   envoyés en 42 s.
+   - **S48 tenue** : Hosting a accepté une version de 3 064 fichiers (142,8 Mo), sans
+     limite de fichiers.
+   - **S49 fausse**. À l'envoi, un fichier inchangé ne part qu'une fois : le second
+     déploiement n'a envoyé aucun des 3 062 fichiers. Mais au stockage, chaque version
+     compte entière : la métrique `firebasehosting.googleapis.com/storage/total_bytes`
+     de Cloud Monitoring, mesurée toutes les 8 h, est passée de 103,9 Mo à 20,1 Mo
+     (10 versions de 2,0 Mo) quand la borne de 10 est entrée, puis à 301,8 Mo après
+     les deux déploiements d'essai (8 × 2,0 + 2 × 142,8 Mo). Avec les photos, le
+     plafond est d'environ 1,43 Go (10 × 143 Mo), sous les 10 Go de l'offre gratuite
+     (`storage/limit` : 10 737 Mo). D'où la borne à 10 : sans elle, chaque déploiement
+     ajouterait 143 Mo.
+   - `curl -sI` d'une photo : `cache-control: public, max-age=31536000, immutable`.
+     Une liste `photos/l/<id>.json` répond `no-cache`.
+6. **S54 tenue** (lecture des licences) : 1 213 photos, toutes en CC BY, CC BY-SA, CC0
+   ou domaine public, aucune en GFDL seule. Une photo recadrée et réduite est une
+   adaptation : sous CC BY-SA, elle garde sa licence, ce que disent « Photo recadrée :
+   {auteur} · {licence} · Commons » et la phrase des Crédits (« Photos recadrées et
+   réduites ; chacune garde la licence de son auteur. »). Le site autour (code, cartes,
+   autres données) ne devient pas une adaptation d'une photo posée à côté (une
+   collection, au sens des CC), donc il ne change pas de licence.
 
 Le lot P3 (l'APK : vignettes embarquées, plein écran en ligne ; D59 d : l'archive des WebP
 jointe à une release GitHub ; `verifier.mjs --reseau`) vient après.
