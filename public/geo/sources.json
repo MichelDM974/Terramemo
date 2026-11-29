@@ -528,6 +528,23 @@
           "sha256": "b1ec42eba817fff4c8cff47ae12dd5851b8f185228c795e862a7bd3bc117e66d"
         }
       ]
+    },
+    {
+      "nom": "Wikidata, villes du J4 : lieux habités, coordonnées (P625), habitants (P1082, P585), pays (P17, pour vérifier) et notoriété (nombre de Wikipédias, vues de la Wikipédia en français)",
+      "url": "https://www.wikidata.org/wiki/Q515",
+      "version": "extrait du 2026-11-29T03:52:04Z (SPARQL), API du 2026-11-29T03:49:30Z, vues du 2025-11-01 au 2026-10-31",
+      "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), aucune mention obligatoire : citée par courtoisie",
+      "telecharge_le": "2026-11-29",
+      "requetes": {
+        "chemin": "geodata/wikidata/requetes-villes.rq",
+        "sha256": "dcc82204fd696b8976900816424f4a7dd0c04f1e543a0f03de539ecab01f6294"
+      },
+      "fichiers": [
+        {
+          "chemin": "geodata/wikidata/villes.json",
+          "sha256": "f8079b51971061722d401d2f06e4fb7db9a2a229d87bea1cdcd4d7a5be7ee490"
+        }
+      ]
     }
   ],
   "traitement": {
@@ -536,7 +553,7 @@
     "quantification": 1000000,
     "carte_allegee": "monde-leger.topo.json : polygones d'au moins 40 km (plus grand côté de l'emprise), -simplify visvalingam interval=15000 keep-shapes chacun à part, regroupés par id, quantification 100000",
     "entrees": {
-      "geodata/build.mjs": "3a6903d295e732161242ad51ad9bc0a479dc2927c2091c5f4f3300e01d719488",
+      "geodata/build.mjs": "4c8c02a2c64d7e31c8d371661cc8a1ec466d4a3a1fdf8f25f6781391fe10dab4",
       "geodata/outils.mjs": "004e9d875414ed099b923d47ddfdd3c9fa8561beca16b100ea11f0bcc95cce1c",
       "geodata/liste.json": "588b387d44d605a3f2aacc875eb7c51c90f388a883afd18a3ebaa18ce4bb255a",
       "geodata/revendications.json": "6d57155ff9b36e496c88a518b4550a9055d1e84a903f23b0b1027ec27e5f0303",
@@ -559,7 +576,10 @@
       "geodata/fiches-sources.mjs": "8797d5fed5ac69a8ad9bf9e10ccbc4b2d6325455156740f2b6dec43ea16eceac",
       "geodata/fiches-mers.mjs": "83ed264a066a6bd6056bcff2b57ef5c6bc89bbc1e21b04c91c0000b663fbc8c3",
       "geodata/mers-affectations.json": "ea5f958e79ecf206e4d35c6bc7c464df623bfe7974e05806ab8add8e4270d416",
-      "geodata/fiches-communes.mjs": "1aaff44ab835b56bec7816cd7a5ea36012ff314e0c34ed92413a77579d80b169"
+      "geodata/fiches-communes.mjs": "1aaff44ab835b56bec7816cd7a5ea36012ff314e0c34ed92413a77579d80b169",
+      "geodata/villes.mjs": "e23f4fb60721f1055da428193ee5ad865b4731f7e022a67134cf30faebb57a0f",
+      "geodata/villes-main.json": "1ec690298880b8619451382ee41433d4b59901be3c5bbfc80acfa9335057adfb",
+      "geodata/villes-contestees.json": "5077f699a332f15bf096e7296e2c5bb4995c50ee8bc72ca5221da4257cf7566e"
     },
     "superficies": "aire de la géométrie Natural Earth de fait, pas une superficie officielle (Monaco ×9, Chypre sans le Nord, Maroc avec le Sahara occidental) : géodésique, d3-geo geoArea × R², R = 6371.0088 km, sur la géométrie non simplifiée",
     "mers": {

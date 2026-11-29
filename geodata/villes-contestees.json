@@ -1,0 +1,70 @@
+{
+  "_": "Villes contestées ou d'entités non jouables (étude docs/etudes/2026-11-25-j4-conception.md, § 4.6 ; D622 a), table tenue à la main. geodata/villes.mjs y exige toute ville retenue dont le point tombe dans une entité de pays.json au statut autre que jouable (territoire, conteste, optionnel) ou dans une zone hachurée de contestees.json, et échoue si une ligne ne s'applique plus (ville non retenue, tracé ou zone changés). Une ligne : nom (pour la relecture), entite et zone (le rattachement calculé sur le tracé de fait, que le build confronte au point), affiche (le texte montré à la place du pays, sur le modèle des statuts de la fiche d'un lieu, docs/relectures/fiches-territoires.md), raison, paquet « optionnel » pour une ville de Taïwan ou du Kosovo (hors de la liste tant que le paquet est éteint). Une ville de la table ne compte dans le plafond d'aucun pays, n'est leurre « du même pays » de personne et forme ses grappes par voisinage seul.",
+  "villes": {
+    "Q8646": {
+      "nom": "Hong Kong",
+      "entite": "HKG",
+      "zone": null,
+      "affiche": "Hong Kong, région administrative spéciale de la Chine",
+      "raison": "territoire (HKG) ; statut de sa fiche (« Région administrative spéciale de la Chine », docs/relectures/fiches-territoires.md) ; P17 de Wikidata : la Chine"
+    },
+    "Q14773": {
+      "nom": "Macao",
+      "entite": "MAC",
+      "zone": null,
+      "affiche": "Macao, région administrative spéciale de la Chine",
+      "raison": "territoire (MAC) ; statut de sa fiche (« Région administrative spéciale de la Chine ») ; P17 de Wikidata : la Chine"
+    },
+    "Q1410": {
+      "nom": "Gibraltar",
+      "entite": "GIB",
+      "zone": "NE_B55",
+      "affiche": "Gibraltar, territoire du Royaume-Uni revendiqué par l'Espagne",
+      "raison": "territoire (GIB) ; son point de Wikidata tombe dans la zone hachurée de l'isthme (NE_B55, tenue par le Royaume-Uni, revendiquée par l'Espagne) ; statut de sa fiche (« Territoire du Royaume-Uni, revendiqué par l'Espagne ») ; P17 de Wikidata : le Royaume-Uni"
+    },
+    "Q226": {
+      "nom": "Nuuk",
+      "entite": "GRL",
+      "zone": null,
+      "affiche": "Groenland, partie autonome du royaume du Danemark",
+      "raison": "capitale du Groenland, territoire (GRL) ; statut de sa fiche (« Partie autonome du royaume du Danemark ») ; P17 de Wikidata : le Danemark"
+    },
+    "Q130800": {
+      "nom": "Papeete",
+      "entite": "PYF",
+      "zone": null,
+      "affiche": "Polynésie française, territoire de la France",
+      "raison": "capitale de la Polynésie française, territoire (PYF) ; statut de sa fiche (« Territoire de la France ») ; P17 de Wikidata : la France"
+    },
+    "Q1218": {
+      "nom": "Jérusalem",
+      "entite": "ISR",
+      "zone": "NE_B98",
+      "affiche": "Israël et Palestine, statut contesté",
+      "raison": "le point de Wikidata tombe dans le tracé de fait d'Israël, dans la zone hachurée de Jérusalem-Est (NE_B98, tenue par Israël, revendiquée par la Palestine) ; capitale que déclarent Israël et la Palestine (Jérusalem-Est), décision « Capitales et drapeaux » ; texte de l'étude J4, § 4.6 ; P17 de Wikidata : Israël et l'État de Palestine"
+    },
+    "Q3856": {
+      "nom": "Nicosie",
+      "entite": "NE_CNM",
+      "zone": null,
+      "affiche": "Chypre, coupée par la zone tampon de l'ONU, le nord tenu par Chypre du Nord",
+      "raison": "le point de Wikidata (33,365 ; 35,173) tombe dans la zone tampon des Nations unies (NE_CNM, entité contestée revendiquée par Chypre), qui traverse la ville ; le sud est tenu par Chypre, le nord par la République turque de Chypre du Nord (fiches des zones, docs/relectures/fiches-territoires.md) ; P17 de Wikidata : Chypre"
+    },
+    "Q1867": {
+      "nom": "Taipei",
+      "entite": "TWN",
+      "zone": null,
+      "affiche": "Taïwan, paquet optionnel",
+      "raison": "Taïwan (TWN) est du paquet optionnel, revendiqué par la Chine : sa ville suit le paquet, hors de la liste tant qu'il est éteint (D622 a ; décision du 06/11 sur le Kosovo) ; texte de l'étude J4, § 4.6",
+      "paquet": "optionnel"
+    },
+    "Q25270": {
+      "nom": "Pristina",
+      "entite": "XKX",
+      "zone": null,
+      "affiche": "Kosovo, paquet optionnel",
+      "raison": "le Kosovo (XKX) est du paquet optionnel, revendiqué par la Serbie : sa ville suit le paquet, hors de la liste tant qu'il est éteint (D622 a ; décision du 06/11 sur le Kosovo) ; texte de l'étude J4, § 4.6",
+      "paquet": "optionnel"
+    }
+  }
+}

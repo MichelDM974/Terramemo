@@ -23,16 +23,21 @@
 //                    Wikidata, Banque mondiale), de CLDR, de tz et d'une table à la main ;
 //                    et hors de public/, les tableaux à relire : docs/relectures/fiches-pays.md
 //                    (chiffres des pays), docs/relectures/fiches-territoires.md (statuts)
+//   villes.json, villes.fr.json  villes du J4 (geodata/villes.mjs, étude J4 § 4.1 et § 4.6,
+//                    D608, D622 a), tirées d'un extrait figé de Wikidata (npm run wikidata --
+//                    --villes) et de deux tables à la main ; et hors de public/, la fiche de
+//                    relecture docs/relectures/villes.md
 //
-// Usage : npm run geodata [-- --maj-empreintes] [-- --seulement capitales|drapeaux|mers|notoriete|fiches]
+// Usage : npm run geodata [-- --maj-empreintes] [-- --seulement capitales|drapeaux|mers|notoriete|fiches|villes]
 // --seulement capitales ne refait que les capitales (sans source ni mapshaper : il lit
 // pays.json et noms.fr.json déjà construits) et leur part de sources.json ; --seulement
 // drapeaux, les drapeaux (avec leurs seules sources, et pays.json) ; --seulement mers, les
 // mers (la source Natural Earth vérifiée, sans --maj-empreintes : c'est celle des pays) ;
 // --seulement notoriete, la notoriété (sans source : elle lit pays.json et capitales.json
 // déjà construits) ; --seulement fiches (npm run fiches), les fiches des lieux (avec leurs
-// seules sources, geodata/fiches-sources.mjs, et pays.json déjà construit) ; tout le build
-// donne les mêmes fichiers.
+// seules sources, geodata/fiches-sources.mjs, et pays.json déjà construit) ; --seulement
+// villes, les villes (sans source : elles lisent pays.json, monde.topo.json et capitales.json
+// déjà construits) ; tout le build donne les mêmes fichiers.
 // Les sources sont téléchargées dans geodata/raw/ (ignoré par git) puis vérifiées par
 // SHA-256 contre geodata/sources.lock.json ; le script refuse une empreinte différente,
 // sauf avec --maj-empreintes qui réécrit le verrou. Sans réseau si raw/ est rempli.
@@ -52,6 +57,7 @@ import { construireMers, fusionnerMers, NE_MERS } from './mers.mjs';
 import { construireFiches } from './fiches.mjs';
 import { SOURCES_FICHES } from './fiches-sources.mjs';
 import { construireNotoriete } from './notoriete.mjs';
+import { construireVilles } from './villes.mjs';
 import { arrondi, aujourdhui, emprise, fusionnerPartie, km2, pointInterieur, polygones, R_TERRE_KM, sha256 } from './outils.mjs';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -452,7 +458,7 @@ function regionNe(p) {
 // --- Capitales (geodata/capitales.mjs) -------------------------------------------
 
 // Parties qu'on peut refaire seules (--seulement).
-const PARTIES = ['capitales', 'drapeaux', 'mers', 'notoriete', 'fiches'];
+const PARTIES = ['capitales', 'drapeaux', 'mers', 'notoriete', 'fiches', 'villes'];
 
 /** Construit et écrit les capitales ; rend ce qui va dans sources.json. */
 async function capitales() {
@@ -561,6 +567,27 @@ async function fiches() {
   return res;
 }
 
+// --- Villes du J4 (geodata/villes.mjs) --------------------------------------------
+
+/** Construit et écrit les villes (après pays.json, monde.topo.json et capitales.json) et leur fiche de relecture ; rend ce qui va dans sources.json. */
+async function villes() {
+  console.log('Villes');
+  let res;
+  try {
+    res = await construireVilles(RACINE);
+  } catch (e) {
+    echec(e.message);
+  }
+  for (const [nom, texte] of Object.entries(res.fichiers)) await ecrire(nom, texte);
+  for (const r of res.relectures) {
+    await mkdir(dirname(join(RACINE, r.chemin)), { recursive: true });
+    await writeFile(join(RACINE, r.chemin), r.texte);
+    console.log(`  ${r.chemin}`);
+  }
+  for (const n of res.notes) console.log(`  ${n}`);
+  return res;
+}
+
 async function ecrireSources(sources) {
   await ecrire('sources.json', JSON.stringify(sources, null, 2) + '\n');
 }
@@ -579,6 +606,8 @@ async function main() {
       await ecrireSources(fusionnerSources(avant, await capitales()));
     } else if (partie === 'notoriete') {
       await ecrireSources(fusionnerPartie(avant, await notoriete()));
+    } else if (partie === 'villes') {
+      await ecrireSources(fusionnerPartie(avant, await villes()));
     } else if (partie === 'fiches') {
       console.log('Sources');
       await sources(majEmpreintes, SOURCES_FICHES.map((s) => s.cle));
@@ -964,7 +993,8 @@ async function main() {
   const mer = await mers();
   const noto = await notoriete();
   const fic = await fiches();
-  await ecrireSources(fusionnerPartie(fusionnerPartie(fusionnerMers(fusionnerPartie(fusionnerSources({ sources: meta, traitement }, cap), drap), mer), noto), fic));
+  const vil = await villes();
+  await ecrireSources(fusionnerPartie(fusionnerPartie(fusionnerPartie(fusionnerMers(fusionnerPartie(fusionnerSources({ sources: meta, traitement }, cap), drap), mer), noto), fic), vil));
 
   // Résumé.
   const parStatut = {};

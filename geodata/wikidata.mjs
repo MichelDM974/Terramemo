@@ -34,12 +34,24 @@
 // requêtes de geodata/wikidata/requetes-fiches-communes.rq, dans
 // geodata/wikidata/fiches-communes.json (les codes : public/geo/reunion/communes.json) ;
 // puis npm run fiches.
+// npm run wikidata -- --villes : le vivier des villes du J4 (étude
+// docs/etudes/2026-11-25-j4-conception.md, § 4.1, D608 ; lot 4a) par les requêtes de
+// geodata/wikidata/requetes-villes.rq : lieux habités d'au moins VIVIER.habitants
+// habitants et VIVIER.wikipedias Wikipédias, plus les capitales servies
+// (public/geo/capitales.json), celles des territoires (extrait des fiches) et les ajouts de
+// geodata/villes-main.json ; leurs coordonnées, habitants datés, pays (P17, pour vérifier
+// seulement), libellés, Wikipédias et vues sur 12 mois, dans geodata/wikidata/villes.json ;
+// puis npm run geodata -- --seulement villes. Les réponses (SPARQL, API, vues) sont gardées
+// dans geodata/raw/wikidata-villes/ (ignoré par git) : une reprise ne les redemande pas, et
+// l'extrait garde la date du cache (extrait_le, celle du vivier). Un vrai nouvel extrait (le
+// mois suivant, des vues plus récentes) : npm run wikidata -- --villes --frais, qui vide ce
+// dossier d'abord (≈ 70 min de vues à redemander).
 // Portage en Node des scripts du relevé (wikidata.py, wikidata_sieges.py, vues.py,
 // ~/Sauvegardes/terramemo/j2-conception/capitales/scripts/). User-Agent générique, sans
 // adresse ni nom. Le point SPARQL était bridé à une requête par minute le 10/11/2026 :
 // 65 s d'attente quand il le dit (429), 4 s entre deux requêtes de vues (§ 2.5).
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aujourdhui, sha256 } from './outils.mjs';
@@ -61,6 +73,19 @@ const MAIN_NOTORIETE = join(RACINE, 'geodata', 'notoriete-main.json');
 const MAIN = join(RACINE, 'geodata', 'capitales-main.json');
 const MAIN_FICHES = join(RACINE, 'geodata', 'fiches-main.json');
 const PAYS = join(RACINE, 'public', 'geo', 'pays.json');
+const REQUETES_VILLES = join(DOSSIER, 'requetes-villes.rq');
+const EXTRAIT_VILLES = join(DOSSIER, 'villes.json');
+const MAIN_VILLES = join(RACINE, 'geodata', 'villes-main.json');
+const CAPITALES_SERVIES = join(RACINE, 'public', 'geo', 'capitales.json');
+const CACHE_VILLES = join(RACINE, 'geodata', 'raw', 'wikidata-villes');
+
+/**
+ * Le vivier des villes (D608) : assez large pour que le rang combiné choisisse ≈ 200 villes
+ * sous les plafonds par pays et les planchers par continent. habitants et liens filtrent
+ * en SPARQL (liens : tous les sitelinks, un premier tri) ; wikipedias, compté par l'API
+ * comme pour les capitales, est le seuil du vivier (les vues ne sont demandées que pour lui).
+ */
+export const VIVIER = { habitants: 100_000, liens: 90, wikipedias: 90 };
 
 const UA = 'Terramemo-geodata/1.0 (+https://terramemo-geo.web.app)';
 const SPARQL = 'https://query.wikidata.org/sparql';
@@ -78,6 +103,7 @@ const PAS_WIKIPEDIA = new Set([
 ]);
 
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+const parQ = (a, b) => Number(a.slice(1)) - Number(b.slice(1));
 const qid = (uri) => uri.slice(uri.lastIndexOf('/') + 1);
 // Lignes d'une section de la table à la main, sans sa note « _ » (comme capitales.mjs).
 const sansNotes = (o) => Object.entries(o ?? {}).filter(([k]) => k !== '_');
@@ -91,11 +117,13 @@ function echec(message) {
  * GET JSON, réessayé (429, 5xx, réseau) ; attente d'au moins `pause` ms sur un 429.
  * absent : la valeur rendue sur un 404 (l'API des vues n'a rien pour la page), échec sinon.
  */
-async function lireJson(url, { pause, essais = 6, entetes = {}, absent }) {
+async function lireJson(url, { pause, essais = 6, entetes = {}, absent, corps }) {
   for (let essai = 1; essai <= essais; essai++) {
     let rep;
     try {
-      rep = await fetch(url, { headers: { 'User-Agent': UA, ...entetes }, signal: AbortSignal.timeout(180_000) });
+      // corps : envoyé en POST (formulaire), pour une requête SPARQL trop longue pour une adresse.
+      const envoi = corps ? { method: 'POST', body: corps, headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded', ...entetes } } : { headers: { 'User-Agent': UA, ...entetes } };
+      rep = await fetch(url, { ...envoi, signal: AbortSignal.timeout(180_000) });
     } catch (e) {
       console.log(`  essai ${essai} : ${e.message}`);
       await attendre(10_000);
@@ -172,11 +200,11 @@ function declarations(lignes, cleItem, champ) {
   return res;
 }
 
-async function entites(ids, props, sites = null) {
+async function entites(ids, props, sites = null, langues = 'fr|en') {
   const res = {};
   const tries = [...new Set(ids)].sort();
   for (let i = 0; i < tries.length; i += 50) {
-    const params = { action: 'wbgetentities', ids: tries.slice(i, i + 50).join('|'), props, languages: 'fr|en', format: 'json' };
+    const params = { action: 'wbgetentities', ids: tries.slice(i, i + 50).join('|'), props, languages: langues, format: 'json' };
     if (sites) params.sitefilter = sites;
     const url = `${API}?${new URLSearchParams(params)}`;
     const j = await lireJson(url, { pause: ATTENTE_SPARQL_MS });
@@ -650,7 +678,231 @@ async function fichesCommunes() {
   console.log(`${items.length} communes : gentilé ${n}, article ${Object.values(parLieu).filter((o) => o.frwiki).length} ; ${Math.round((Date.now() - debut) / 1000)} s`);
 }
 
-if (process.argv.includes('--notoriete')) await notorietePays();
+/** La date locale (La Réunion, fuseau du système) d'un instant, comme aujourdhui() d'outils.mjs : celle des crédits. */
+function jourLocal(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Une valeur gardée dans geodata/raw/wikidata-villes/ ({le, v}) : relue si elle y est, calculée et écrite sinon. */
+async function enCache(nom, calcul) {
+  const f = join(CACHE_VILLES, nom);
+  try {
+    return JSON.parse(await readFile(f, 'utf8'));
+  } catch {
+    // absente : on la calcule
+  }
+  const le = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const v = await calcul();
+  await mkdir(CACHE_VILLES, { recursive: true });
+  await writeFile(f, JSON.stringify({ le, v }));
+  return { le, v };
+}
+
+/** Une requête SPARQL en POST (listes longues), gardée en cache sous l'empreinte de son texte. */
+async function sparqlEnCache(requete) {
+  return enCache(`sparql-${sha256(requete).slice(0, 16)}.json`, async () => {
+    await attendre(Math.max(0, derniereSparql + 2000 - Date.now()));
+    derniereSparql = Date.now();
+    const corps = new URLSearchParams({ query: requete, format: 'json' }).toString();
+    const j = await lireJson(SPARQL, { pause: ATTENTE_SPARQL_MS, corps, entetes: { Accept: 'application/sparql-results+json' } });
+    return j.results.bindings;
+  });
+}
+
+/** Une requête par paquets de `n` items (VALUES), lignes mises bout à bout. */
+async function parPaquets(gabarit, cle, items, n = 400) {
+  const lignes = [];
+  let le = null;
+  for (let i = 0; i < items.length; i += n) {
+    const r = await sparqlEnCache(gabarit.replace(cle, items.slice(i, i + n).map((q) => `wd:${q}`).join(' ')));
+    le ??= r.le;
+    lignes.push(...r.v);
+  }
+  return { le, lignes };
+}
+
+/**
+ * Libellés (fr, en), titre de la Wikipédia en français et nombre de Wikipédias des items,
+ * gardés réduits dans le cache (entites.json, complété par paquets de 50). Un libellé fr ou
+ * en absent prend le libellé « mul » (valable dans toutes les langues), que Wikidata met à la
+ * place des libellés identiques depuis 2024 : Oslo, Poznań, Cardiff n'ont plus de libellé fr.
+ */
+async function entitesEnCache(ids) {
+  const f = join(CACHE_VILLES, 'entites.json');
+  let cache = { le: null, v: {} };
+  try {
+    cache = JSON.parse(await readFile(f, 'utf8'));
+  } catch {
+    // premier passage
+  }
+  const manquants = [...new Set(ids)].filter((q) => !(q in cache.v)).sort(parQ);
+  await mkdir(CACHE_VILLES, { recursive: true });
+  for (let i = 0; i < manquants.length; i += 50) {
+    cache.le ??= new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    const ent = await entites(manquants.slice(i, i + 50), 'labels|sitelinks', null, 'fr|en|mul');
+    for (const q of manquants.slice(i, i + 50)) {
+      const e = ent[q];
+      const mul = libelle(e, 'mul');
+      cache.v[q] = !e || e.missing !== undefined ? null : { fr: libelle(e, 'fr') ?? mul, en: libelle(e, 'en') ?? mul, frwiki: frwiki(e), wikipedias: wikipedias(e) };
+    }
+    await writeFile(f, JSON.stringify(cache));
+    console.log(`  ${Math.min(i + 50, manquants.length)} / ${manquants.length}`);
+  }
+  return cache;
+}
+
+/**
+ * vues() avec un cache sur le disque (vues-<du>-<au>.json, écrit tous les 20 titres) : une
+ * reprise ne redemande que les titres manquants.
+ */
+async function vuesEnCache(titres, maintenant) {
+  const { du, au } = periodeVues(maintenant);
+  const f = join(CACHE_VILLES, `vues-${du}-${au}.json`);
+  let cache = { mois: [], v: {} };
+  try {
+    cache = JSON.parse(await readFile(f, 'utf8'));
+  } catch {
+    // premier passage
+  }
+  const mois = new Set(cache.mois);
+  const manquants = [...new Set(titres)].filter((t) => !(t in cache.v)).sort();
+  console.log(`  ${manquants.length} titres à demander (${Object.keys(cache.v).length} en cache), ≈ ${Math.ceil((manquants.length * (ATTENTE_VUES_MS + 300)) / 60_000)} min`);
+  await mkdir(CACHE_VILLES, { recursive: true });
+  for (const [i, t] of manquants.entries()) {
+    await attendre(ATTENTE_VUES_MS);
+    const url = `${VUES}/${encodeURIComponent(t.replaceAll(' ', '_'))}/monthly/${du}/${au}`;
+    const j = await lireJson(url, { pause: 60_000, absent: { items: [] } });
+    for (const it of j.items) mois.add(it.timestamp.slice(0, 6));
+    cache.v[t] = j.items.length ? j.items.reduce((s, it) => s + it.views, 0) : null;
+    if (i % 20 === 19 || i === manquants.length - 1) {
+      cache.mois = [...mois].sort();
+      await writeFile(f, JSON.stringify(cache));
+      console.log(`  ${i + 1} / ${manquants.length}`);
+    }
+  }
+  const iso = (x) => `${x.slice(0, 4)}-${x.slice(4, 6)}-${x.slice(6, 8)}`;
+  return { parTitre: new Map(Object.entries(cache.v)), du: iso(du), au: iso(au), mois: mois.size };
+}
+
+/**
+ * Le vivier des villes du J4 (D608, lot 4a ; voir l'en-tête). Rien n'est choisi ici : le
+ * rang combiné, les plafonds, les planchers, la table à la main et le rattachement sont
+ * au build (geodata/villes.mjs). Une ville : {fr, en, frwiki, wikipedias, vues_fr, lon, lat,
+ * coordonnees?, h: [[habitants, date P585 ou null, rang p|n]…] (meilleur rang seul), p17: [Qid…], de: [vivier,
+ * capitale, territoire, ajout]}.
+ */
+async function villes() {
+  const debut = Date.now();
+  if (process.argv.includes('--frais')) {
+    console.log(`--frais : ${CACHE_VILLES} vidé, tout est redemandé`);
+    await rm(CACHE_VILLES, { recursive: true, force: true });
+  }
+  const texteRequetes = await readFile(REQUETES_VILLES, 'utf8');
+  const req = sections(texteRequetes);
+  for (const n of ['vivier', 'classes', 'habitants', 'pays', 'coordonnees']) if (!req[n]) echec(`requetes-villes.rq : section ${n} absente`);
+  const main = JSON.parse(await readFile(MAIN_VILLES, 'utf8'));
+  const capitales = JSON.parse(await readFile(CAPITALES_SERVIES, 'utf8')).flatMap((l) => l.c.map((c) => c.q));
+  const territoires = Object.keys(JSON.parse(await readFile(EXTRAIT_FICHES, 'utf8')).villes);
+  const ajouts = sansNotes(main.ajouts).map(([q]) => q);
+
+  console.log(`SPARQL : vivier (≥ ${VIVIER.habitants} habitants, ≥ ${VIVIER.liens} sitelinks)`);
+  const viv = await sparqlEnCache(req.vivier.replace('{{habitants}}', String(VIVIER.habitants)).replace('{{liens}}', String(VIVIER.liens)));
+  const extraitLe = viv.le;
+  const classesDe = new Map(viv.v.map((b) => [qid(b.ville.value), b.classes.value.split(' ').filter(Boolean)]));
+  const toutes = [...new Set([...classesDe.values()].flat())].sort(parQ);
+  console.log(`SPARQL : lieux habités parmi ${toutes.length} classes`);
+  const { lignes: lignesClasses } = await parPaquets(req.classes, '{{classes}}', toutes);
+  const habitees = new Set(lignesClasses.map((b) => qid(b.c.value)));
+  const lieux = [...classesDe].filter(([, cl]) => cl.some((c) => habitees.has(c))).map(([q]) => q);
+
+  console.log(`API : libellés et Wikipédias de ${lieux.length} lieux habités, ${capitales.length} capitales, ${territoires.length} capitales de territoires, ${ajouts.length} ajouts`);
+  const ent = await entitesEnCache([...lieux, ...capitales, ...territoires, ...ajouts]);
+  const de = new Map();
+  const ajouter = (q, d) => de.set(q, [...(de.get(q) ?? []), d]);
+  for (const q of lieux) if ((ent.v[q]?.wikipedias ?? 0) >= VIVIER.wikipedias) ajouter(q, 'vivier');
+  for (const q of capitales) ajouter(q, 'capitale');
+  for (const q of territoires) ajouter(q, 'territoire');
+  for (const q of ajouts) ajouter(q, 'ajout');
+  const ids = [...de.keys()].sort(parQ);
+  for (const q of ids) if (!ent.v[q]) echec(`${q} : item absent de Wikidata`);
+
+  console.log(`SPARQL : habitants, pays et coordonnées de ${ids.length} villes`);
+  const { lignes: lignesHab } = await parPaquets(req.habitants, '{{villes}}', ids);
+  const { lignes: lignesPays } = await parPaquets(req.pays, '{{villes}}', ids);
+  const { lignes: lignesCoord } = await parPaquets(req.coordonnees, '{{villes}}', ids);
+  const hab = new Map();
+  const vus = new Set();
+  for (const b of lignesHab) {
+    const id = b.stmt.value;
+    if (vus.has(id)) continue; // une ligne par date : la première (dates triées plus bas)
+    vus.add(id);
+    const q = qid(b.ville.value);
+    const date = b.date && /^-?\d{4,}-\d{2}-\d{2}T/.test(b.date.value) ? b.date.value.slice(0, b.date.value.indexOf('T')) : null;
+    const rang = b.rang.value.endsWith('PreferredRank') ? 'p' : 'n';
+    (hab.get(q) ?? hab.set(q, []).get(q)).push([Number(b.v.value), date, rang]);
+  }
+  const p17 = new Map();
+  for (const b of lignesPays) {
+    const q = qid(b.ville.value);
+    const l = p17.get(q) ?? p17.set(q, []).get(q);
+    const v = qid(b.pays.value);
+    if (!l.includes(v)) l.push(v);
+  }
+  const coords = new Map();
+  for (const b of lignesCoord) {
+    const m = /^Point\(([-\d.e]+) ([-\d.e]+)\)$/.exec(b.coord.value);
+    if (!m) continue; // coordonnée sur un autre globe
+    const q = qid(b.ville.value);
+    (coords.get(q) ?? coords.set(q, []).get(q)).push([Number(m[1]), Number(m[2])]);
+  }
+
+  console.log('Vues de la Wikipédia en français');
+  const titres = ids.map((q) => ent.v[q].frwiki).filter(Boolean);
+  const v = await vuesEnCache(titres, new Date(extraitLe));
+
+  const sortie = {};
+  for (const q of ids) {
+    const e = ent.v[q];
+    const c = (coords.get(q) ?? []).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    // Habitants : les seules déclarations du meilleur rang (préféré s'il y en a, sinon normal),
+    // celles que lit wdt:P1082 ; les séries annuelles des autres (Chine, Russie) décupleraient l'extrait.
+    const toutes = hab.get(q) ?? [];
+    const meilleur = toutes.some((x) => x[2] === 'p') ? 'p' : 'n';
+    const h = toutes.filter((x) => x[2] === meilleur).sort((a, b) => (b[1] ?? '').localeCompare(a[1] ?? '') || b[0] - a[0]);
+    sortie[q] = {
+      fr: e.fr,
+      en: e.en,
+      frwiki: e.frwiki,
+      wikipedias: e.wikipedias,
+      vues_fr: e.frwiki ? (v.parTitre.get(e.frwiki) ?? null) : null,
+      lon: c[0]?.[0] ?? null,
+      lat: c[0]?.[1] ?? null,
+      ...(c.length > 1 ? { coordonnees: c.length } : {}),
+      h,
+      p17: (p17.get(q) ?? []).sort(parQ),
+      de: de.get(q),
+    };
+  }
+  const objet = (o) => `{\n${Object.entries(o).map(([k, x]) => `${JSON.stringify(k)}:${JSON.stringify(x)}`).join(',\n')}\n}`;
+  const texte =
+    `{\n"extrait_le":${JSON.stringify(extraitLe)},\n"date":${JSON.stringify(jourLocal(new Date(extraitLe)))},\n"api_le":${JSON.stringify(ent.le)},\n` +
+    `"requetes_sha256":${JSON.stringify(sha256(texteRequetes))},\n` +
+    `"vivier":${JSON.stringify({ ...VIVIER, sparql: viv.v.length, lieux_habites: lieux.length, capitales: new Set(capitales).size, territoires: territoires.length, ajouts: ajouts.length })},\n` +
+    `"vues":${JSON.stringify({ du: v.du, au: v.au, mois: v.mois, source: 'fr.wikipedia.org, API REST des vues (per-article, mensuelle, lecteurs humains)' })},\n` +
+    `"villes":${objet(sortie)}\n}\n`;
+  await writeFile(EXTRAIT_VILLES, texte);
+  const sans = (k) => ids.filter((q) => sortie[q][k] === null).length;
+  console.log(
+    `${viv.v.length} items du SPARQL, ${lieux.length} lieux habités ; ${ids.length} villes au vivier (sans coordonnées ${sans('lon')}, sans vues ${sans('vues_fr')}, sans libellé fr ${sans('fr')}) ; ` +
+      `vues du ${v.du} au ${v.au} ; ${Math.round((Date.now() - debut) / 1000)} s`,
+  );
+  if (Date.parse(extraitLe) < debut - 3_600_000)
+    console.log(`Cache réutilisé : vivier du ${extraitLe}, API du ${ent.le} (extrait_le inchangé) ; npm run wikidata -- --villes --frais pour un nouvel extrait`);
+}
+
+if (process.argv.includes('--villes')) await villes();
+else if (process.argv.includes('--notoriete')) await notorietePays();
 else if (process.argv.includes('--fiches-communes')) await fichesCommunes();
 else if (process.argv.includes('--fiches-mers')) await fichesMers();
 else if (process.argv.includes('--fiches')) await fichesPays();
