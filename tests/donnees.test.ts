@@ -497,6 +497,9 @@ describe('noms et sources', () => {
       'geodata/notoriete.mjs',
       'geodata/outils.mjs',
       'geodata/revendications.json',
+      'geodata/villes-contestees.json',
+      'geodata/villes-main.json',
+      'geodata/villes.mjs',
       'geodata/wikidata/mers-entites.json',
       'geodata/wikidata/notoriete.json',
     ]);
@@ -506,11 +509,11 @@ describe('noms et sources', () => {
   it('sources datées, licences et empreintes égales au verrou', () => {
     // Natural Earth, CLDR, flag-icons, le drapeau de l'Émirat (Commons), et pour les
     // fiches CLDR (langues, monnaies) et tz, téléchargées par le build ; extraits versionnés :
-    // Wikidata (capitales, fiches des pays, fiches des mers, fiches des communes), Banque mondiale
-    // (tests/donnees-capitales.test.ts et tests/donnees-extraits-fiches.test.ts comparent leurs
+    // Wikidata (capitales, fiches des pays, fiches des mers, fiches des communes, villes du J4), Banque mondiale
+    // (tests/donnees-capitales.test.ts, donnees-extraits-fiches.test.ts et donnees-villes.test.ts comparent leurs
     // empreintes aux fichiers) ; et, sans fichier, les sources des valeurs écrites à la main
     // dans fiches-main.json (Wikipédia, Factbook, ISO 639, NOAA).
-    expect(sources.sources).toHaveLength(15);
+    expect(sources.sources).toHaveLength(16);
     for (const s of sources.sources) {
       expect(s.licence).toBeTruthy();
       expect(s.telecharge_le).toMatch(/^\d{4}-\d{2}-\d{2}$/);

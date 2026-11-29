@@ -1,0 +1,82 @@
+{
+  "_": "Villes du J4, table tenue à la main (étude docs/etudes/2026-11-25-j4-conception.md, § 4.1 ; D608 : ≈ 200 villes par le rang combiné du quiz, D48 b, capitales et villes des territoires comprises, au plus 6 par pays et au moins 10 par continent, liste relue à la main). geodata/villes.mjs la lit avec l'extrait figé geodata/wikidata/villes.json et échoue si une ligne ne s'applique plus. Une raison par ligne. Sections : ajouts (Qid : ville prise quel que soit son rang, dans la limite de son pays ; npm run wikidata -- --villes la met au vivier) ; retraits (Qid : ville du vivier écartée avant le rang combiné : doublon d'une autre, agglomération, quartier) ; noms (Qid : nom affiché, quand le libellé de Wikidata n'est pas l'usage français ; une capitale prend le nom de public/geo/capitales.fr.json) ; alias (Qid : autres noms acceptés par la recherche). Les villes contestées ou d'entités non jouables : geodata/villes-contestees.json.",
+  "ajouts": {},
+  "retraits": {
+    "Q237": {
+      "nom": "Cité du Vatican",
+      "raison": "l'item est le pays (son rang est celui de l'article « Vatican ») et son point de Wikidata tombe dans Rome, à 3 km de la ville de Rome de la liste : placer l'un serait placer l'autre (D610 : le juste est la ville la plus proche du doigt) ; l'État reste un pays de la carte"
+    },
+    "Q5684": {
+      "nom": "Babylone",
+      "raison": "site antique (Irak), pas une ville habitée : ses 150 000 habitants de Wikidata, sans date, sont ceux d'une province ancienne ; on le connaît par l'histoire, pas sur une carte d'aujourd'hui"
+    },
+    "Q1353": {
+      "nom": "Delhi",
+      "raison": "doublon de New Delhi (capitale, retenue) : le territoire de Delhi contient New Delhi, leurs points sont à 5 km ; garder les deux rendrait l'une ou l'autre fausse au doigt (D610)"
+    }
+  },
+  "noms": {},
+  "alias": {
+    "Q1156": {
+      "alias": [
+        "Mumbai"
+      ],
+      "raison": "nom officiel depuis 1995, d'usage en anglais et de plus en plus en français (étude J4, § 4.1)"
+    },
+    "Q16572": {
+      "alias": [
+        "Guangzhou"
+      ],
+      "raison": "nom en pinyin, celui des cartes et de l'anglais (étude J4, § 4.1)"
+    },
+    "Q1348": {
+      "alias": [
+        "Kolkata"
+      ],
+      "raison": "nom officiel depuis 2001, d'usage en anglais"
+    },
+    "Q1854": {
+      "alias": [
+        "Saïgon"
+      ],
+      "raison": "ancien nom, toujours courant en français (Wikipédia en français, « Hô Chi Minh-Ville »)"
+    },
+    "Q1874": {
+      "alias": [
+        "Odessa"
+      ],
+      "raison": "graphie française usuelle jusqu'en 2022 ; « Odesa », la translittération de l'ukrainien, est le libellé de Wikidata"
+    },
+    "Q36036": {
+      "alias": [
+        "Lvov",
+        "Lemberg"
+      ],
+      "raison": "noms russe et allemand, courants dans les textes d'histoire en français"
+    },
+    "Q17151": {
+      "alias": [
+        "Salonique"
+      ],
+      "raison": "nom français traditionnel (Wikipédia en français, « Thessalonique »)"
+    },
+    "Q1794": {
+      "alias": [
+        "Francfort"
+      ],
+      "raison": "forme courte usuelle en français"
+    },
+    "Q31487": {
+      "alias": [
+        "Kraków"
+      ],
+      "raison": "nom polonais, celui des cartes locales et de l'anglais"
+    },
+    "Q14773": {
+      "alias": [
+        "Macau"
+      ],
+      "raison": "graphie portugaise et anglaise"
+    }
+  }
+}
