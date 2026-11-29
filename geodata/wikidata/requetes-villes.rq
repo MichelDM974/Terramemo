@@ -1,0 +1,56 @@
+# Requêtes SPARQL figées des villes du J4 (npm run wikidata -- --villes ; étude
+# docs/etudes/2026-11-25-j4-conception.md, § 4.1, D608), point
+# https://query.wikidata.org/sparql, envoyées en POST (listes longues). Une section par
+# requête, ouverte par « #= nom ». Le script remplace {{habitants}} et {{liens}} (nombres),
+# {{classes}} et {{villes}} (items wd:Q…) avant l'envoi. L'empreinte de ce fichier va dans
+# l'extrait et dans public/geo/sources.json : changer une requête se voit au build et en CI.
+# Les libellés, le nombre de Wikipédias et les vues passent par les API (wbgetentities,
+# API REST des vues), comme pour les capitales.
+
+#= vivier
+# Le vivier large : tout item d'au moins {{habitants}} habitants (P1082, meilleur rang),
+# avec des coordonnées (P625) et au moins {{liens}} sitelinks (tous les wikis : un premier
+# tri, le nombre de Wikipédias est compté ensuite par l'API), avec ses classes (P31).
+# Pays, régions et provinces y sont aussi : la section classes ne garde que les lieux habités.
+SELECT ?ville ?liens (GROUP_CONCAT(DISTINCT STRAFTER(STR(?c), "entity/"); separator=" ") AS ?classes) WHERE {
+  ?ville wdt:P1082 ?pop .
+  FILTER(?pop >= {{habitants}})
+  ?ville wikibase:sitelinks ?liens .
+  FILTER(?liens >= {{liens}})
+  ?ville wdt:P625 ?coord .
+  ?ville wdt:P31 ?c .
+} GROUP BY ?ville ?liens
+
+#= classes
+# Parmi les classes du vivier, celles qui sont un lieu habité (sous-classe, à toute
+# profondeur, de « localité » Q486972) : ville, grande ville, capitale, commune…
+SELECT DISTINCT ?c WHERE {
+  VALUES ?c { {{classes}} }
+  ?c wdt:P279* wd:Q486972 .
+}
+
+#= habitants
+# Toutes les déclarations P1082 non dépréciées des villes, avec leur date (P585) :
+# geodata/villes.mjs prend la plus récente du meilleur rang.
+SELECT ?ville ?stmt ?rang ?v ?date WHERE {
+  VALUES ?ville { {{villes}} }
+  ?ville p:P1082 ?stmt .
+  ?stmt ps:P1082 ?v ; wikibase:rank ?rang .
+  FILTER(?rang != wikibase:DeprecatedRank)
+  OPTIONAL { ?stmt pq:P585 ?date . }
+}
+
+#= pays
+# Pays (P17, meilleur rang) des villes : pour vérifier seulement (D622 a), le rattachement
+# est calculé sur le tracé de fait.
+SELECT ?ville ?pays WHERE {
+  VALUES ?ville { {{villes}} }
+  ?ville wdt:P17 ?pays .
+}
+
+#= coordonnees
+# Coordonnées (P625, meilleur rang) des villes, globe compris (une autre planète est écartée).
+SELECT ?ville ?coord WHERE {
+  VALUES ?ville { {{villes}} }
+  ?ville wdt:P625 ?coord .
+}
