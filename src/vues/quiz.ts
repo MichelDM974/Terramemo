@@ -11,8 +11,9 @@
 //   capitale du Japon ? »), la zone n'est qu'une aide.
 // - Toucher : la vue du monde est remise avant la question (sinon la vue
 //   laissée par un QCM montrerait la réponse).
-// - Après chaque réponse : juste ou faux, la bonne réponse en vert, une pause,
-//   puis la suivante (comme au Chrono).
+// - Après chaque réponse : juste ou faux, la bonne réponse en vert ; juste,
+//   une pause puis la suivante ; fausse ou sans réponse, la correction reste
+//   jusqu'au toucher (suite.ts, comme au Chrono).
 // Images (décision « Images d'une épreuve ») : la partie attend au départ que
 // toutes ses images (drapeaux des énoncés et des choix) soient chargées et
 // décodées, « Chargement des drapeaux… n / N » au-delà de CHARGEMENT_VU_MS,
@@ -50,6 +51,7 @@ import { creerJauge } from './jauge';
 import { allumerZone } from './nommer';
 import { NB_CHOIX } from './qcm';
 import { fmtJustes, fmtTemps, scoreCourt, scoreLong } from './scores';
+import { creerSuite } from './suite';
 import { rendu, silhouettesChargees, type Contenu, type RenduSujet } from './sujets';
 import { SILHOUETTES_VISIBLES } from '../visibles';
 import { remplir, textes } from './textes';
@@ -59,9 +61,8 @@ const T = textes.chrono;
 const E = textes.epreuves;
 const TT = textes.toucher;
 const D = textes.drapeaux;
-/** Durée de la rétroaction avant la question suivante (ms), hors du temps compté : celles du Chrono. */
+/** Durée de la rétroaction d'une réponse juste avant la question suivante (ms), hors du temps compté : celle du Chrono. Une erreur attend le toucher (suite.ts). */
 const PAUSE_JUSTE_MS = 900;
-const PAUSE_FAUX_MS = 1800;
 /** Les difficultés du quiz dans Jouer : où ramènent « Autre difficulté » et un abandon pendant le chargement. */
 const DIFFICULTES_JOUER = adresse(NIVEAU_QUIZ);
 
@@ -209,7 +210,11 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
   const abandonner = creer('button', { type: 'button', class: 'secondary', id: 'quiz-abandonner' }, T.abandonner);
   const reessayer = creer('button', { type: 'button', id: 'quiz-reessayer' }, T.reessayer);
   const ligne = creer('div', { class: 'essai-ligne' }, consigne, compte);
-  const barre = creer('div', { class: 'carte-barre essai', id: 'barre-quiz' }, ligne, jauge.el, grille, retro, chargement, creer('div', { class: 'essai-actions' }, abandonner, reessayer));
+  const actions = creer('div', { class: 'essai-actions' }, abandonner, reessayer);
+  const barre = creer('div', { class: 'carte-barre essai', id: 'barre-quiz' }, ligne, jauge.el, grille, retro, chargement, actions);
+  /** Après une erreur : la correction reste jusqu'au toucher (« Continuer », la carte, la barre). */
+  const suite = creerSuite(barre, 'quiz-continuer');
+  actions.append(suite.bouton);
   const bilan = creer('div', { class: 'essai-bilan panel', id: 'quiz-bilan' });
   barre.hidden = true;
   bilan.hidden = true;
@@ -263,6 +268,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     clearTimeout(chargementVu);
     clearTimeout(annonce);
     jauge.arreter();
+    suite.annuler();
     minuterie = pause = chargementVu = annonce = 0;
   }
 
@@ -465,7 +471,8 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     jauge.figer();
     for (const b of boutons) b.disabled = true;
     afficherCompte(true);
-    pause = window.setTimeout(poser, q.juste ? PAUSE_JUSTE_MS : PAUSE_FAUX_MS);
+    if (q.juste) pause = window.setTimeout(poser, PAUSE_JUSTE_MS);
+    else suite.attendre(poser);
   }
 
   /** Le bouton du bon choix en vert, celui du mauvais en rouge. */
@@ -665,6 +672,8 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
       messageRetour = avant ? Q.abandon_chargement : '';
     },
     toucher(x, y, ev) {
+      // La correction d'une erreur attend : ce toucher passe à la suite.
+      if (suite.toucher()) return;
       const q = partie?.question;
       // Un QCM ignore la carte : on répond par la grille.
       if (!partie || !q || !ouverte || q.forme !== 'toucher') return;

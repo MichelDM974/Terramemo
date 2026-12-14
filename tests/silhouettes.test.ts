@@ -28,7 +28,7 @@ import { installer } from '../src/vues/silhouettes';
 import { outilsSilhouettes, poserSilhouettes, rendu } from '../src/vues/sujets';
 import { textes } from '../src/vues/textes';
 import { icone } from '../src/vues/vignettes';
-import { ditsPar, El, installerDom } from './dom-factice';
+import { ditsPar, El, installerDom, continuer } from './dom-factice';
 
 vi.mock('../src/visibles', () => ({ SILHOUETTES_VISIBLES: true }));
 
@@ -267,7 +267,7 @@ describe('vues : la silhouette dans la barre, aucune zone allumée avant la rép
     expect(comparaison.hidden).toBe(false);
     expect(comparaison.querySelectorAll('figure')).toHaveLength(2);
     expect(comparaison.innerText).toContain("C'était : le Cambodge");
-    vi.advanceTimersByTime(1800);
+    continuer(v.zone);
     // La suivante : de nouveau rien d'allumé, la comparaison effacée.
     expect(barre.querySelector('.essai-consigne')!.dataset.cible).toBe('THA');
     expect(comparaison.hidden).toBe(true);

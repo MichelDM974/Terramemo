@@ -262,6 +262,8 @@
     "retour": "Retour"
   },
   "epreuves": {
+    "_continuer": "Après une erreur, la correction reste jusqu'au toucher : le bouton de la barre (un toucher de la carte passe aussi).",
+    "continuer": "Continuer",
     "chrono": {
       "nom": "Chrono",
       "aide": "Toutes les questions de la série dans le désordre, {s} s par question, un seul toucher : ton score est la part de justes ; à égalité, le temps total départage.",

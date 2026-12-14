@@ -572,7 +572,9 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   au choix (les deux fichiers, une fois), la barre `#barre-quiz`, « 1 /
   20 » (`16-quiz-question`) ; 20 QCM joués par le pilote (le bouton
   `.nommer-choix` dont `data-id` est la cible, `.essai-consigne
-  [data-cible]`), la troisième fausse (`16-quiz-faux`) ; `16-quiz-bilan`
+  [data-cible]`), la troisième fausse (`16-quiz-faux` : sa correction
+  attend le toucher, `DÉFAUT` si la question change seule en 1,6 s ou
+  sans « Continuer ») ; `16-quiz-bilan`
   (`#quiz-bilan` : « Quiz général · Facile », « 19/20 · 95 % », « Temps
   total », « Premier record pour cette difficulté. », un raté, l'adresse
   `#quiz`) ; `#quiz-rejouer` puis `#quiz-abandonner` dès la première
@@ -2200,6 +2202,14 @@ d'avant ce code n'a pas de quiz.
 
 ## Pièges
 
+- **Après une erreur, rien ne vient seul** (décision « Correction gardée
+  jusqu'au toucher », 15/12 ; `src/vues/suite.ts`) : au quiz, au Chrono, à
+  Sans faute et à Reconnaître (QCM d'une séance compris), la correction
+  reste jusqu'au toucher. Un scénario qui répond faux appelle
+  `continuer(p)` (le « Continuer » montré, `.essai-continuer` ; sans
+  attente, rien) avant d'attendre la question suivante ou le bilan, sinon
+  il attend pour rien. Un toucher de la carte passe aussi, mais pas dans
+  la demi-seconde qui suit l'erreur (`GARDE_SUITE_MS`).
 - **Serveur de dev qui sert des modules périmés** : si sa sortie dit
   `ENOSPC: System limit for number of file watchers reached`, la limite
   d'inotify du PC (`fs.inotify.max_user_watches`, 65 536, partagée avec

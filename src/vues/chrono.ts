@@ -9,7 +9,8 @@
 // - Sans faute : jusqu'à la première erreur ; le score est la part de la série
 //   faite d'affilée (« 17 d'affilée sur 54 · 31 % »).
 // La distance d'une erreur reste dans la rétroaction (« à 106 km du bord »),
-// sans points. Record gardé sur l'appareil, classement en ligne par épreuve ;
+// sans points ; cette correction reste à l'écran jusqu'au toucher (suite.ts),
+// à Sans faute aussi, avant son bilan. Record gardé sur l'appareil, classement en ligne par épreuve ;
 // le général n'additionne que le Chrono. Quitter la vue pendant une partie
 // l'abandonne : le temps ne se met pas en pause, et y revenir ramène à Jouer,
 // qui le dit (redirection) ; « Abandonner » aussi. Après la dernière réponse (sa
@@ -50,6 +51,7 @@ import { creerJauge } from './jauge';
 import { anneauSiPetite, attendreEnonces, creer, croix, fmtKm, idsSerie, ligneFiche, optionsNoter, pastillesPour, poserEnonce, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
 import { nomEpreuve } from './general';
 import { fmtJustes, fmtTemps, nomMode, scoreCourt, scoreEntier, scoreLong } from './scores';
+import { creerSuite } from './suite';
 import { curseurCharge, rendu, voisinsCharges, type RenduSujet } from './sujets';
 import type { QuestionCarte } from './voisins';
 import type { QuestionCurseur, ReponseCurseur } from './curseur';
@@ -59,11 +61,8 @@ const T = textes.chrono;
 const E = textes.epreuves;
 /** Délai d'une question du Chrono et de Sans faute. */
 const DELAI = DELAI_CHRONO_MS.localiser;
-/** Durée de la rétroaction avant la question suivante (ms), hors du temps compté. */
+/** Durée de la rétroaction d'une réponse juste avant la question suivante (ms), hors du temps compté. Une erreur attend le toucher (suite.ts). */
 const PAUSE_JUSTE_MS = 900;
-const PAUSE_FAUX_MS = 1800;
-/** Un curseur manqué : le temps de lire la valeur vraie et sa source (ms), hors du temps compté. */
-const PAUSE_FAUX_CURSEUR_MS = 3000;
 /**
  * Au plus, l'attente de l'image d'un énoncé pas encore arrivée (un drapeau)
  * avant que le temps de sa question ne coure (ms) : au-delà, le gris 4:3
@@ -134,17 +133,12 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
   /** Au départ d'une partie aux images, à la place de la question : leur chargement, ou son échec. */
   const chargement = creer('div', { class: 'chrono-chargement', id: 'chrono-chargement', 'aria-live': 'polite' });
   const reessayer = creer('button', { type: 'button', id: 'chrono-reessayer' }, T.reessayer);
-  const barre = creer(
-    'div',
-    { class: 'carte-barre essai', id: 'barre-chrono' },
-    ligne,
-    curseurHote,
-    temps,
-    retro,
-    chargement,
-    // « Réessayer » après « Abandonner » : caché dès son toucher, il ne laisse pas « Abandonner » glisser sous le doigt (un second toucher).
-    creer('div', { class: 'essai-actions' }, abandonner, reessayer),
-  );
+  // « Réessayer » après « Abandonner » : caché dès son toucher, il ne laisse pas « Abandonner » glisser sous le doigt (un second toucher).
+  const actions = creer('div', { class: 'essai-actions' }, abandonner, reessayer);
+  const barre = creer('div', { class: 'carte-barre essai', id: 'barre-chrono' }, ligne, curseurHote, temps, retro, chargement, actions);
+  /** Après une erreur : la correction reste jusqu'au toucher (« Continuer », la carte, la barre). */
+  const suite = creerSuite(barre, 'chrono-continuer');
+  actions.append(suite.bouton);
   chargement.hidden = true;
   reessayer.hidden = true;
   const bilan = creer('div', { class: 'essai-bilan panel', id: 'chrono-bilan' });
@@ -197,6 +191,7 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
     clearTimeout(pause);
     clearTimeout(chargementVu);
     clearTimeout(annonce);
+    suite.annuler();
     minuterie = pause = chargementVu = annonce = 0;
   }
 
@@ -396,7 +391,8 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
     clearTimeout(minuterie);
     jauge.figer();
     afficherCompte(true);
-    pause = window.setTimeout(poser, q.juste ? PAUSE_JUSTE_MS : qc ? PAUSE_FAUX_CURSEUR_MS : PAUSE_FAUX_MS);
+    if (q.juste) pause = window.setTimeout(poser, PAUSE_JUSTE_MS);
+    else suite.attendre(poser);
   }
 
   /** « Valider » au curseur (les grandeurs) : juste à ×1,5 près, dans le délai ; sa rétroaction, puis la suivante. */
@@ -578,6 +574,8 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
       messageRetour = enCours ? T.abandon : '';
     },
     toucher(x, y, ev) {
+      // La correction d'une erreur attend : ce toucher passe à la suite.
+      if (suite.toucher()) return;
       const id = partie?.courante;
       // Le curseur : la carte ne répond pas (on y règle un nombre).
       if (!partie || !id || !ouverte || qc) return;

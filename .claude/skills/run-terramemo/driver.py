@@ -1208,6 +1208,15 @@ def attendre_visible(page, selecteur, delai_s=15):
         page.pause(100)
 
 
+def continuer(page):
+    """Après une erreur au quiz, au Chrono, à Sans faute ou à Reconnaître (une question de séance comprise), la
+    correction reste à l'écran jusqu'au toucher (src/vues/suite.ts, décision « Correction gardée jusqu'au toucher » du
+    15/12/2026) : touche le « Continuer » montré. Sans correction en attente (réponse juste, bilan), rien. Rend vrai
+    s'il a été touché."""
+    return page.js("""(() => { const b = [...document.querySelectorAll('.essai-continuer')].find(x => !x.hidden && x.offsetParent);
+        if (b) b.click(); return !!b; })()""")
+
+
 def cliquer(page, selecteur):
     if not page.js(f"(() => {{ const e = document.querySelector({json.dumps(selecteur)}); if (!e) return false; e.click(); return true; }})()"):
         raise RuntimeError(f"rien à cliquer : {selecteur}")
@@ -1370,6 +1379,8 @@ def ui_epreuves(p, capturer, defauts):
             p.pause(700)  # la rétroaction d'une juste (0,9 s)
     dire(f"  Sans faute, erreur : {texte(p, '#barre-chrono .essai-retro')!r}")
     capturer("20-sansfaute-faux")
+    if not continuer(p):
+        defauts.append("Sans faute : pas de « Continuer » après l'erreur (la correction attend le toucher)")
     jusqu_au_bilan(5)
     lu = p.js('document.getElementById("chrono-bilan").innerText')
     dire(f"  Sans faute, bilan : {lu!r}")
@@ -2132,6 +2143,10 @@ def commande_ui(args):
         p.pause(300)
         dire(f"  Chrono, faux ({cible}) : {p.js(retro)!r}")
         capturer("8-chrono-faux")
+        # La correction attend le toucher : deux secondes après, la même question, puis « Continuer ».
+        p.pause(2000)
+        if p.js(consigne) != cible or not continuer(p):
+            defauts.append(f"Chrono : après l'erreur, la correction n'attend pas le toucher ({cible} → {p.js(consigne)})")
         for _ in range(20):
             p.pause(1900)
             if p.js('!document.getElementById("chrono-bilan").hidden'):
@@ -2340,6 +2355,7 @@ def jouer_seance(p, capturer, defauts, quoi, connu=False, rater_rappel=False, ar
                 autre = next(c for c in choix if c != cible)
                 cliquer_apres_pause(p, f'#barre-nommer .nommer-choix[data-id="{autre}"]')
                 p.pause(1900)
+                continuer(p)
             else:
                 cliquer_apres_pause(p, f'#barre-nommer .nommer-choix[data-id="{cible}"]')
                 p.pause(1000)
@@ -2532,6 +2548,7 @@ def ui_capitales(p, capturer, defauts, base, parametres=""):
             dire(f"  Capitales, Reconnaître, faux : {retro!r}")
             capturer("86-capitales-reconnaitre-faux")
         p.pause(1900)
+        continuer(p)
     cliquer_apres_pause(p, "#nommer-terminer")
     attendre_visible(p, "#essai-bilan")
     bilan = texte(p, "#essai-bilan")
@@ -2786,6 +2803,7 @@ def ui_drapeaux(p, capturer, defauts, base, parametres="", ecran=None, telephone
                         defauts.append(f"Reconnaître sous Drapeaux, {quoi} : contour {b['ombre']!r}, fond {b['fond']!r}")
                 capturer("106-drapeaux-reconnaitre-faux")
             p.pause(1900)
+            continuer(p)
         cliquer_apres_pause(p, "#nommer-terminer")
         attendre_visible(p, "#essai-bilan")
         bilan = texte(p, "#essai-bilan")
@@ -2974,6 +2992,7 @@ def ui_silhouettes(p, capturer, defauts, base, parametres="", ecran=None, teleph
         defauts.append(f"Reconnaître (silhouettes) : une faute sans les deux silhouettes nommées ({e2['comparaison']})")
     capturer("144-silhouettes-reconnaitre-faux")
     p.pause(1900)
+    continuer(p)
     e3 = etat("#barre-nommer")
     cliquer_apres_pause(p, f'#barre-nommer .nommer-choix[data-id="{e3["cible"]}"]')
     p.pause(300)
@@ -3803,6 +3822,7 @@ def ui_grandeurs(p, capturer, defauts, base, parametres="", ecran=None, telephon
         if k == 1:
             dire(f"  Chrono, faux ({cible}) : {r!r}")
             capturer("195-grandeurs-chrono-faux")
+            continuer(p)
     attendre_visible(p, "#chrono-bilan", 10)
     bilan = sans_insecables(texte(p, "#chrono-bilan"))
     m = MOTIF_PART.search(bilan)
@@ -4179,6 +4199,7 @@ def ui_mers(p, capturer, defauts, base, parametres=""):
                 defauts.append(f"Reconnaître sous Mers, faux : {retro!r}")
             capturer("130-mers-reconnaitre-faux")
         p.pause(1900)
+        continuer(p)
     cliquer_apres_pause(p, "#nommer-terminer")
     attendre_visible(p, "#essai-bilan")
     bilan = texte(p, "#essai-bilan")
@@ -4650,6 +4671,7 @@ def ui_epreuves_mers(p, capturer, defauts, base, parametres=""):
             if not retro.startswith("Faux : mer Noire, à "):
                 defauts.append(f"Sans faute des mers, {noms.get(cible)}, la mer Noire touchée : {retro!r} (« Faux : mer Noire, à … du bord » attendu)")
             faux = cible
+            continuer(p)
             break
         z = PARTIES.get(cible) if not partie else None
         toucher_mer(p, z or cible, "#barre-chrono")
@@ -5257,6 +5279,10 @@ def ui_quiz(p, capturer, defauts, base, parametres=""):
             if not retro.startswith("Faux"):
                 defauts.append(f"quiz : rétroaction d'un faux {retro!r}")
             capturer("16-quiz-faux")
+            # La correction attend le toucher : la même question 1,6 s après, puis « Continuer ».
+            p.pause(1600)
+            if p.js(cible) != id_q or not continuer(p):
+                defauts.append(f"quiz : après l'erreur, la correction n'attend pas le toucher ({id_q} → {p.js(cible)})")
         if i < 19:
             p.pause(1600)
     attendre(bilan_vu, "le bilan", 10)
@@ -5909,6 +5935,8 @@ def ui_fiche_bilan(p, capturer, defauts):
     while not position_visible(p, faux, "#barre-chrono") and time.monotonic() < fin:
         p.pause(200)
     toucher_pays(p, faux, "#barre-chrono")
+    p.pause(300)
+    continuer(p)
     fin = time.monotonic() + 8
     while not visible(p, "#chrono-bilan") and time.monotonic() < fin:
         p.pause(100)

@@ -12,7 +12,7 @@ import { ECART_LEURRES, ecart, lireGrandeurs, PLAGES, position, valeurEn } from 
 import type { FichierMonde } from '../src/fiches/donnees';
 import { assembler } from '../src/map/donnees';
 import type { Contestee, Pays } from '../src/map/types';
-import { El, installerDom, installerStockage, ditsPar } from './dom-factice';
+import { El, installerDom, installerStockage, ditsPar, continuer } from './dom-factice';
 
 const blocClassement = vi.fn(() => new El('section'));
 vi.mock('../src/vues/classement', () => ({ blocClassement: () => blocClassement(), publierPartie: vi.fn() }));
@@ -380,14 +380,14 @@ describe('Chrono et Sans faute (chrono.ts, § 5.5)', () => {
     c.regler(grandeurs.get(b)!.habitants * 10);
     c.el('#barre-chrono .curseur-valider').click();
     expect(esp(c.el('#barre-chrono .essai-retro').textContent)).toMatch(/fois trop : faux$/);
-    vi.advanceTimersByTime(3_000);
+    continuer(c.zone);
     // La dernière laissée au temps : 15 s, puis la valeur vraie.
     const d = cible();
     vi.advanceTimersByTime(14_900);
     expect(c.el('#barre-chrono .essai-retro').textContent).toBe('');
     vi.advanceTimersByTime(200);
     expect(esp(c.el('#barre-chrono .essai-retro').textContent)).toMatch(new RegExp(`^Temps écoulé · ${monde.noms[d]} : `));
-    vi.advanceTimersByTime(3_000);
+    continuer(c.zone);
     const bilan = c.el('#chrono-bilan');
     expect(bilan.hidden).toBe(false);
     expect(esp(bilan.innerText)).toContain(`${monde.noms[b]} → `);
@@ -417,7 +417,7 @@ describe('Chrono et Sans faute (chrono.ts, § 5.5)', () => {
     const a = c.el('#barre-chrono .essai-consigne').dataset.cible!;
     c.regler(grandeurs.get(a)!.superficie / 10, 'superficies');
     c.el('#barre-chrono .curseur-valider').click();
-    vi.advanceTimersByTime(3_000);
+    continuer(c.zone);
     expect(c.el('#chrono-bilan').hidden).toBe(false);
   });
 });

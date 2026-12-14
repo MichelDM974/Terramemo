@@ -8,7 +8,7 @@ import type { Topology } from 'topojson-specification';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assembler } from '../src/map/donnees';
 import type { Contestee, Pays } from '../src/map/types';
-import { El, installerDom, installerStockage } from './dom-factice';
+import { El, installerDom, installerStockage, continuer } from './dom-factice';
 
 const blocClassement = vi.fn(() => new El('section'));
 vi.mock('../src/vues/classement', () => ({ blocClassement: () => blocClassement(), publierPartie: vi.fn() }));
@@ -206,10 +206,12 @@ describe('Chrono et Sans faute (chrono.ts) : un délai par question, 4 s plus 2 
     const premier = e.cible();
     reponses[premier]!();
     vi.advanceTimersByTime(2_000);
+    continuer(e.zone);
     const second = e.cible();
     expect(second).not.toBe(premier);
     reponses[second]!();
     vi.advanceTimersByTime(2_000);
+    continuer(e.zone);
     expect(e.el('#chrono-bilan').hidden).toBe(false);
     const r = lireRecords(localStorage).get('chrono:voisins:Europe')!;
     expect(r).toMatchObject({ points: 1, justes: 1, questions: 2 });
@@ -225,6 +227,7 @@ describe('Chrono et Sans faute (chrono.ts) : un délai par question, 4 s plus 2 
     // La mesure : l'Autriche, un toucher juste sur elle ; la Pologne, un toucher faux pour la Hongrie.
     expect(e.mesures.map(({ cible, juste }) => [cible, juste])).toEqual([['AUT', true], ['HUN', false]]);
     vi.advanceTimersByTime(2_000);
+    continuer(e.zone);
     const bilan = e.el('#chrono-bilan');
     expect(bilan.hidden).toBe(false);
     expect(bilan.innerText).toContain(remplir(textes.epreuves.bilan_faux_touche, { pays: 'Hongrie', touche: 'Pologne' }));

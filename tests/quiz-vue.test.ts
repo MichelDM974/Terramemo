@@ -18,7 +18,7 @@ import { chargerMers, oublierMers } from '../src/map/mers';
 import type { Pays } from '../src/map/types';
 import { REGLES } from '../src/quiz/regles';
 import type { Difficulte, Question, SujetQuiz } from '../src/quiz/types';
-import { El, installerDom, installerStockage } from './dom-factice';
+import { El, installerDom, installerStockage, continuer } from './dom-factice';
 
 const blocClassement = vi.fn((_epreuve: string, _titre: string, _apres?: (pseudo: string) => Promise<unknown>) => new El('section'));
 const publierPartie = vi.fn(async (_pseudo: string, _epreuve: string, _b: unknown) => ({ refuses: 0, echecs: 0, locaux: 0 }));
@@ -112,8 +112,11 @@ function contexte(tirer: (d: Difficulte) => Question[], chargerImage?: ChargerIm
       v.toucher?.(0, 0, {} as PointerEvent);
     }
   };
-  /** La pause de la rétroaction (1,8 s au plus). */
-  const suivante = () => vi.advanceTimersByTime(1_800);
+  /** La rétroaction passée : la pause d'une réponse juste (0,9 s) ; après une erreur, « Continuer » (la correction attend le toucher). */
+  const suivante = () => {
+    vi.advanceTimersByTime(1_800);
+    continuer(zone);
+  };
   /** La question est-elle montrée (énoncé, temps) ? */
   const montree = () => !el('#barre-quiz').hidden && !el('#barre-quiz .essai-ligne').hidden && consigne()?.dataset.cible !== undefined;
   const lancer = (d: Difficulte = 'moyen') => {
@@ -237,6 +240,65 @@ describe('une partie du quiz', () => {
     expect(p.el('#barre-quiz .essai-retro').textContent).toBe(remplir(Q.expire_qcm, { cible: NOMS[id]! }));
     p.suivante();
     expect(p.el('#barre-quiz .essai-compte').textContent.startsWith('2 / 20')).toBe(true);
+  });
+
+  it('une erreur : la correction reste jusqu’au toucher (« Continuer », ou la carte), hors du temps compté ; une réponse juste continue seule', () => {
+    const p = contexte(partiePays);
+    p.lancer('moyen');
+    const continuerEl = () => p.el('#quiz-continuer');
+    expect(continuerEl().hidden).toBe(true);
+    // Un QCM faux : une minute plus tard, la même question et sa correction, « Continuer » montré.
+    const q1 = p.consigne()!.dataset.cible!;
+    p.repondre(false);
+    expect(continuerEl().hidden).toBe(false);
+    vi.advanceTimersByTime(60_000);
+    expect(p.consigne()!.dataset.cible).toBe(q1);
+    expect(p.bouton(q1).classList.contains('juste')).toBe(true);
+    expect(p.el('#barre-quiz .essai-compte').textContent.startsWith('1 / 20')).toBe(true);
+    continuerEl().click();
+    expect(p.consigne()!.dataset.cible).not.toBe(q1);
+    expect(continuerEl().hidden).toBe(true);
+    expect(p.el('#barre-quiz .essai-compte').textContent.startsWith('2 / 20')).toBe(true);
+    // Une réponse juste : sa pause de 0,9 s, sans « Continuer ».
+    p.repondre();
+    expect(continuerEl().hidden).toBe(true);
+    vi.advanceTimersByTime(900);
+    expect(p.el('#barre-quiz .essai-compte').textContent.startsWith('3 / 20')).toBe(true);
+    // Le temps écoulé : une erreur aussi, qui attend.
+    vi.advanceTimersByTime(10_000 + 60_000);
+    expect(continuerEl().hidden).toBe(false);
+    expect(p.el('#barre-quiz .essai-compte').textContent.startsWith('3 / 20')).toBe(true);
+    // Un toucher de la carte passe à la suite, sans répondre à rien (un QCM ignore la carte).
+    p.v.toucher?.(0, 0, {} as PointerEvent);
+    expect(p.el('#barre-quiz .essai-compte').textContent.startsWith('4 / 20')).toBe(true);
+    for (let i = 3; i < 10; i++) {
+      p.repondre();
+      vi.advanceTimersByTime(900);
+    }
+    // Au toucher : un toucher faux, puis le second toucher d'un doigt qui tapote (avant la garde) ne passe pas ; plus
+    // tard, il passe, et ne compte pas pour une réponse à la question suivante.
+    expect(p.consigne()!.dataset.forme).toBe('toucher');
+    const q11 = p.consigne()!.dataset.cible!;
+    p.repondre(false);
+    expect(p.carte.noter).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(100);
+    p.v.toucher?.(0, 0, {} as PointerEvent);
+    expect(p.consigne()!.dataset.cible).toBe(q11);
+    vi.advanceTimersByTime(30_000);
+    p.v.toucher?.(0, 0, {} as PointerEvent);
+    expect(p.consigne()!.dataset.cible).not.toBe(q11);
+    expect(p.carte.noter).toHaveBeenCalledTimes(1);
+    expect(p.el('#barre-quiz .essai-compte').textContent.startsWith('12 / 20')).toBe(true);
+    // « Abandonner » pendant qu'une correction attend : le bilan, « Continuer » retiré ; aucune attente dans le temps.
+    p.repondre(false);
+    vi.advanceTimersByTime(45_000);
+    p.el('#quiz-abandonner').click();
+    expect(p.el('#quiz-bilan').hidden).toBe(false);
+    expect(continuerEl().hidden).toBe(true);
+    // 11 réponses à 1 s (8 justes, 3 fausses), le délai écoulé (10 s) et 8 questions au toucher sans réponse (15 s) :
+    // des 135 s passées devant une correction, rien.
+    const rec = recordDe(lireRecords(localStorage), idQuiz('moyen'), 'toujours')!;
+    expect(rec).toMatchObject({ justes: 8, questions: 20, temps_ms: 11 * 1_000 + 10_000 + 8 * 15_000 });
   });
 });
 

@@ -16,7 +16,7 @@ import type { ContexteVue } from '../src/vues/commun';
 import { vueEssai, type PiloteSeance, type QuestionPilotee } from '../src/vues/essai';
 import { cadrageNommer, ZONE_MONTREE } from '../src/vues/nommer';
 import { vueRetournee } from '../src/vues/retournee';
-import { installerDom, installerStockage, El } from './dom-factice';
+import { installerDom, installerStockage, El, continuer } from './dom-factice';
 import { sansBrut } from './sujet-factice';
 
 const blocClassement = vi.fn(() => new El('section'));
@@ -162,6 +162,7 @@ describe('Trouver sous Océans et mers', () => {
       leurre.click();
       expect(barre.querySelector('.essai-retro')!.textContent).toBe(`Faux · bonne réponse : ${nom(cible)}`);
       vi.advanceTimersByTime(2000);
+      continuer(p.zone);
     }
     const bilan = p.el('#essai-bilan');
     expect(bilan.hidden).toBe(false);
@@ -270,6 +271,7 @@ describe('une épreuve des mers (vues/chrono.ts : le chemin de rendu et de notat
     const vues: string[] = [];
     for (let q = 0; q < 2; q++) {
       vi.advanceTimersByTime(q ? 2_000 : 0);
+      continuer(m.zone);
       const cible = consigne().dataset.cible as string;
       vues.push(cible);
       expect(consigne().textContent).toBe(`Touche : ${nom(cible)}`);
@@ -285,6 +287,7 @@ describe('une épreuve des mers (vues/chrono.ts : le chemin de rendu et de notat
     }
     expect(vues.sort()).toEqual(['atlant', 'medit']);
     vi.advanceTimersByTime(5_000);
+    continuer(m.zone);
     const bilan = m.zone.querySelector('#chrono-bilan') ?? m.zone.querySelector('.essai-bilan');
     expect(bilan?.innerText).toContain('mer Méditerranée → mer Noire, à 0,0 km');
     sansBrut(bilan!.innerText, IDS_MERS);
@@ -314,6 +317,7 @@ describe('une épreuve des mers (vues/chrono.ts : le chemin de rendu et de notat
     let fausses = 0;
     for (let q = 0; q < 50; q++) {
       vi.advanceTimersByTime(q ? 2_000 : 0);
+      continuer(p.zone);
       const cible = p.consigne().dataset.cible as string;
       vues.add(cible);
       expect(p.consigne().textContent).toBe(`Touche : ${nom(cible)}`);
@@ -330,6 +334,7 @@ describe('une épreuve des mers (vues/chrono.ts : le chemin de rendu et de notat
     // Ni vol vers la mer demandée, ni zoom : une épreuve ne donne pas la réponse (comme pour les pays).
     expect(p.cadrages).toEqual([]);
     vi.advanceTimersByTime(5_000);
+    continuer(p.zone);
     const b = p.bilan();
     expect(b.hidden).toBe(false);
     expect(b.querySelector('h2')!.textContent).toBe('Chrono · Océans et mers');
@@ -355,6 +360,7 @@ describe('une épreuve des mers (vues/chrono.ts : le chemin de rendu et de notat
     expect(p.marques).toEqual(['atlant:juste', 'noire:faux']);
     expect(p.cadrages).toEqual([]);
     vi.advanceTimersByTime(2_000);
+    continuer(p.zone);
     const b = p.bilan();
     expect(b.hidden).toBe(false);
     expect(b.querySelector('h2')!.textContent).toBe('Sans faute · Océans et mers');
@@ -596,6 +602,7 @@ describe('pastilles des micro-États cachées pendant une question de mer', () =
           v.toucher?.(1, 1, {} as PointerEvent);
           expect(m.pastilles.cachees, `${fin} ${q}`).toBe(true);
           vi.advanceTimersByTime(2_500);
+          continuer(m.zone);
         }
         expect(m.zone.querySelector('#chrono-bilan')!.hidden).toBe(false);
       }

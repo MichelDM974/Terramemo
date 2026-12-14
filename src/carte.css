@@ -367,6 +367,9 @@ body[data-vue="saisie"] .legende-memoire, body[data-vue="compte"] .legende-memoi
 .essai-retro.faux { color: var(--danger); }
 .essai-actions { display: flex; gap: 8px; }
 .essai-actions button { padding: 6px 12px; font-size: 0.85rem; }
+/* « Continuer » après une erreur (src/vues/suite.ts) : au bout de la ligne, loin d'« Abandonner » ; il apparaît
+   sans rien déplacer. */
+.essai-actions .essai-continuer { margin-left: auto; }
 
 /* Le curseur des Habitants et des Superficies (J4, lot 3, src/vues/curseur.ts) :
    la valeur en mots et « Valider » sur une ligne, puis −, le curseur et + ; 44 px
@@ -383,6 +386,9 @@ body[data-vue="saisie"] .legende-memoire, body[data-vue="compte"] .legende-memoi
    au besoin (« Saint-Vincent-et-les Grenadines » sur ~166 px) ; après le choix,
    le bon en vert, le mauvais en rouge (désactivés, ils gardent leur couleur). */
 .nommer-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 2px; }
+/* Désactivés (la réponse donnée), les choix laissent passer le toucher à la barre : après une erreur, il passe à
+   la suite (suite.ts), le pouce n'ayant pas à chercher « Continuer ». */
+.nommer-choix:disabled { pointer-events: none; }
 .nommer-choix { min-height: 48px; min-width: 0; padding: 6px 8px; font-size: 0.92rem; line-height: 1.2; white-space: normal; }
 .nommer-choix.juste, .nommer-choix.juste:disabled { background: var(--good-soft); border-color: var(--good); color: var(--good); font-weight: 600; }
 .nommer-choix.faux, .nommer-choix.faux:disabled { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); font-weight: 600; }

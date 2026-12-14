@@ -942,7 +942,9 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
       ctx.terrains.montrer('monde');
     },
     toucher(x, y, ev) {
-      // Nommer : les touchers sur la carte ne répondent pas (cibles est vide) ; le curseur non plus (on y règle un nombre).
+      // Nommer : les touchers sur la carte ne répondent pas (cibles est vide), sauf pour passer la correction d'une
+      // erreur (suite.ts) ; le curseur non plus (on y règle un nombre).
+      if (nommer.enCours) return nommer.toucher();
       const id = courante();
       if (!id || enAttente || nommer.enCours || retournee.enCours || qc) return;
       const carte = t.carte;

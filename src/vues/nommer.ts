@@ -1,9 +1,11 @@
 // Vue « Nommer » (décision « Nommer », conception docs/etudes/2026-11-06-reunion.md
 // § 5), le second exercice de Toucher : la zone s'allume sur la carte, quatre
 // noms en grille 2 × 2 sous le pouce, un seul essai (mauvais choix en rouge, bon
-// en vert, puis la question suivante) ; bilan des justes du premier coup.
+// en vert, puis la question suivante : après une pause s'il est juste, au toucher
+// s'il est faux, suite.ts) ; bilan des justes du premier coup.
 // Vaut pour toutes les séries, le monde comme l'île. Les touchers sur la carte
-// n'y répondent pas (Toucher les ignore) ; glisser et pincer restent libres.
+// n'y répondent pas (Toucher les passe à `toucher`, qui n'en fait que la suite
+// d'une erreur) ; glisser et pincer restent libres.
 // Un sujet aux choix en images (les drapeaux, étude J2 § 5.3 : RenduSujet.visuel) :
 // boutons-images nommés « Choix 1 » à « Choix 4 » (sans title ni rien qui
 // nomme le pays avant la réponse), touches 1 à 4, rétroaction qui dit aussi
@@ -19,14 +21,14 @@ import { tailleEcranPx } from '../map/pastilles';
 import type { Terrain } from '../terrains';
 import { ANNEAU_SOUS_PX, anneauZone, creer, fmtS, ligneFiche, pastillesPour, poserComparaison, poserContenu, prechargerSujet, zonesDuSujet, type ContexteVue } from './commun';
 import { choix, doitCadrer, NB_CHOIX, PartieNommer } from './qcm';
+import { creerSuite } from './suite';
 import { rendu, type RenduSujet } from './sujets';
 import { remplir, textes } from './textes';
 
 const T = textes.toucher;
 const D = textes.drapeaux;
-/** Durée de la rétroaction avant la question suivante (ms) : les pauses du Chrono. */
+/** Durée de la rétroaction d'une réponse juste avant la question suivante (ms) : la pause du Chrono. Une erreur attend le toucher (suite.ts). */
 const PAUSE_JUSTE_MS = 900;
-const PAUSE_FAUX_MS = 1800;
 
 /**
  * Le zoom lent sur la zone d'une question du monde (décision « Zone allumée
@@ -164,6 +166,8 @@ export interface Nommer {
   quitter(): void;
   /** Une autre partie lancée (ou la même relancée) : celle-ci est abandonnée. */
   arreter(): void;
+  /** Un toucher de la carte : la suite, si la correction d'une erreur l'attend (suite.ts) ; sinon rien. */
+  toucher(): void;
 }
 
 /** `actions` : les boutons du bilan (Recommencer, Autre série), `croix` sa « × » (#18), ceux de Toucher. */
@@ -180,16 +184,11 @@ export function vueNommer(ctx: ContexteVue, o: { bilan: HTMLElement; actions: ()
   const grille = creer('div', { class: 'nommer-grille' }, ...boutons);
   const terminer = creer('button', { type: 'button', class: 'secondary', id: 'nommer-terminer' }, T.terminer);
   const connu = creer('button', { type: 'button', class: 'secondary', id: 'nommer-connu' }, textes.seance.connais);
-  const barre = creer(
-    'div',
-    { class: 'carte-barre essai', id: 'barre-nommer' },
-    creer('div', { class: 'essai-ligne' }, consigne, compte),
-    dessin,
-    grille,
-    retro,
-    comparaison,
-    creer('div', { class: 'essai-actions' }, connu, terminer),
-  );
+  const actions = creer('div', { class: 'essai-actions' }, connu, terminer);
+  const barre = creer('div', { class: 'carte-barre essai', id: 'barre-nommer' }, creer('div', { class: 'essai-ligne' }, consigne, compte), dessin, grille, retro, comparaison, actions);
+  /** Après une erreur : la correction reste jusqu'au toucher (« Continuer », la carte, la barre). */
+  const suite = creerSuite(barre, 'nommer-continuer');
+  actions.append(suite.bouton);
   barre.hidden = true;
   connu.hidden = true;
   ctx.zone.append(barre);
@@ -210,11 +209,15 @@ export function vueNommer(ctx: ContexteVue, o: { bilan: HTMLElement; actions: ()
   /** La zone demandée est petite à l'écran : un anneau l'entoure. */
   let petite = false;
   let debut = 0;
+  /** La pause d'une réponse juste. */
   let attente = 0;
+  /** La question posée a sa réponse : sa pause court, ou sa correction attend le toucher. */
+  const repondue = () => attente !== 0 || suite.enAttente;
 
   function arreterAttente(): void {
     clearTimeout(attente);
     attente = 0;
+    suite.annuler();
   }
 
   function allumer(carte: Terrain['carte'], id: string, local: boolean): void {
@@ -282,7 +285,7 @@ export function vueNommer(ctx: ContexteVue, o: { bilan: HTMLElement; actions: ()
   }
 
   function repondre(choisi: string): void {
-    if (!partie || !t || !rs || attente || partie.finie) return;
+    if (!partie || !t || !rs || repondue() || partie.finie) return;
     const id = partie.courante as string;
     const temps_ms = performance.now() - debut;
     const { juste } = partie.repondre(choisi, temps_ms);
@@ -317,7 +320,8 @@ export function vueNommer(ctx: ContexteVue, o: { bilan: HTMLElement; actions: ()
     if (!crochets.compte) compte.textContent = `${partie.numero - 1} / ${n}`;
     const ligne = crochets.surReponse?.({ id, choisi, juste, temps_ms, zoom: carte.transfo.k });
     if (ligne) retro.append(creer('span', { class: 'seance-ligne' }, ` · ${ligne}`));
-    attente = window.setTimeout(poser, juste ? PAUSE_JUSTE_MS : PAUSE_FAUX_MS);
+    if (juste) attente = window.setTimeout(poser, PAUSE_JUSTE_MS);
+    else suite.attendre(poser);
   }
 
   for (const b of boutons)
@@ -382,7 +386,7 @@ export function vueNommer(ctx: ContexteVue, o: { bilan: HTMLElement; actions: ()
 
   terminer.addEventListener('click', () => (crochets.terminer ? crochets.terminer() : finir()));
   connu.addEventListener('click', () => {
-    if (!partie || attente || partie.finie || !crochets.connu) return;
+    if (!partie || repondue() || partie.finie || !crochets.connu) return;
     const c = crochets.connu;
     quitter();
     partie = null;
@@ -421,6 +425,9 @@ export function vueNommer(ctx: ContexteVue, o: { bilan: HTMLElement; actions: ()
     arreter() {
       quitter();
       partie = null;
+    },
+    toucher() {
+      suite.toucher();
     },
   };
 }

@@ -18,7 +18,7 @@ import { noter } from '../src/map/pick';
 import { creerProjection } from '../src/map/projection';
 import { idEpreuve, lireRecords } from '../src/epreuve/chrono';
 import type { Pays } from '../src/map/types';
-import { ditsPar, installerDom, installerStockage, El } from './dom-factice';
+import { continuer, ditsPar, installerDom, installerStockage, El } from './dom-factice';
 import { code, FACTICE, sansBrut } from './sujet-factice';
 
 const blocClassement = vi.fn((_epreuve: string, _titre: string, _apres?: (pseudo: string) => Promise<unknown>) => new El('section'));
@@ -252,7 +252,9 @@ describe('Sans faute (décisions « Sans faute et Minute », « Barème et class
     vi.advanceTimersByTime(1_000);
     v.toucher?.(0, 0, {} as PointerEvent);
     expect(finDePartie).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1_800);
+    // La correction de l'erreur reste jusqu'au toucher : « Continuer », puis le bilan.
+    expect(bilan().hidden).toBe(true);
+    continuer(zone);
     expect(bilan().hidden).toBe(false);
     // Une session perdue pendant la partie : son panneau vient ici, par-dessus le bilan, avant « Rejouer ».
     expect(finDePartie.mock.results.map((r) => r.value)).toEqual([false]);
@@ -266,14 +268,18 @@ describe('Sans faute (décisions « Sans faute et Minute », « Barème et class
 
   it('Sans faute s’arrête à la première erreur : les justes d’affilée, record et classement de l’épreuve', () => {
     faux = new Set([4]);
-    const { v, consigne, bilan } = partir('sansfaute');
+    const { v, zone, consigne, bilan } = partir('sansfaute');
     for (let i = 0; i < 4; i++) {
       vi.advanceTimersByTime(i ? 900 + 2_000 : 2_000);
       expect(consigne()).toBeTruthy();
       v.toucher?.(0, 0, {} as PointerEvent);
     }
     expect(bilan().hidden).toBe(true); // la rétroaction de l'erreur d'abord
-    vi.advanceTimersByTime(1_800);
+    // Elle reste jusqu'au toucher (décision « Correction gardée jusqu'au toucher ») : rien ne vient seul.
+    vi.advanceTimersByTime(60_000);
+    expect(bilan().hidden).toBe(true);
+    expect(zone.querySelector('#chrono-continuer')!.hidden).toBe(false);
+    continuer(zone);
     expect(bilan().hidden).toBe(false);
     // La part de la série faite d'affilée (3 sur 12, 25 %), et le temps des justes au détail.
     expect(bilan().querySelector('.chrono-score')?.textContent).toBe("3 d'affilée sur 12 · 25\u00a0%");
@@ -285,10 +291,11 @@ describe('Sans faute (décisions « Sans faute et Minute », « Barème et class
   });
 
   it('Sans faute : le temps écoulé finit la partie', () => {
-    const { v, bilan } = partir('sansfaute');
+    const { v, zone, bilan } = partir('sansfaute');
     vi.advanceTimersByTime(1_000);
     v.toucher?.(0, 0, {} as PointerEvent);
-    vi.advanceTimersByTime(900 + 15_000 + 1_800);
+    vi.advanceTimersByTime(900 + 15_000);
+    continuer(zone);
     expect(bilan().hidden).toBe(false);
     expect(lireRecords(localStorage).get(idEpreuve(AMS, 'sansfaute'))).toMatchObject({ points: 1, questions: 2, temps_ms: 1_000 });
   });
@@ -307,6 +314,7 @@ describe('bilan du Chrono (décision « Barème et classements »)', () => {
       cibles.push(zone.querySelector('#barre-chrono .essai-consigne')!.dataset.cible!);
       v.toucher?.(0, 0, {} as PointerEvent);
       vi.advanceTimersByTime(faux.has(n) ? 1_800 : 900);
+      continuer(zone);
     }
     const bilan = zone.querySelector('#chrono-bilan')!;
     const lignes = bilan.querySelectorAll('.essai-rates li');
@@ -337,6 +345,7 @@ describe('bilan du Chrono (décision « Barème et classements »)', () => {
       vi.advanceTimersByTime(1_000);
       v.toucher?.(0, 0, {} as PointerEvent);
       vi.advanceTimersByTime(faux.has(n) ? 1_800 : 900);
+      continuer(zone);
     }
     const bilan = zone.querySelector('#chrono-bilan')!;
     expect(bilan.querySelectorAll('.essai-rates li')).toHaveLength(1);
@@ -347,12 +356,13 @@ describe('bilan du Chrono (décision « Barème et classements »)', () => {
     faux = new Set([2]);
     const { v, zone, lancer } = contexte();
     lancer();
-    /** Les 12 questions, 1 s chacune, puis la rétroaction (0,9 s juste, 1,8 s fausse) ; `k` : le numéro du premier toucher. */
+    /** Les 12 questions, 1 s chacune, puis la rétroaction (0,9 s juste ; fausse, jusqu'à « Continuer ») ; `k` : le numéro du premier toucher. */
     const jouer = (k: number) => {
       for (let n = k; n < k + 12; n++) {
         vi.advanceTimersByTime(1_000);
         v.toucher?.(0, 0, {} as PointerEvent);
         vi.advanceTimersByTime(faux.has(n) ? 1_800 : 900);
+        continuer(zone);
       }
     };
     jouer(1);
@@ -381,13 +391,13 @@ describe('bilan du Chrono (décision « Barème et classements »)', () => {
       vi.advanceTimersByTime(pause + 2_000);
       v.toucher?.(0, 0, {} as PointerEvent);
     }
-    vi.advanceTimersByTime(1_800);
+    continuer(zone);
     zone.querySelector('#chrono-rejouer')!.click();
     vi.advanceTimersByTime(2_000);
     v.toucher?.(0, 0, {} as PointerEvent);
     vi.advanceTimersByTime(900 + 2_000);
     v.toucher?.(0, 0, {} as PointerEvent);
-    vi.advanceTimersByTime(1_800);
+    continuer(zone);
     const bilan = zone.querySelector('#chrono-bilan')!;
     expect(bilan.querySelector('.chrono-score')?.textContent).toBe("1 d'affilée sur 12 · 8\u00a0%");
     expect(bilan.querySelector('.chrono-record')?.textContent).toBe("Record à battre : 2 d'affilée sur 12 · 16\u00a0% en 4\u00a0s.");
@@ -461,13 +471,13 @@ describe('rendu par sujet (étude J2 § 5.1)', () => {
     expect(retro(zone)).toMatch(new RegExp(`^Faux : touché ${code('BRA')}, à 120`));
     vus.push(barre(zone));
     // 2e : le temps écoulé.
-    vi.advanceTimersByTime(1_800);
+    continuer(zone);
     const q2 = consigne()!;
     vus.push(barre(zone));
     vi.advanceTimersByTime(15_000);
     expect(retro(zone)).toBe(`sablier ${code(q2)}`);
     vus.push(barre(zone));
-    vi.advanceTimersByTime(1_800);
+    continuer(zone);
     // Les 10 autres, justes ; la première dans une zone contestée tenue par la Russie, dite par le rendu du sujet.
     for (let i = 0; i < 10; i++) {
       vus.push(barre(zone));
@@ -526,6 +536,7 @@ describe('le sujet Capitales en épreuve', () => {
         if (q === 0) expect(r).toMatch(/^Faux : Brésil, à 120/);
         vus.push(zone.querySelector('#barre-chrono')!.innerText);
         vi.advanceTimersByTime(2_000);
+        continuer(zone);
       }
       const bilan = zone.querySelector('#chrono-bilan')?.innerText ?? zone.innerText;
       vus.push(bilan);
@@ -634,6 +645,7 @@ describe('le sujet Drapeaux en épreuve', () => {
       if (q === 1) expect(r).toMatch(/^Faux : Brésil, à 120/);
       else expect(r).toBe(`Juste · ${NOMS_FR[id]}`);
       vi.advanceTimersByTime(2_000);
+      continuer(zone);
     }
     // Les options de noter() : celles du sujet (aucun jumeau en Amérique du Sud).
     expect(optionsNoter.every((o) => (o as { acceptes: unknown }).acceptes === true)).toBe(true);
@@ -828,7 +840,7 @@ describe('le sujet Drapeaux en épreuve', () => {
       expect(p.reessayer().textContent).toBe('Réessayer');
       // Après « Abandonner » : caché dès son toucher, il ne laisse rien glisser sous le doigt (un second toucher n'abandonne pas).
       const actions = p.zone.querySelectorAll('#barre-chrono .essai-actions button').map((b) => b.id);
-      expect(actions).toEqual(['chrono-abandonner', 'chrono-reessayer']);
+      expect(actions).toEqual(['chrono-abandonner', 'chrono-reessayer', 'chrono-continuer']);
       expect(p.question()).toBe(false);
       const avant = faites.length;
       p.reessayer().click();
@@ -945,7 +957,7 @@ describe('le sujet Drapeaux en épreuve', () => {
       expect(retro()).toMatch(/^Temps écoulé/);
       const premiere = consigne();
       // La question suivante : la même attente ; un toucher après le décodage compte, son temps depuis l'ouverture.
-      vi.advanceTimersByTime(2_000);
+      continuer(zone);
       expect(consigne()).not.toBe(premiere);
       expect(decodages).toHaveLength(2);
       vi.advanceTimersByTime(1_000);
@@ -970,8 +982,9 @@ describe('le sujet Drapeaux en épreuve', () => {
       vi.advanceTimersByTime(15_100);
       expect(retro()).toMatch(/^Temps écoulé/);
       // La deuxième question : son image ne vient jamais ; le temps part à ATTENTE_IMAGE_MS.
-      // Après le temps écoulé (100 ms déjà passées) : 1,8 s de rétroaction, puis l'attente.
-      vi.advanceTimersByTime(1_700 + ATTENTE_IMAGE_MS - 100);
+      // Après le temps écoulé : la correction passée (« Continuer »), puis l'attente.
+      continuer(zone);
+      vi.advanceTimersByTime(ATTENTE_IMAGE_MS - 100);
       expect(retro()).toBe(textes.chrono.image_attente);
       v.toucher?.(0, 0, {} as PointerEvent);
       expect(optionsNoter).toHaveLength(0);
@@ -1064,6 +1077,7 @@ describe('le sujet Drapeaux en épreuve', () => {
         ctx.v.toucher?.(0, 0, {} as PointerEvent);
         if (id === 'IDN') expect(ctx.zone.querySelector('#barre-chrono .essai-retro')!.textContent).toMatch(/^Faux : Monaco, à /);
         vi.advanceTimersByTime(2_000);
+        continuer(ctx.zone);
       }
       expect(lireRecords(localStorage).get(idEpreuve('Asia'))?.justes).toBe(47);
     });
@@ -1081,6 +1095,7 @@ describe('le sujet Drapeaux en épreuve', () => {
         vi.advanceTimersByTime(100);
         ctx.v.toucher?.(0, 0, {} as PointerEvent);
         vi.advanceTimersByTime(2_000);
+        continuer(ctx.zone);
       }
       // La première erreur finit la partie : Monaco ou la Roumanie, celui qui vient d'abord.
       expect(['MCO', 'ROU']).toContain(vus.at(-1));

@@ -13,7 +13,7 @@ import type { Lancement } from '../src/vues/arbre';
 import type { ContexteVue, Vue } from '../src/vues/commun';
 import { vueEssai, type OptionsEssai } from '../src/vues/essai';
 import { textes } from '../src/vues/textes';
-import { ditsPar, El, installerDom, installerStockage } from './dom-factice';
+import { ditsPar, El, installerDom, installerStockage, continuer } from './dom-factice';
 import { code, FACTICE, sansBrut } from './sujet-factice';
 
 vi.mock('../src/vues/sujets', async (orig) => (await import('./sujet-factice')).avecFactice(await orig()));
@@ -877,6 +877,7 @@ describe('Toucher : le rendu du sujet', () => {
       b.click();
       vus.push(s.el('#barre-nommer').innerText);
       vi.advanceTimersByTime(1800);
+      continuer(s.zone);
     }
     const [[id, choisi]] = fautes as [[string, string]];
     expect(vus[0]).toContain(`bonne réponse : choix ${code(id)}`);
@@ -910,6 +911,9 @@ describe('Toucher : le rendu du sujet', () => {
     expect(s.el('#barre-nommer .essai-retro').textContent).toContain(`bonne réponse : choix ${code('ITA')}`);
     vus.push(s.el('#barre-nommer').innerText);
     vi.advanceTimersByTime(1800);
+    // La correction du QCM attend le toucher : celui de la carte passe à la suite (essai.ts le donne à Reconnaître).
+    expect(s.el('#barre-nommer').hidden).toBe(false);
+    s.vue.toucher?.(0, 0, {} as PointerEvent);
     expect(s.el('#barre-retournee .essai-consigne').textContent).toBe('Quelle est cette énigme ?');
     s.el('#retournee-reveler').click();
     expect(s.el('.retournee-nom').textContent).toBe(`révélé ${code('DEU')}`);

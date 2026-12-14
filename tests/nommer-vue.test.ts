@@ -8,7 +8,7 @@ import { chargerDrapeaux, drapeauxCharges, oublierDrapeaux } from '../src/map/dr
 import type { Pays } from '../src/map/types';
 import type { ContexteVue } from '../src/vues/commun';
 import { vueNommer, ZONE_MONTREE, type ReponseNommer } from '../src/vues/nommer';
-import { ditsPar, El, installerDom } from './dom-factice';
+import { ditsPar, El, installerDom, continuer } from './dom-factice';
 import { code, FACTICE, sansBrut } from './sujet-factice';
 
 vi.mock('../src/vues/sujets', async (orig) => (await import('./sujet-factice')).avecFactice(await orig()));
@@ -79,7 +79,12 @@ describe('Reconnaître : la vue', () => {
     v.repondre(false);
     expect(v.barre.querySelector('.essai-retro')?.textContent).toContain('bonne réponse : Espagne');
     expect(v.marques.some((m) => m.endsWith(':faux'))).toBe(true);
-    vi.advanceTimersByTime(1800);
+    // La correction de l'erreur reste jusqu'au toucher (décision « Correction gardée jusqu'au toucher ») : rien ne vient seul.
+    vi.advanceTimersByTime(60_000);
+    expect(v.barre.hidden).toBe(false);
+    expect(v.cible()).toBe('ESP');
+    expect(v.barre.querySelector('#nommer-continuer')!.hidden).toBe(false);
+    continuer(v.zone);
     expect(v.barre.hidden).toBe(true);
     expect(v.bilan.hidden).toBe(false);
     expect(v.bilan.innerText).toContain('1 / 2 justes du premier coup');
@@ -114,7 +119,7 @@ describe('Reconnaître : la vue', () => {
     v.repondre(false);
     expect(v.barre.querySelector('.essai-retro')?.textContent).toContain(`bonne réponse : choix ${code('ESP')}`);
     voir();
-    vi.advanceTimersByTime(1800);
+    continuer(v.zone);
     expect(v.bilan.innerText).toContain(`bilan-localiser ${code('ESP')} · tu avais choisi : choix ${code(choisi)}`);
     vus.push(v.bilan.innerText);
     for (const t of vus) sansBrut(t, [...IDS, ...Object.values(NOMS)]);
@@ -250,7 +255,7 @@ describe('Reconnaître : le sujet Capitales', () => {
       const choisiTexte = choisi.textContent;
       v.repondre(false);
       expect(v.barre.querySelector('.essai-retro')?.textContent).toBe('Faux · bonne réponse : Bruxelles (Belgique)');
-      vi.advanceTimersByTime(1800);
+      continuer(v.zone);
       expect(v.bilan.innerText).toContain(`Bruxelles (Belgique) · tu avais choisi : ${choisiTexte}`);
       expect(`${v.barre.innerText}${v.bilan.innerText}`).not.toMatch(/\bQ\d+\b/);
     }
@@ -341,7 +346,7 @@ describe('Reconnaître : le sujet Drapeaux', () => {
     expect(v.barre.querySelector('.essai-retro')!.textContent).toBe(`Faux · bonne réponse : Tchad · tu avais choisi : ${nom}`);
     // Les autres : désactivés, ni vert ni rouge.
     for (const b of v.choix().filter((x) => x !== choisi && x.dataset.id !== 'TCD')) expect(b.className).toBe('secondary nommer-choix nommer-choix-image');
-    vi.advanceTimersByTime(1800);
+    continuer(v.zone);
     expect(v.bilan.innerText).toContain(`Tchad · tu avais choisi : ${nom}`);
     // carte.css : contour et signe, jamais de fond vert ou rouge sur un bouton-image.
     const css = readFileSync('src/carte.css', 'utf8');
@@ -378,6 +383,7 @@ describe('Reconnaître : le sujet Drapeaux', () => {
     (document as unknown as El).emettre('keydown', { key: '5' });
     expect(vues).toHaveLength(1);
     vi.advanceTimersByTime(1800);
+    continuer(v.zone);
     // Ctrl+1 (un onglet du navigateur) : rien.
     (document as unknown as El).emettre('keydown', { key: '1', ctrlKey: true });
     expect(vues).toHaveLength(1);
@@ -389,12 +395,14 @@ describe('Reconnaître : le sujet Drapeaux', () => {
     (document as unknown as El).emettre('keydown', { key: 'é', code: 'Digit2' });
     expect(vues.map((r) => r.choisi)).toEqual([troisieme, deuxieme]);
     vi.advanceTimersByTime(1800);
+    continuer(v.zone);
     // Le pavé numérique : par ev.key.
     const quatrieme = v.choix()[3]!.dataset.id!;
     (document as unknown as El).emettre('keydown', { key: '4', code: 'Numpad4' });
     expect(vues.map((r) => r.choisi)).toEqual([troisieme, deuxieme, quatrieme]);
     // Quittée (une autre vue) la partie gardée : barre cachée, boutons actifs ; « 1 » tapé ailleurs ne répond pas à la question cachée.
     vi.advanceTimersByTime(1800);
+    continuer(v.zone);
     v.n.quitter();
     expect(v.n.enCours).toBe(true);
     expect(v.choix()[0]!.disabled).toBe(false);

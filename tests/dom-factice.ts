@@ -199,6 +199,15 @@ export function ditsPar(e: El): string[] {
   return dits;
 }
 
+/**
+ * Après une erreur, la correction attend le toucher (src/vues/suite.ts) : le
+ * « Continuer » visible sous cette racine est touché. Sans attente (réponse
+ * juste, bilan), rien.
+ */
+export function continuer(racine: El): void {
+  for (const b of racine.querySelectorAll('.essai-continuer')) if (!b.hidden) b.click();
+}
+
 /** Pose un DOM factice ; rend son body. Avec vi.useFakeTimers, poser les minuteries avant. */
 export function installerDom(): El {
   const body = new El('body');
