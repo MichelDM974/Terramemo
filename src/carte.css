@@ -368,8 +368,15 @@ body[data-vue="saisie"] .legende-memoire, body[data-vue="compte"] .legende-memoi
 .essai-actions { display: flex; gap: 8px; }
 .essai-actions button { padding: 6px 12px; font-size: 0.85rem; }
 /* « Continuer » après une erreur (src/vues/suite.ts) : au bout de la ligne, loin d'« Abandonner » ; il apparaît
-   sans rien déplacer. */
-.essai-actions .essai-continuer { margin-left: auto; }
+   sans rien déplacer. Plus vif que l'accent des autres boutons (éclairci, gras, halo) : c'est le geste attendu. */
+.essai-actions .essai-continuer {
+  margin-left: auto;
+  background: var(--accent-vif);
+  border-color: var(--accent-vif);
+  font-weight: 700;
+  box-shadow: 0 0 12px var(--accent-halo);
+}
+.essai-actions .essai-continuer:hover { background: var(--accent-vif-survol); border-color: var(--accent-vif-survol); }
 
 /* Le curseur des Habitants et des Superficies (J4, lot 3, src/vues/curseur.ts) :
    la valeur en mots et « Valider » sur une ligne, puis −, le curseur et + ; 44 px

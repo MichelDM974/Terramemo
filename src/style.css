@@ -21,6 +21,11 @@
   --accent: #3d72f0;
   --accent-soft: rgba(61, 114, 240, 0.14);
   --accent-text: #02050a;
+  /* « Continuer » après une erreur (carte.css) : l'accent éclairci et un halo, pour qu'il se voie
+     cliquable sur le panneau sombre (demande de l'utilisateur, 15/12). */
+  --accent-vif: #6b96ff;
+  --accent-vif-survol: #85a9ff;
+  --accent-halo: rgba(107, 150, 255, 0.45);
   --disabled-bg: #34363c;
   /* Le bouton de Google, à ses couleurs (style « filled_black ») :
      hors palette, exprès, pour qu'on le reconnaisse. */
