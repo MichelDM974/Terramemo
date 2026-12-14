@@ -178,14 +178,15 @@ service cloud.firestore {
 
     // Quiz général (étude J2 § 9.3, décision « Quiz général », barème 2 dès sa
     // naissance) : 20 questions, chacune juste ou fausse (points = justes) ;
-    // au moins 0,2 s par question, au plus le délai de chacune, au total. Les
+    // au moins 0,2 s par juste (un abandon ne compte pas le temps des
+    // questions pas jouées, 15/12/2026), au plus le délai de chacune, au total. Les
     // règles ne savent pas que les questions viennent de la bonne
     // difficulté : sans serveur, seule la vraisemblance. Jamais au général :
     // son total n'additionne que des Chrono (epreuvesDuGeneral).
     function quizValide(d, difficulte) {
       return d.questions == 20
         && d.points == d.justes
-        && d.temps_ms >= 20 * 200 && d.temps_ms <= tempsQuiz()[difficulte];
+        && d.temps_ms >= d.justes * 200 && d.temps_ms <= tempsQuiz()[difficulte];
     }
 
     // Sans faute : les justes d'affilée (points = justes), plus l'erreur qui a

@@ -648,9 +648,9 @@ export function vraisemblable(s: ScoreEpreuve, epreuve: string): boolean {
       // Le général : au plus BORNE_GENERAL questions, comme chronoValide(d, 0) ; un Chrono des Voisins, au plus la somme de ses délais.
       return baremeChrono(points, justes, q, temps) && (id !== ID_GENERAL || q <= BORNE_GENERAL) && (!voisins || temps <= (TEMPS_CHRONO_VOISINS_MS[serie] ?? 0));
     case 'quiz': {
-      // quizValide : 20 questions, points = justes, au moins 0,2 s par question, au plus le délai de chacune.
+      // quizValide : 20 questions, points = justes, au moins 0,2 s par juste (un abandon ne compte pas le temps des questions pas jouées), au plus le délai de chacune.
       const d = difficulteQuiz(epreuve);
-      return d !== null && q === QUESTIONS_QUIZ && points === justes && temps >= q * TEMPS_MIN_QUESTION_MS && temps <= tempsMaxQuiz(d);
+      return d !== null && q === QUESTIONS_QUIZ && points === justes && temps >= justes * TEMPS_MIN_QUESTION_MS && temps <= tempsMaxQuiz(d);
     }
     case null:
       return false;

@@ -689,7 +689,7 @@
     "nom": "Quiz général",
     "detail": "20 questions de tous les sujets",
     "aide": "Règles du quiz",
-    "regles": "20 questions tirées à parts égales dans tous les sujets : pays, capitales, drapeaux, océans et mers. Chaque question est juste ou fausse : ton score est la part de justes (« 17/20 · 85 % ») ; à égalité, le temps total départage, une question sans réponse comptant tout son délai. La partie compte dès sa première question : abandonnée, elle garde le score acquis. Un classement par difficulté, de toujours et de la semaine, hors du général.",
+    "regles": "20 questions tirées à parts égales dans tous les sujets : pays, capitales, drapeaux, océans et mers. Chaque question est juste ou fausse : ton score est la part de justes (« 17/20 · 85 % ») ; à égalité, le temps total départage, une question dont le délai s'écoule comptant tout son délai. La partie compte dès sa première question : abandonnée, elle garde le score acquis, et les questions pas jouées sont fausses, sans temps. Un classement par difficulté, de toujours et de la semaine, hors du général.",
     "_difficultes": "Phrase courte de chaque difficulté dans Jouer ; {qcm} et {toucher} : ses questions à 4 choix et sur la carte (src/quiz/regles.ts), {sq} et {st} : leurs secondes.",
     "difficultes": {
       "facile": {"nom": "Facile", "detail": "Lieux très connus : {qcm} questions à 4 choix, {sq} s chacune"},

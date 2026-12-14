@@ -3,10 +3,12 @@
 // Barème (décision « Barème et classements », 12/11 : le quiz naît au barème
 // 2) : chaque question est juste ou fausse, le score est la part de justes
 // (justes ÷ 20, « 17/20 · 85 % »), départagé par le temps total, où chaque
-// temps est borné par le délai de sa question et où une question sans
-// réponse compte tout son délai. Fin (D55 a, décision « Quiz général ») : une
+// temps est borné par le délai de sa question et où une question expirée
+// compte tout son délai. Fin (D55 a, décision « Quiz général ») : une
 // partie compte dès que sa première question est montrée ; un abandon publie
-// le score acquis, les questions sans réponse valant 0 et tout leur délai.
+// le score acquis, les questions pas jouées valant 0, sans temps (choix de
+// l'utilisateur du 15/12/2026 : « Temps total » disait 2 min 39 pour 5 s
+// jouées, et bien se classer parmi ceux qui n'ont rien trouvé ne gêne pas).
 // Sinon, comme « Rejouer » refait un tirage, on abandonnerait dès qu'une
 // question difficile tombe jusqu'à un tirage facile.
 import type { Question, SujetQuiz } from '../quiz/types';
@@ -52,16 +54,17 @@ export class PartieQuiz extends PartieChrono {
 
   /**
    * Le score sur les 20 questions : les justes dans leur délai ; le temps,
-   * chaque réponse bornée par le délai de sa question, et tout le délai pour
-   * une question expirée ou pas jouée (une partie abandonnée).
+   * chaque réponse bornée par le délai de sa question, tout le délai pour une
+   * question expirée, rien pour une question pas jouée (partie abandonnée).
    */
   override score(): ScoreEpreuve {
     let justes = 0;
     let temps_ms = 0;
     this.questions.forEach((q, i) => {
       const j = this.jouees[i];
-      justes += j?.points ?? 0;
-      temps_ms += j?.temps_ms == null ? q.delai_ms : Math.min(j.temps_ms, q.delai_ms);
+      if (!j) return;
+      justes += j.points;
+      temps_ms += j.temps_ms == null ? q.delai_ms : Math.min(j.temps_ms, q.delai_ms);
     });
     return { points: justes, justes, questions: this.questions.length, temps_ms };
   }

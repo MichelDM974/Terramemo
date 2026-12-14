@@ -295,15 +295,15 @@ describe('une partie du quiz', () => {
     p.el('#quiz-abandonner').click();
     expect(p.el('#quiz-bilan').hidden).toBe(false);
     expect(continuerEl().hidden).toBe(true);
-    // 11 réponses à 1 s (8 justes, 3 fausses), le délai écoulé (10 s) et 8 questions au toucher sans réponse (15 s) :
-    // des 135 s passées devant une correction, rien.
+    // 11 réponses à 1 s (8 justes, 3 fausses) et le délai écoulé (10 s) ; les 8 questions pas jouées, rien :
+    // des 135 s passées devant une correction, rien non plus.
     const rec = recordDe(lireRecords(localStorage), idQuiz('moyen'), 'toujours')!;
-    expect(rec).toMatchObject({ justes: 8, questions: 20, temps_ms: 11 * 1_000 + 10_000 + 8 * 15_000 });
+    expect(rec).toMatchObject({ justes: 8, questions: 20, temps_ms: 11 * 1_000 + 10_000 });
   });
 });
 
 describe('fin d’une partie (D55 a)', () => {
-  it('un abandon après la première question écrit un record : le score acquis, les questions sans réponse à 0 et tout leur délai', () => {
+  it('un abandon après la première question écrit un record : le score acquis, les questions pas jouées à 0 et sans temps', () => {
     const p = contexte(partiePays);
     p.lancer('moyen');
     p.repondre(true, 3_000);
@@ -313,7 +313,7 @@ describe('fin d’une partie (D55 a)', () => {
     expect(bilan.hidden).toBe(false);
     expect(bilan.querySelector('.chrono-score')!.textContent).toBe('1/20 · 5 %');
     expect(bilan.querySelector('.quiz-abandon')!.textContent).toBe(remplir(Q.abandonne, { n: 2 }));
-    expect(recordDe(lireRecords(localStorage), idQuiz('moyen'), 'toujours')).toMatchObject({ justes: 1, questions: 20, temps_ms: 3_000 + 9 * 10_000 + 10 * 15_000 });
+    expect(recordDe(lireRecords(localStorage), idQuiz('moyen'), 'toujours')).toMatchObject({ justes: 1, questions: 20, temps_ms: 3_000 });
     expect(p.versJouer).not.toHaveBeenCalled();
     // La question sans réponse est dans les ratés.
     expect(bilan.querySelectorAll('.essai-rates li')[0]!.textContent).toBe(remplir(Q.bilan_sans_reponse, { cible: NOMS[LIEUX[1]!]! }));
@@ -337,7 +337,7 @@ describe('fin d’une partie (D55 a)', () => {
     const p = contexte(partiePays);
     p.lancer('facile');
     p.v.desactiver();
-    expect(recordDe(lireRecords(localStorage), idQuiz('facile'), 'toujours')).toMatchObject({ justes: 0, questions: 20, temps_ms: 200_000 });
+    expect(recordDe(lireRecords(localStorage), idQuiz('facile'), 'toujours')).toMatchObject({ justes: 0, questions: 20, temps_ms: 0 });
     expect(p.v.aMontrer?.()).toBe(true);
     expect(p.v.redirection?.()).toBeNull();
     p.v.activer();
@@ -353,9 +353,9 @@ describe('une page fermée en pleine partie (D55 a)', () => {
   it('la partie en cours est gardée dès sa première question montrée, à son score acquis à chaque réponse, et retirée au bilan', () => {
     const p = contexte(partiePays);
     p.lancer('moyen');
-    expect(enCours()).toEqual({ epreuve: idQuiz('moyen'), score: { points: 0, justes: 0, questions: 20, temps_ms: 10 * 10_000 + 10 * 15_000 } });
+    expect(enCours()).toEqual({ epreuve: idQuiz('moyen'), score: { points: 0, justes: 0, questions: 20, temps_ms: 0 } });
     p.repondre(true, 3_000);
-    expect(enCours()!.score).toMatchObject({ justes: 1, temps_ms: 3_000 + 9 * 10_000 + 10 * 15_000 });
+    expect(enCours()!.score).toMatchObject({ justes: 1, temps_ms: 3_000 });
     p.suivante();
     p.el('#quiz-abandonner').click();
     expect(enCours()).toBeNull();
@@ -370,7 +370,7 @@ describe('une page fermée en pleine partie (D55 a)', () => {
     expect(recordDe(lireRecords(localStorage), idQuiz('moyen'), 'toujours')).toBeNull();
     avis.length = 0;
     contexte(partiePays);
-    expect(recordDe(lireRecords(localStorage), idQuiz('moyen'), 'toujours')).toMatchObject({ justes: 1, questions: 20, temps_ms: 3_000 + 9 * 10_000 + 10 * 15_000 });
+    expect(recordDe(lireRecords(localStorage), idQuiz('moyen'), 'toujours')).toMatchObject({ justes: 1, questions: 20, temps_ms: 3_000 });
     // Le joueur le sait : l'avis pour l'accueil, une seule fois.
     expect(avis).toEqual(['La partie du quiz laissée en cours (Moyen) a compté : 1/20 · 5\u00a0%.']);
     expect(enCours()).toBeNull();

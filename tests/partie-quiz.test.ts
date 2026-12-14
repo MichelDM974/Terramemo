@@ -75,14 +75,14 @@ describe('PartieQuiz', () => {
     expect(vraisemblable(p.score(), idQuiz('moyen'))).toBe(true);
   });
 
-  it('une question expirée compte tout son délai', () => {
+  it('une question expirée compte tout son délai ; une question pas jouée, rien', () => {
     const p = new PartieQuiz(questions());
     p.expirer(); // QCM : 10 s
     p.expirer(); // toucher : 15 s
     const s = p.score();
     expect(s.justes).toBe(0);
-    // Les 18 autres, pas jouées : tout leur délai aussi.
-    expect(s.temps_ms).toBe(10 * 10_000 + 10 * 15_000);
+    // Les 18 autres, pas jouées (abandon) : aucun temps (15/12/2026).
+    expect(s.temps_ms).toBe(10_000 + 15_000);
   });
 
   it('parSujet : les justes de chaque sujet (« Capitales 4/5 »)', () => {
@@ -107,14 +107,14 @@ describe('fin d’une partie (D55 a)', () => {
     expect(p.compte).toBe(true);
   });
 
-  it('un abandon après la première question écrit un record : le score acquis, les questions sans réponse à 0 et tout leur délai', () => {
+  it('un abandon après la première question écrit un record : le score acquis, les questions pas jouées à 0 et sans temps', () => {
     const p = new PartieQuiz(questions());
     p.montrer();
     p.repondreChoix('L0', 3_000);
     p.montrer();
     // Abandon : 19 questions sans réponse.
     const s = p.score();
-    expect(s).toEqual({ points: 1, justes: 1, questions: 20, temps_ms: 3_000 + 9 * 10_000 + 10 * 15_000 });
+    expect(s).toEqual({ points: 1, justes: 1, questions: 20, temps_ms: 3_000 });
     expect(p.compte).toBe(true);
     // 10 questions à 4 choix et 10 au toucher : la forme du moyen, dont le temps le plus long est le sien (250 s).
     expect(vraisemblable(s, idQuiz('moyen'))).toBe(true);

@@ -502,7 +502,10 @@ describe('records de la semaine et classement général', () => {
     expect(vraisemblable(score(18_000, 18, 20, 100_000), Q)).toBe(false);
     expect(vraisemblable(sc(18, 19, 100_000), Q)).toBe(false);
     expect(vraisemblable(sc(18, 21, 100_000), Q)).toBe(false);
-    expect(vraisemblable(sc(18, 20, 20 * 200 - 1), Q)).toBe(false);
+    // Au moins 0,2 s par juste : un abandon ne compte pas le temps des questions pas jouées.
+    expect(vraisemblable(sc(18, 20, 18 * 200), Q)).toBe(true);
+    expect(vraisemblable(sc(18, 20, 18 * 200 - 1), Q)).toBe(false);
+    expect(vraisemblable(sc(0, 20, 0), Q)).toBe(true);
     expect(vraisemblable(sc(18, 20, 20 * 15_000 + 1), Q)).toBe(false);
     expect(vraisemblable(sc(18, 20, 100_000), `${Q}@s2914`)).toBe(true);
     // Au plus le délai de chaque question, au total : 20 × 10 s au facile ; 10 × 10 + 10 × 15 s au moyen ; 8 × 6 + 12 × 10 s en expert.

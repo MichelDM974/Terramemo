@@ -822,10 +822,13 @@ describe.skipIf(!hote)('règles des classements (émulateur)', () => {
       await assertFails(setDoc(place(a, 'trop', 'toujours', FACILE), quiz({ pseudo: 'Trop', justes: 21, points: 21 })));
     });
 
-    it('le temps : au moins 0,2 s par question, au plus le délai de chacune, au total, selon la difficulté (200, 250, 260 et 168 s)', async () => {
+    it('le temps : au moins 0,2 s par juste (un abandon ne compte pas le temps des questions pas jouées), au plus le délai de chacune, au total, selon la difficulté (200, 250, 260 et 168 s)', async () => {
       const a = db('ana');
       await assertSucceeds(setDoc(place(a, 'vite', 'toujours', FACILE), quiz({ pseudo: 'Vite', justes: 20, points: 20, temps_ms: 20 * 200 })));
       await assertFails(setDoc(place(a, 'eclair', 'toujours', FACILE), quiz({ pseudo: 'Eclair', justes: 20, points: 20, temps_ms: 20 * 200 - 1 })));
+      // Abandonnée après 2 justes en 3 s : les 18 questions pas jouées n'ajoutent rien.
+      await assertSucceeds(setDoc(place(a, 'court', 'toujours', FACILE), quiz({ pseudo: 'Court', justes: 2, points: 2, temps_ms: 3_000 })));
+      await assertFails(setDoc(place(a, 'bref', 'toujours', FACILE), quiz({ pseudo: 'Bref', justes: 2, points: 2, temps_ms: 2 * 200 - 1 })));
       for (const d of DIFFICULTES) {
         const max = tempsMaxQuiz(d);
         // Le refus d'abord, sur une place neuve : une création que juge quizValide seul. Après celle à max, ce serait
