@@ -10,9 +10,11 @@ import { installerDom, installerStockage, type El } from './dom-factice';
 
 const mesPlaces = vi.fn();
 const lireTableau = vi.fn();
+const lireEffectifs = vi.fn();
 vi.mock('../src/epreuve/classement', () => ({
   GENERAL: 'general',
   mesPlaces: (...a: unknown[]) => mesPlaces(...a),
+  lireEffectifs: (...a: unknown[]) => lireEffectifs(...a),
   lireTableau: (...a: unknown[]) => lireTableau(...a),
   publier: vi.fn(),
   placesDuPseudo: vi.fn(),
@@ -68,6 +70,8 @@ beforeEach(() => {
   installerStockage();
   mesPlaces.mockReset();
   lireTableau.mockReset();
+  lireEffectifs.mockReset();
+  lireEffectifs.mockResolvedValue(new Map());
   lireTableau.mockResolvedValue({ places: [], moi: null, rang: null, joueurs: 0 });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -134,8 +138,8 @@ describe('écran des classements', () => {
       [T.colonne_rang, T.colonne_score, T.colonne_temps],
     ]);
     expect(tetes.every((x) => x.querySelectorAll('.places-col').every((c) => c.getAttribute('aria-hidden') === 'true'))).toBe(true);
-    // Sans place, ni cases ni en-tête.
-    expect(racine.querySelectorAll('#classements-autres .place-case')).toHaveLength(0);
+    // Sans place, ni score, ni temps, ni en-tête : seulement le nombre de joueurs classés (aucun ici).
+    expect(racine.querySelectorAll('#classements-autres .place-case').every((c) => c.classList.contains('place-effectif'))).toBe(true);
     expect(racine.querySelectorAll('#classements-autres .places-tete')).toHaveLength(0);
     const plus = p.querySelector('#classements-plus')!;
     expect(p.querySelector('#classements-autres')!.hidden).toBe(true);
@@ -379,5 +383,39 @@ describe('écran des classements', () => {
     await attendre();
     expect(p.innerText).toContain(T.indisponible);
     expect(lignes('#classements-mes')).toHaveLength(EPREUVES_CLASSEES.length + 1);
+  });
+
+  it('le nombre de joueurs classés, d’une seule lecture de la période, sur les lignes où je ne suis pas classé, lues ou non, et sans pseudo', async () => {
+    localStorage.setItem('terramemo.pseudo', 'Michel');
+    records(AFR);
+    repondre([place(AFR, 31, 1, 3, 54)]);
+    const ASIE = idEpreuve('Asia');
+    lireEffectifs.mockResolvedValue(new Map([[AFR, 3], [ASIE, 1244], [ILE, 1]]));
+    const p = ouvrir();
+    await attendre();
+    expect(lireEffectifs).toHaveBeenCalledTimes(1);
+    expect(lireEffectifs).toHaveBeenCalledWith('toujours');
+    const case_ = (e: string) => p.querySelector(`[data-epreuve="${e}"] .place-effectif`);
+    // Classé : son rang « sur 3 », pas de case de plus.
+    expect(case_(AFR)).toBeNull();
+    expect(case_(ASIE)!.innerText).toContain(T.sans_rang);
+    expect(case_(ASIE)!.innerText).toContain('1\u202f244 joueurs');
+    expect(case_(ILE)!.innerText).toContain('1 joueur');
+    expect(case_(SF_EUR)!.innerText).toContain('aucun joueur');
+    expect(p.querySelector(`[data-epreuve="${ASIE}"]`)!.getAttribute('aria-label')).toBe('Asie : 1\u202f244 joueurs au classement');
+    // La semaine : sa propre lecture.
+    p.querySelector('.seg [data-v="semaine"]')!.click();
+    await attendre();
+    expect(lireEffectifs).toHaveBeenLastCalledWith(periodeSemaine(Date.now()));
+    // Sans pseudo, et hors ligne pour les effectifs : les lignes restent, sans nombre.
+    localStorage.removeItem('terramemo.pseudo');
+    lireEffectifs.mockRejectedValue(new Error('hors ligne'));
+    const q = ouvrir();
+    await attendre();
+    expect(q.querySelectorAll('.place-effectif')).toHaveLength(0);
+    lireEffectifs.mockResolvedValue(new Map([[ASIE, 2]]));
+    const r = ouvrir();
+    await attendre();
+    expect(r.querySelector(`[data-epreuve="${ASIE}"] .place-effectif`)!.innerText).toContain('2 joueurs');
   });
 });

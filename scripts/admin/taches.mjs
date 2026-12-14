@@ -19,7 +19,10 @@
 //   d'un pseudo, clé = clePseudo(pseudo) (src/epreuve/chrono.ts), `{pseudo,
 //   points, justes, questions, temps_ms, date, bareme}` ; au barème 2 (depuis
 //   le 12/11/2026), points = justes ; au barème 1 (bareme 1, ou absent pour
-//   les plus anciennes), des points de proximité (~1 000 par juste).
+//   les plus anciennes), des points de proximité (~1 000 par juste) ;
+// - effectifs/{toujours | sNNNN} : `{n: {épreuve: nombre}, epreuve, cle}`, les
+//   joueurs classés de chaque épreuve de la période, tenus par l'appli (+1 à
+//   chaque place créée) et recomptés ici (effectifs).
 //
 // Aucune tâche ne touche aux invités anonymes (sans fournisseur) : Firebase
 // les supprime 30 jours après leur création (Identity Platform, § 4.4).
@@ -142,7 +145,10 @@ async function lireDocs(db, chemins) {
  *   ou constatée à la lecture) ;
  * - `{type: 'convertir', chemin, pre, points, detail}` : la place au barème
  *   2, `{points, bareme: 2}` (points = ses justes), si elle n'a pas changé
- *   depuis la lecture.
+ *   depuis la lecture ;
+ * - `{type: 'effectifs', chemin, pre?, n, detail}` : le compteur des joueurs
+ *   classés réécrit `{n}` (épreuve → nombre), s'il n'a pas changé depuis la
+ *   lecture, ou créé s'il n'existait pas (et toujours pas).
  */
 export function decrire(a) {
   switch (a.type) {
@@ -158,6 +164,8 @@ export function decrire(a) {
       return `marquer la pierre tombale ${a.chemin} vue sans compte (effacée par tombes 2 h après, au plus tôt)`;
     case 'convertir':
       return `convertir la place ${a.chemin} au barème ${BAREME} (${a.detail})`;
+    case 'effectifs':
+      return `${a.pre ? 'réécrire' : 'créer'} ${a.chemin} (${a.detail})`;
     default:
       throw new Error(`action inconnue : ${a.type}`);
   }
@@ -208,6 +216,15 @@ export async function executer({ auth, db }, actions, fait = () => {}) {
       } catch (e) {
         // Rejouée entre-temps : l'appli l'a réécrite au barème 2 (les règles n'acceptent plus que lui).
         if (e.code === 9) throw new Error(`${a.chemin} a changé depuis la lecture : elle est gardée telle quelle, et rien de ce qui suit n'est fait. Relancer.`);
+        throw e;
+      }
+    } else if (a.type === 'effectifs') {
+      try {
+        if (a.pre) await db.doc(a.chemin).update({ n: a.n }, { lastUpdateTime: a.pre });
+        else await db.doc(a.chemin).create({ n: a.n });
+      } catch (e) {
+        // Une place créée entre-temps par l'appli l'a fait bouger : le recompter.
+        if (e.code === 9 || e.code === 6) throw new Error(`${a.chemin} a changé depuis la lecture : rien de ce qui suit n'est fait. Relancer.`);
         throw e;
       }
     } else {
@@ -476,6 +493,50 @@ export async function bareme({ db, maintenant }) {
     `${des(passees, 'place')} du barème ${BAREME_1} dans des semaines passées : ${passees > 1 ? "laissées (elles ne s'affichent plus)" : "laissée (elle ne s'affiche plus)"}.`,
     ...laissees,
   ];
+  return { actions, notes };
+}
+
+/**
+ * Joueurs classés (15/12/2026) : chaque épreuve de toujours et de la semaine
+ * en cours comptée (un compte par classement, une lecture par 1 000 places),
+ * comparée à effectifs/{période}, que l'appli tient (+1 à chaque place créée,
+ * src/epreuve/classement.ts, publier) et que l'écran des classements lit
+ * d'une lecture. Il s'écarte quand des places sont retirées (demandes),
+ * écrites par une appli d'avant le compteur, ou quand un compteur est refusé
+ * (le score part seul) : réécrit en entier s'il s'écarte, créé s'il manque.
+ * Les semaines passées ne s'affichent plus : laissées.
+ */
+export async function effectifs({ db, maintenant }) {
+  const semaine = periodeSemaine(maintenant);
+  const comptes = new Map([
+    ['toujours', {}],
+    [semaine, {}],
+  ]);
+  for (const [epreuve, periode] of await periodes(db)) {
+    if (!comptes.has(periode)) continue;
+    const col = db.collection('classements').doc(epreuve).collection('periodes').doc(periode).collection('scores');
+    const n = (await col.count().get()).data().count;
+    if (n) comptes.get(periode)[epreuve] = n;
+  }
+  const actions = [];
+  const notes = [];
+  for (const [periode, n] of comptes) {
+    const ref = db.collection('effectifs').doc(periode);
+    const d = await ref.get();
+    const avant = (d.exists ? d.get('n') : null) ?? {};
+    const ecarts = [...new Set([...Object.keys(avant), ...Object.keys(n)])]
+      .sort()
+      .filter((e) => (avant[e] ?? 0) !== (n[e] ?? 0))
+      .map((e) => `${e} ${avant[e] ?? 0} → ${n[e] ?? 0}`);
+    const total = Object.values(n).reduce((a, b) => a + b, 0);
+    const resume = `${des(Object.keys(n).length, 'épreuve')} classée${Object.keys(n).length > 1 ? 's' : ''}, ${des(total, 'place')}`;
+    if (d.exists && !ecarts.length) {
+      notes.push(`effectifs/${periode} : juste (${resume}).`);
+      continue;
+    }
+    notes.push(`effectifs/${periode} : ${d.exists ? `${des(ecarts.length, 'écart')}` : 'absent'} (${resume}).`);
+    actions.push({ type: 'effectifs', chemin: ref.path, ...(d.exists ? { pre: d.updateTime } : {}), n, detail: ecarts.length ? ecarts.join(', ') : 'aucune place' });
+  }
   return { actions, notes };
 }
 

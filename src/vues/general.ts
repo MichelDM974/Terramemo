@@ -19,15 +19,17 @@
 // demande, sujet par sujet (« Chercher mes places » sous « Toutes les
 // épreuves »). Les épreuves d'un sujet sans épreuves classées (hors de
 // EPREUVES_SUJETS, décision « Ouverture des épreuves d'un sujet », 12/11)
-// n'y sont pas. Relu à chaque
+// n'y sont pas. Le nombre de joueurs classés de chaque épreuve vient d'une
+// seule lecture (lireEffectifs, 15/12/2026) : il s'affiche aussi sur les
+// lignes où je ne suis pas classé, lues ou non, même sans pseudo. Relu à chaque
 // ouverture ; « Retour » ramène à la vue d'avant, « × » à la carte (main.ts).
 import { clePseudo, difficulteQuiz, epreuvesClassees, lireRecords, modeEpreuve, MODES_EPREUVE, periodeSemaine, sujetEpreuve, type ModeClasse, type ModeEpreuve, type RecordChrono } from '../epreuve/chrono';
-import { GENERAL, mesPlaces, type MaPlace } from '../epreuve/classement';
+import { GENERAL, lireEffectifs, mesPlaces, type MaPlace } from '../epreuve/classement';
 import { nomDifficulte, nomQuiz, nomSujet } from './arbre';
 import { nomSerie } from './cibles';
 import { blocClassement, inviteSansPseudo, lirePseudo, relancerAttente } from './classement';
 import { creer, croix, type ContexteVue, type Vue } from './commun';
-import { fmtJustesGeneral, fmtTemps, fractionDe, nomMode, pourcentDe, scoreCourt } from './scores';
+import { fmtJustesGeneral, fmtNombre, fmtTemps, fractionDe, nomMode, pourcentDe, scoreCourt } from './scores';
 import { remplir, textes } from './textes';
 
 const T = textes.chrono;
@@ -80,6 +82,11 @@ export function titreEpreuve(epreuve: string): string {
 /** « 1er sur 3 », « 4e sur 12 ». */
 export function rangSur(rang: number, joueurs: number): string {
   return remplir(T.rang_sur, { rang: rang === 1 ? T.rang_1 : remplir(T.rang_n, { n: rang }), n: joueurs });
+}
+
+/** « aucun joueur », « 1 joueur », « 1 244 joueurs ». */
+export function effectifTexte(n: number): string {
+  return n === 0 ? T.effectif_0 : n === 1 ? T.effectif_1 : remplir(T.effectif_n, { n: fmtNombre(n) });
 }
 
 /** Les places déjà vues sur l'appareil (D52 b) : la clé du pseudo, et les épreuves où il en avait une. */
@@ -145,12 +152,14 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
    * Rang · Score · Temps, chaque case sa valeur et son détail dessous :
    * « 1er » sur « sur 2 », « 100 % » sur « 54/54 », « 7,3 % » sur
    * « 91/1 244 » au général, puis le temps), « pas encore classé » (lue, ou
-   * sans pseudo), rien si elle n'est pas lue. Sous le titre de son sujet
+   * sans pseudo), rien si elle n'est pas lue ; sans place, le nombre de
+   * joueurs classés sous un tiret, dans la colonne du rang, s'il est lu
+   * (`effectif`, choix de l'utilisateur, 15/12). Sous le titre de son sujet
    * (h4), la série seule : « Océanie », pas « Capitales · Océanie ». Le
    * bouton se lit d'une phrase (aria-label) ; l'en-tête des colonnes, visuel
    * seul, est dans groupes().
    */
-  function ligne(epreuve: string, p: MaPlace | null, lue: boolean): HTMLLIElement {
+  function ligne(epreuve: string, p: MaPlace | null, lue: boolean, effectif: number | null): HTMLLIElement {
     const nom = nomLigne(epreuve);
     const b = creer(
       'button',
@@ -171,6 +180,10 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
       );
       const score = general ? `${fmtJustesGeneral(place.justes)} · ${pourcent}` : scoreCourt(epreuve, place);
       b.setAttribute('aria-label', remplir(T.place_lue, { nom, rang: rangSur(p.rang, p.joueurs), score, temps }));
+    } else if (effectif !== null) {
+      const texte = effectifTexte(effectif);
+      b.append(creer('span', { class: 'place-case place-rang place-effectif' }, creer('b', {}, T.sans_rang), creer('small', {}, texte)));
+      b.setAttribute('aria-label', [remplir(T.place_effectif, { nom, effectif: texte }), ...(lue ? [T.pas_classe] : [])].join(', '));
     }
     b.addEventListener('click', () => ouvrirEpreuve(epreuve));
     return creer('li', {}, b);
@@ -180,6 +193,8 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
     places: ReadonlyMap<string, MaPlace>;
     /** Lue : sa ligne dit « pas encore classé » quand elle n'a pas de place. */
     lue(epreuve: string): boolean;
+    /** Les joueurs classés de chaque épreuve (absente : aucun) ; null tant qu'ils ne sont pas lus. */
+    effectifs: ReadonlyMap<string, number> | null;
     /** Le bouton « Chercher mes places » d'un sujet (ou du quiz) dont des épreuves ne sont pas lues ; null : pas de bouton. */
     chercher?: (sujet: string) => HTMLElement | null;
   }
@@ -191,7 +206,7 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
    * sans ligne sont omis.
    */
   function groupes(epreuves: readonly string[], e: EtatListe): HTMLElement[] {
-    const lignes = (es: readonly string[]) => creer('ul', { class: 'essai-series' }, ...es.map((x) => ligne(x, e.places.get(x) ?? null, e.lue(x))));
+    const lignes = (es: readonly string[]) => creer('ul', { class: 'essai-series' }, ...es.map((x) => ligne(x, e.places.get(x) ?? null, e.lue(x), e.effectifs ? (e.effectifs.get(x) ?? 0) : null)));
     return MODES_LISTES.flatMap((m) => {
       const duMode = epreuves.filter((x) => modeEpreuve(x) === m);
       if (!duMode.length) return [];
@@ -261,14 +276,28 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
     );
     const classees = epreuvesClassees();
     const toutes = [GENERAL, ...classees];
+    const p = periode === 'toujours' ? 'toujours' : periodeSemaine(Date.now());
+    // Les joueurs classés de chaque épreuve : une lecture, en même temps que les places ; sans eux (hors ligne), rien sous le tiret.
+    let effectifs: ReadonlyMap<string, number> | null = null;
+    const effectifsLus = lireEffectifs(p).then(
+      (m) => m,
+      () => null,
+    );
     // Toutes les épreuves d'un coup, sans place (pas de pseudo, hors ligne).
     const sansPlaces = (texte: string, lue: boolean) => {
       etat.textContent = texte;
       etat.hidden = !texte;
-      mes.replaceChildren(...groupes(toutes, { places: new Map(), lue: () => lue }));
+      mes.replaceChildren(...groupes(toutes, { places: new Map(), lue: () => lue, effectifs }));
     };
-    if (!pseudo) return sansPlaces('', true);
-    const p = periode === 'toujours' ? 'toujours' : periodeSemaine(Date.now());
+    if (!pseudo) {
+      sansPlaces('', true);
+      void effectifsLus.then((m) => {
+        if (n !== lecture || !m) return;
+        effectifs = m;
+        sansPlaces('', true);
+      });
+      return;
+    }
     const places = new Map<string, MaPlace>();
     const lues = new Set<string>();
     // « Chercher mes places » : les sujets en cours de lecture, et ceux dont la dernière a échoué (hors ligne).
@@ -321,7 +350,7 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
     function dessiner(): void {
       const trouvees = toutes.filter((e) => places.has(e));
       const reste = toutes.filter((e) => !places.has(e));
-      const e: EtatListe = { places, lue: (x) => lues.has(x), chercher };
+      const e: EtatListe = { places, lue: (x) => lues.has(x), effectifs, chercher };
       if (!trouvees.length) {
         // Aucune place parmi celles lues : toutes les épreuves ici, le reste à chercher sujet par sujet.
         etat.textContent = T.classements_aucune;
@@ -332,7 +361,7 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
         return;
       }
       etat.hidden = true;
-      mes.replaceChildren(...groupes(trouvees, { places, lue: () => true }));
+      mes.replaceChildren(...groupes(trouvees, { places, lue: () => true, effectifs }));
       autres.replaceChildren(...groupes(reste, e));
       plus.hidden = !reste.length;
     }
@@ -343,7 +372,9 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
         await relancerAttente().catch(() => null);
         if (n !== lecture) return;
         const aLire = [GENERAL, ...epreuvesALire(classees, lireRecords(stockage()), p, lireVues(pseudo))];
-        if (await lire(aLire)) dessiner();
+        const [ok, m] = await Promise.all([lire(aLire), effectifsLus]);
+        effectifs = m;
+        if (ok) dessiner();
       } catch {
         if (n === lecture) sansPlaces(T.indisponible, false);
       }

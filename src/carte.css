@@ -1146,6 +1146,9 @@ body[data-terrain="reunion"] .essai-bilan {
 .place-case b { font-size: 0.88rem; font-weight: 600; color: var(--text); }
 .place-case small { font-size: 0.72rem; color: var(--muted); }
 .place-temps b { font-weight: 500; }
+/* Sans place : le nombre de joueurs classés sous un tiret, au début de la
+   colonne du rang ; score et temps sont vides, il y prend leur place. */
+.place-effectif { grid-column: 2 / -1; align-items: flex-start; }
 #classements-plus { margin: 6px 10px 2px; }
 
 /* Classements (🏆) : les lignes par épreuve (Chrono, Sans faute), chacune

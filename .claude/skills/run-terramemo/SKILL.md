@@ -2051,9 +2051,10 @@ quoi il travaille.
 
 ```bash
 npm run admin -- --aide
-npm run admin -- tournee                    # à blanc : demandes, tombes, orphelins, relevé
+npm run admin -- tournee                    # à blanc : demandes, tombes, orphelins, effectifs, relevé
 npm run admin -- tournee --trimestrielle    # … et les comptes inactifs
 npm run admin -- demandes                   # puis, après lecture : demandes --appliquer --attendu <empreinte>
+npm run admin -- effectifs                  # joueurs classés recomptés (après demandes appliquée)
 npm run admin -- bareme                     # une fois (12/11), après les règles du barème 2 : voir « Commandes »
 npm run test:admin                          # tests aux émulateurs (8062 et 8063 libres), aussi en CI
 ```
@@ -2117,6 +2118,15 @@ Firebase les supprime 30 jours après leur création) :
   taille de Firestore) : refusé avant toute lecture au-delà de M lots
   (5 000 par défaut) ; `--uid U` pour un seul compte (`n` n'est pas
   indexé : pas de somme par agrégation). Le relevé affiche ses lectures ;
+- `effectifs` (15/12/2026) : les joueurs classés de chaque épreuve de
+  **toujours** et de la **semaine en cours** recomptés (un compte par
+  classement), comparés à `effectifs/{période}`, le compteur que l'appli
+  tient (+1 à chaque place créée, `publier`) et que le 🏆 lit d'une lecture
+  pour les épreuves où l'on n'est pas classé ; réécrit en entier s'il
+  s'écarte, créé s'il manque. Il s'écarte après `demandes` appliquée (places
+  retirées), et pour les places d'une appli d'avant le compteur (APK, onglet
+  pas rechargé) : la tournée le montre. Un +1 de l'appli entre la lecture et
+  l'exécution arrête tout (`lastUpdateTime`) : relancer.
 - `bareme` (une fois, décision « Barème et classements » du 12/11/2026,
   #30 ; pas dans la tournée) : chaque place du barème 1 (`bareme` 1 ou
   absent : ~1 000 points par juste) des classements de **toujours** et de
@@ -2134,7 +2144,8 @@ Firebase les supprime 30 jours après leur création) :
 
 **Tournée** :
 - **mensuelle** (la politique promet 30 jours au plus pour les demandes) :
-  `tournee` à blanc, lire, puis `demandes`, `tombes` et `orphelins`, chacune
+  `tournee` à blanc, lire, puis `demandes`, `tombes`, `orphelins` et
+  `effectifs` (après `demandes`, qui retire des places), chacune
   `--appliquer --attendu <son empreinte>` (la tournée donne celle de chaque
   tâche, la même que la commande seule) ; **2 h après au moins, le même
   jour**, `tombes` encore (à blanc, puis `--appliquer --attendu`) : il
@@ -2192,6 +2203,12 @@ capitales et les drapeaux) ; des règles d'avant ce code (1194, sans la
 clé `mers`) refuseraient les épreuves des mers et le général de qui y a
 joué : **règles d'abord** (`npm run test:regles`, puis `npx firebase
 deploy --only firestore`), puis Hosting.
+
+Le compteur des joueurs classés (`effectifs/{période}`, 15/12/2026) de
+même : **règles d'abord** (sans elles, la transaction de `publier` est
+refusée et le score part seul, sans compteur), puis Hosting, puis
+`npm run admin -- effectifs` (à blanc, puis `--appliquer --attendu`) pour
+remplir le compteur des places d'avant.
 
 Le quiz général (lot 4b, #26) de même : ses classements
 `quiz:general:facile` à `expert` (`quizValide`, `tempsQuiz` : 200, 250,

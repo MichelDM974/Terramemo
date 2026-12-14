@@ -35,25 +35,64 @@ export interface Tableau {
 
 const scores = (s: Service, epreuve: string, periode: string) => s.m.fs.collection(s.db, 'classements', epreuve, 'periodes', periode, 'scores');
 
+/** Le compteur des joueurs classés d'une période (firestore.rules, effectifs/{periode}). */
+const effectifs = (s: Service, periode: string) => s.m.fs.doc(s.db, 'effectifs', periode);
+
 /**
  * Publie un score à la place du pseudo. true : la place a ce score, ou déjà
  * mieux (un autre appareil du même pseudo l'a battu, ce n'est pas un refus) ;
  * false si les règles le refusent (pas vraisemblable). Lève hors ligne.
+ * Dans une transaction (une lecture) : la place lue d'abord, rien n'est écrit
+ * si elle a déjà mieux ou autant ; une place créée ajoute 1 aux joueurs
+ * classés de l'épreuve (effectifs/{periode}, lireEffectifs). Si les règles
+ * refusent la création avec son compteur, le score part seul : un compteur
+ * en retard se recompte (outil du propriétaire, effectifs), un score perdu non.
  */
 export async function publier(epreuve: string, periode: string, pseudo: string, score: ScoreEpreuve): Promise<boolean> {
   const s = await charger();
   await compte(s);
-  const ref = s.m.fs.doc(scores(s, epreuve, periode), clePseudo(pseudo));
+  const { fs } = s.m;
+  const cle = clePseudo(pseudo);
+  const ref = fs.doc(scores(s, epreuve, periode), cle);
   const envoi = { points: Math.round(score.points), justes: score.justes, questions: score.questions, temps_ms: Math.round(score.temps_ms) };
+  const doc = () => ({ pseudo, ...envoi, date: fs.serverTimestamp(), bareme: VERSION_BAREME });
+  let creation = false;
   try {
-    await s.m.fs.setDoc(ref, { pseudo, ...envoi, date: s.m.fs.serverTimestamp(), bareme: VERSION_BAREME });
-    return true;
+    return await fs.runTransaction(s.db, async (t) => {
+      const place = await t.get(ref);
+      creation = !place.exists();
+      if (!creation && comparerScores(enPlace(place.id, place.data() ?? {}), envoi) <= 0) return true;
+      t.set(ref, doc());
+      if (creation) t.set(effectifs(s, periode), { n: { [epreuve]: fs.increment(1) }, epreuve, cle }, { merge: true });
+      return true;
+    });
   } catch (e) {
     if ((e as { code?: string }).code !== 'permission-denied') throw e;
   }
-  // Refusé : seulement une lecture de plus, pour savoir si la place avait déjà mieux.
-  const place = await s.m.fs.getDoc(ref);
-  return place.exists() && comparerScores(enPlace(place.id, place.data()), envoi) <= 0;
+  if (!creation) return false;
+  try {
+    await fs.setDoc(ref, doc());
+    return true;
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'permission-denied') throw e;
+    return false;
+  }
+}
+
+/**
+ * Le nombre de joueurs classés de chaque épreuve pour une période (épreuve →
+ * nombre ; absente : personne), d'une seule lecture, pour les épreuves où mon
+ * pseudo n'est pas classé (src/vues/general.ts). Tenu par publier() et
+ * recompté par l'outil du propriétaire : à peu près juste, là où mesPlaces()
+ * compte exactement. Lève hors ligne.
+ */
+export async function lireEffectifs(periode: string): Promise<Map<string, number>> {
+  const s = await charger();
+  const d = await s.m.fs.getDoc(effectifs(s, periode));
+  const n = (d.exists() ? d.data().n : null) as Record<string, unknown> | null;
+  const r = new Map<string, number>();
+  if (n && typeof n === 'object') for (const [e, v] of Object.entries(n)) if (typeof v === 'number' && v >= 0) r.set(e, v);
+  return r;
 }
 
 /** Le premier pseudo d'invité est Guest-1000 (firestore.rules, compteurs/invites). */

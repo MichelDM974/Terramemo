@@ -57,7 +57,8 @@ type Action =
   | { type: 'comptes'; uids: string[] }
   | { type: 'bloquer'; uid: string }
   | { type: 'dater'; chemin: string }
-  | { type: 'convertir'; chemin: string; points: number; detail: string; pre?: string };
+  | { type: 'convertir'; chemin: string; points: number; detail: string; pre?: string }
+  | { type: 'effectifs'; chemin: string; n: Record<string, number>; detail: string; pre?: string };
 
 interface Rendu {
   projet: string;
@@ -316,12 +317,12 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
   }
 
   const chemins = (actions: Action[]) =>
-    actions.flatMap((a) => (a.type === 'lots' ? a.chemins : a.type === 'doc' || a.type === 'dater' || a.type === 'convertir' ? [`${a.type}:${a.chemin}`] : a.type === 'comptes' ? a.uids.map((u) => `compte:${u}`) : [`bloquer:${a.uid}`]));
+    actions.flatMap((a) => (a.type === 'lots' ? a.chemins : a.type === 'doc' || a.type === 'dater' || a.type === 'convertir' ? [`${a.type}:${a.chemin}`] : a.type === 'comptes' ? a.uids.map((u) => `compte:${u}`) : a.type === 'bloquer' ? [`bloquer:${a.uid}`] : [`${a.type}:${a.chemin}`]));
 
   it('à blanc, aucune commande ne change rien, et chacune dit sur quoi elle travaille', async () => {
     await monde();
     const avant = await etat();
-    for (const args of [['inactifs'], ['tombes'], ['tombes', '--finir'], ['orphelins'], ['demandes'], ['demandes', '--uid', 'parti', '--avec-a-juger'], ['abus', 'abuseur'], ['releve'], ['tournee', '--trimestrielle'], ['bareme']]) {
+    for (const args of [['inactifs'], ['tombes'], ['tombes', '--finir'], ['orphelins'], ['demandes'], ['demandes', '--uid', 'parti', '--avec-a-juger'], ['abus', 'abuseur'], ['releve'], ['tournee', '--trimestrielle'], ['bareme'], ['effectifs']]) {
       const humain = await lancer(args);
       expect(humain.code, `${args.join(' ')} : ${humain.stderr}`).toBe(0);
       expect(humain.stdout).toContain(`Projet : ${PROJET}, aux émulateurs`);
@@ -613,6 +614,42 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
       expect((await db.doc(P.general).get()).get('bareme')).toBeUndefined();
     }, 60_000);
   });
+
+  it('effectifs : chaque épreuve de toujours et de la semaine en cours recomptée ; le compteur réécrit s’il s’écarte (champs de l’appli gardés), créé s’il manque ; semaine passée laissée ; relancée, rien à faire', async () => {
+    const env = { TERRAMEMO_MAINTENANT: new Date(T).toISOString() };
+    const semaine = periodeDeLAppli(T);
+    const E = 'chrono:localiser:South America';
+    const place = (epreuve: string, periode: string, cle: string) =>
+      db.doc(`classements/${epreuve}/periodes/${periode}/scores/${cle}`).set({ pseudo: cle, points: 10, justes: 10, questions: 12, temps_ms: 40_000, date: ts(T - JOUR), bareme: 2 });
+    await place(E, 'toujours', 'michel');
+    await place(E, 'toujours', 'ana');
+    await place('general', 'toujours', 'ana');
+    await place(E, semaine, 'ana');
+    await place(E, 's2900', 'zoé');
+    // Le compteur de toujours tel que l'appli l'a laissé, en retard d'une place et avec une épreuve retirée depuis.
+    await db.doc('effectifs/toujours').set({ n: { [E]: 1, general: 1, 'chrono:localiser:Africa': 1 }, epreuve: E, cle: 'michel' });
+    const blanc = JSON.parse((await lancer(['effectifs', '--json'], env)).stdout) as Rendu;
+    const plan = blanc.taches[0]!.actions as Extract<Action, { type: 'effectifs' }>[];
+    expect(plan.map((a) => [a.chemin, a.n, !!a.pre])).toEqual([
+      ['effectifs/toujours', { [E]: 2, general: 1 }, true],
+      [`effectifs/${semaine}`, { [E]: 1 }, false],
+    ]);
+    expect(plan[0]!.detail).toBe(`chrono:localiser:Africa 1 → 0, ${E} 1 → 2`);
+    const r = await appliquer(['effectifs'], env);
+    expect(r.code, r.stderr).toBe(0);
+    expect((await db.doc('effectifs/toujours').get()).data()).toEqual({ n: { [E]: 2, general: 1 }, epreuve: E, cle: 'michel' });
+    expect((await db.doc(`effectifs/${semaine}`).get()).data()).toEqual({ n: { [E]: 1 } });
+    expect((await db.doc('effectifs/s2900').get()).exists).toBe(false);
+    const encore = JSON.parse((await lancer(['effectifs', '--json'], env)).stdout) as Rendu;
+    expect(encore.taches[0]!.actions).toEqual([]);
+    expect(encore.taches[0]!.notes.join(' ')).toContain('juste');
+    // Un +1 de l'appli entre le plan et l'exécution : le plan relu ne vaut plus.
+    await place(E, 'toujours', 'bob');
+    const relu = JSON.parse((await lancer(['effectifs', '--json'], env)).stdout) as Rendu;
+    await db.doc('effectifs/toujours').update({ [`n.${E}`]: 3 });
+    const tard = JSON.parse((await lancer(['effectifs', '--appliquer', '--attendu', relu.taches[0]!.empreinte!, '--json'], env)).stdout) as Rendu;
+    expect(tard.erreur).toContain('a changé');
+  }, 60_000);
 
   it('inactifs : 2 ans sans jeton rafraîchi (pas la dernière connexion), invités exclus', async () => {
     const vieux = new Date(Date.UTC(2023, 0, 1)).toUTCString();

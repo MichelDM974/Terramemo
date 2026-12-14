@@ -321,6 +321,38 @@ service cloud.firestore {
         && request.resource.data.n == resource.data.n + 1;
     }
 
+    // Nombre de joueurs classés de chaque épreuve, par période (15/12/2026) :
+    // effectifs/{toujours | sNNNN} = `{n: {épreuve: nombre}, epreuve, cle}`,
+    // lu d'une lecture par l'écran des classements (src/vues/general.ts), au
+    // lieu d'un compte par épreuve. L'appli y ajoute 1 dans la transaction qui
+    // crée une place (src/epreuve/classement.ts, publier) : seul n[epreuve]
+    // change, d'un pas, et seulement si la place `cle` de cette épreuve et
+    // période n'existait pas avant l'écriture et existe après (existsAfter).
+    // `epreuve` et `cle` disent laquelle. Une place retirée (demandes) ou
+    // écrite par une appli d'avant ne le bouge pas : la tâche `effectifs` de
+    // l'outil du propriétaire recompte (SDK Admin, hors des règles).
+    function effectifValide(periode, avant) {
+      let d = request.resource.data;
+      let place = /databases/$(database)/documents/classements/$(d.epreuve)/periodes/$(periode)/scores/$(d.cle);
+      return d.keys().hasOnly(['n', 'epreuve', 'cle'])
+        && d.keys().hasAll(['n', 'epreuve', 'cle'])
+        && d.epreuve is string && d.cle is string && d.n is map
+        && (d.epreuve == 'general' || epreuveConnue(d.epreuve.split(':')))
+        && d.n.diff(avant).affectedKeys().hasOnly([d.epreuve])
+        && d.n.get(d.epreuve, 0) == avant.get(d.epreuve, 0) + 1
+        && !exists(place) && existsAfter(place);
+    }
+
+    match /effectifs/{periode} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && (periode == 'toujours' || periode == semaineCourante())
+        && effectifValide(periode, {});
+      allow update: if request.auth != null
+        && (periode == 'toujours' || periode == semaineCourante())
+        && effectifValide(periode, resource.data.get('n', {}));
+    }
+
     // --- Comptes du J1b (étude § 6) ---------------------------------------
 
     // Un compte, pas un invité (D16) : ce que le compte possède (ses

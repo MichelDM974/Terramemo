@@ -1,15 +1,19 @@
-// publier() (src/epreuve/classement.ts) après un refus des règles : il relit
-// la place et ne compte pas comme refusé un score qu'elle égale ou bat déjà
-// (un autre appareil du même pseudo, ou le même score republié sous une
-// autre casse, que les règles refusent depuis le 07/11 : le pseudo stocké
-// reste à score égal). Firestore est remplacé : rien ne part sur le réseau.
+// publier() (src/epreuve/classement.ts) : dans une transaction, la place lue
+// d'abord ; rien n'est écrit si elle égale ou bat déjà le score (un autre
+// appareil du même pseudo, ou le même score republié sous une autre casse,
+// que les règles refusent depuis le 07/11 : le pseudo stocké reste à score
+// égal) ; une place créée ajoute 1 aux joueurs classés (effectifs/{periode},
+// 15/12/2026), et si les règles refusent ce compteur, le score part seul.
+// Firestore est remplacé : rien ne part sur le réseau.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScoreEpreuve } from '../src/epreuve/bareme';
 
 const etat = {
   refus: null as null | { code: string },
+  /** Les règles refusent le compteur des joueurs classés (effectifs), pas la place. */
+  refusEffectifs: false,
   place: null as null | Record<string, unknown>,
-  ecrits: [] as { chemin: string; donnees: Record<string, unknown> }[],
+  ecrits: [] as { chemin: string; donnees: Record<string, unknown>; options?: unknown }[],
   /** Le compteur des pseudos d'invité (compteurs/invites), absent tant qu'aucun n'a été tiré. */
   compteur: null as null | { n: number },
   /** Le compte du navigateur (Auth). */
@@ -26,15 +30,26 @@ const fs = {
     etat.ecrits.push({ chemin: ref.chemin, donnees });
   },
   getDoc: async (ref: { id: string }) => ({ id: ref.id, exists: () => etat.place !== null, data: () => etat.place ?? {} }),
-  // Une transaction sur le compteur seul : lue, puis écrite d'un coup.
+  increment: (n: number) => ({ increment: n }),
+  // Une transaction : lue (le compteur des invités, ou une place), puis écrite d'un coup, ou refusée en entier.
   runTransaction: async <T>(_db: unknown, f: (t: unknown) => Promise<T>): Promise<T> => {
-    let ecrit: { n: number } | null = null;
+    const ecrits: { chemin: string; donnees: Record<string, unknown>; options?: unknown }[] = [];
+    const ecrire = (ref: { chemin: string }, donnees: Record<string, unknown>, options?: unknown) => ecrits.push({ chemin: ref.chemin, donnees, ...(options ? { options } : {}) });
     const r = await f({
-      get: async () => ({ exists: () => etat.compteur !== null, data: () => etat.compteur ?? {} }),
-      set: (_ref: unknown, d: { n: number }) => (ecrit = d),
-      update: (_ref: unknown, d: { n: number }) => (ecrit = d),
+      get: async (ref: { chemin: string; id: string }) =>
+        ref.chemin === 'compteurs/invites'
+          ? { exists: () => etat.compteur !== null, data: () => etat.compteur ?? {} }
+          : { id: ref.id, exists: () => etat.place !== null, data: () => etat.place ?? {} },
+      set: ecrire,
+      update: ecrire,
     });
-    if (ecrit) etat.compteur = ecrit;
+    const places = ecrits.filter((e) => e.chemin.startsWith('classements/'));
+    if (places.length && etat.refus) throw etat.refus;
+    if (etat.refusEffectifs && ecrits.some((e) => e.chemin.startsWith('effectifs/'))) throw { code: 'permission-denied' };
+    for (const e of ecrits) {
+      if (e.chemin === 'compteurs/invites') etat.compteur = e.donnees as { n: number };
+      else etat.ecrits.push(e);
+    }
     return r;
   },
 };
@@ -53,6 +68,7 @@ const s = (justes: number, temps_ms: number, questions = 12): ScoreEpreuve => ({
 
 beforeEach(() => {
   etat.refus = null;
+  etat.refusEffectifs = false;
   etat.place = null;
   etat.ecrits = [];
   etat.compteur = null;
@@ -78,14 +94,35 @@ describe('numeroInvite() (décision « Pseudo d’invité »)', () => {
   });
 });
 
-describe('publier() après un refus', () => {
-  it('accepté : la place du pseudo en minuscules reçoit le score et le pseudo tel quel', async () => {
+describe('publier()', () => {
+  const PLACE = `classements/${E}/periodes/toujours/scores/élodie`;
+  const ecrite = (justes: number, temps_ms: number) => ({ chemin: PLACE, donnees: { pseudo: 'Élodie', points: justes, justes, questions: 12, temps_ms, date: 'maintenant', bareme: 2 } });
+  const compteur = { chemin: 'effectifs/toujours', donnees: { n: { [E]: { increment: 1 } }, epreuve: E, cle: 'élodie' }, options: { merge: true } };
+
+  it('place créée : elle reçoit le score et le pseudo tel quel, et les joueurs classés de l’épreuve +1, dans la même transaction', async () => {
     expect(await publier(E, 'toujours', 'Élodie', s(11, 60_000))).toBe(true);
-    expect(etat.ecrits).toEqual([
-      { chemin: `classements/${E}/periodes/toujours/scores/élodie`, donnees: { pseudo: 'Élodie', points: 11, justes: 11, questions: 12, temps_ms: 60_000, date: 'maintenant', bareme: 2 } },
-    ]);
+    expect(etat.ecrits).toEqual([ecrite(11, 60_000), compteur]);
   });
 
+  it('place améliorée : le score seul, le compteur ne bouge pas ; place qui a déjà autant ou mieux : rien n’est écrit', async () => {
+    etat.place = { pseudo: 'Élodie', ...s(10, 60_000), bareme: 2 };
+    expect(await publier(E, 'toujours', 'Élodie', s(11, 60_000))).toBe(true);
+    expect(etat.ecrits).toEqual([ecrite(11, 60_000)]);
+    etat.ecrits = [];
+    etat.place = { pseudo: 'Élodie', ...s(11, 60_000), bareme: 2 };
+    expect(await publier(E, 'toujours', 'Élodie', s(11, 60_000))).toBe(true);
+    expect(await publier(E, 'toujours', 'Élodie', s(10, 50_000))).toBe(true);
+    expect(etat.ecrits).toEqual([]);
+  });
+
+  it('le compteur refusé par les règles : le score part seul (un compteur se recompte, un score perdu non)', async () => {
+    etat.refusEffectifs = true;
+    expect(await publier(E, 'toujours', 'Élodie', s(11, 60_000))).toBe(true);
+    expect(etat.ecrits).toEqual([ecrite(11, 60_000)]);
+  });
+});
+
+describe('publier() après un refus', () => {
   it('refusé, mais la place égale ou bat déjà le score : ce n’est pas un refus', async () => {
     etat.refus = { code: 'permission-denied' };
     // Le même score sous une autre casse (pseudo stocké « michel »).

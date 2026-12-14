@@ -12,7 +12,7 @@
 // du général des règles est celle du client qui les montre, avec les voisins
 // du lot 2, les habitants et les superficies du lot 3 (2 667).
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, getDocs, collection, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, getDocs, collection, increment, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/visibles', () => ({ SILHOUETTES_VISIBLES: true }));
@@ -965,6 +965,78 @@ describe.skipIf(!hote)('compteur des pseudos d’invité, compteurs/invites (dé
     const f = env.unauthenticatedContext().firestore() as unknown as Firestore;
     await assertFails(setDoc(compteur(f), { n: 1000 }));
     await assertFails(getDoc(compteur(f)));
+  });
+});
+
+describe.skipIf(!hote)('joueurs classés par épreuve, effectifs/{periode} (15/12/2026)', () => {
+  let env: RulesTestEnvironment;
+  const f = (uid: string | null = 'ana') => (uid ? env.authenticatedContext(uid).firestore() : env.unauthenticatedContext().firestore()) as unknown as Firestore;
+  const eff = (d: Firestore, periode = 'toujours') => doc(d, 'effectifs', periode);
+  /** Comme publier() : la place lue, écrite, et +1 au compteur si elle est nouvelle (merge, increment). */
+  const publierCommeLAppli = (d: Firestore, pseudo: string, epreuve = E, periode = 'toujours', compter = true) =>
+    runTransaction(d, async (t) => {
+      const ref = place(d, clePseudo(pseudo), periode, epreuve);
+      const avant = await t.get(ref);
+      t.set(ref, score({ pseudo }));
+      if (!avant.exists() && compter) t.set(eff(d, periode), { n: { [epreuve]: increment(1) }, epreuve, cle: clePseudo(pseudo) }, { merge: true });
+    });
+  /** Le compteur de toujours, lu hors des règles (withSecurityRulesDisabled ne rend pas la valeur du rappel). */
+  const lire = async () => {
+    let d: Record<string, unknown> | undefined;
+    await env.withSecurityRulesDisabled(async (c) => {
+      d = (await getDoc(doc(c.firestore() as unknown as Firestore, 'effectifs', 'toujours'))).data();
+    });
+    return d;
+  };
+
+  beforeAll(async () => {
+    const [host, port] = (hote ?? '').split(':');
+    env = await initializeTestEnvironment({ projectId: 'demo-terramemo', firestore: { rules: REGLES, host, port: Number(port) } });
+  });
+  afterAll(async () => env?.cleanup());
+  beforeEach(async () => env.clearFirestore());
+
+  it('comme l’appli : chaque place créée ajoute 1, une place améliorée rien ; lu par tous, même sans compte', async () => {
+    await assertSucceeds(publierCommeLAppli(f('ana'), 'Michel'));
+    await assertSucceeds(publierCommeLAppli(f('bob'), 'Ana'));
+    // Une autre épreuve de 12 questions (E a déjà une espace : « South America »), le général, une semaine en cours.
+    const NA = idEpreuve('South America', 'sansfaute');
+    await assertSucceeds(publierCommeLAppli(f('ana'), 'Michel', NA));
+    await assertSucceeds(publierCommeLAppli(f('ana'), 'Michel', 'general'));
+    await assertSucceeds(publierCommeLAppli(f('ana'), 'Michel', E, cetteSemaine()));
+    expect((await lire())?.n).toEqual({ [E]: 2, [NA]: 1, general: 1 });
+    // La même place, améliorée : pas de second +1 (l'appli n'en envoie pas, et un +1 forcé est refusé).
+    await assertSucceeds(setDoc(place(f('ana')), score({ points: 12, justes: 12 })));
+    await assertFails(setDoc(eff(f('ana')), { n: { [E]: increment(1) }, epreuve: E, cle: 'michel' }, { merge: true }));
+    expect((await lire())?.n).toEqual({ [E]: 2, [NA]: 1, general: 1 });
+    await assertSucceeds(getDoc(eff(f(null))));
+  });
+
+  it('refusé : sans place créée dans la même écriture, une autre place que celle nommée, +2, une autre épreuve touchée, un champ de plus, une épreuve inconnue, une semaine passée, sans compte', async () => {
+    const batch = (d: Firestore, donnees: Record<string, unknown>, cle = 'michel', periode = 'toujours', epreuve = E) => {
+      const b = writeBatch(d);
+      b.set(place(d, cle, periode, epreuve), score({ pseudo: cle === 'ana' ? 'Ana' : 'Michel' }));
+      b.set(eff(d, periode), donnees, { merge: true });
+      return b.commit();
+    };
+    // Le compteur seul, sans place.
+    await assertFails(setDoc(eff(f('ana')), { n: { [E]: increment(1) }, epreuve: E, cle: 'michel' }, { merge: true }));
+    // La place de Michel créée, mais le compteur nomme celle d'Ana (absente).
+    await assertFails(batch(f('ana'), { n: { [E]: increment(1) }, epreuve: E, cle: 'ana' }));
+    await assertFails(batch(f('ana'), { n: { [E]: increment(2) }, epreuve: E, cle: 'michel' }));
+    await assertFails(batch(f('ana'), { n: { [E]: increment(1), general: increment(1) }, epreuve: E, cle: 'michel' }));
+    await assertFails(batch(f('ana'), { n: { [E]: increment(1) }, epreuve: E, cle: 'michel', autre: 1 }));
+    await assertFails(batch(f(null), { n: { [E]: increment(1) }, epreuve: E, cle: 'michel' }));
+    await assertFails(setDoc(eff(f('ana'), 's1'), { n: { [E]: 1 }, epreuve: E, cle: 'michel' }));
+    await assertFails(setDoc(doc(f('ana'), 'effectifs', 'toujours'), { n: { 'minute:localiser:reunion': 1 }, epreuve: 'minute:localiser:reunion', cle: 'michel' }));
+    expect(await lire()).toBeUndefined();
+    // Et passe, tel quel, la bonne.
+    await assertSucceeds(batch(f('ana'), { n: { [E]: increment(1) }, epreuve: E, cle: 'michel' }));
+    // Une épreuve déjà comptée ne se remet pas à zéro, ni ne se retire.
+    await assertSucceeds(publierCommeLAppli(f('bob'), 'Ana', idEpreuve('South America', 'chrono', 'capitales')));
+    await assertFails(updateDoc(eff(f('ana')), { [`n.${'general'}`]: 0 }));
+    await assertFails(deleteDoc(eff(f('ana'))));
+    expect((await lire())?.n).toEqual({ [E]: 1, [idEpreuve('South America', 'chrono', 'capitales')]: 1 });
   });
 });
 
