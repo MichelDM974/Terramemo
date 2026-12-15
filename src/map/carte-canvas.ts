@@ -1218,6 +1218,19 @@ export class CarteCanvas implements CarteAffichee {
   // --- dessin ----------------------------------------------------------------
 
   /** Un dessin à la prochaine image (un seul, quel que soit le nombre de demandes). */
+  /**
+   * Avant un dessin tout de suite : l'image demandée n'a plus lieu d'être,
+   * sauf pendant un vol, qu'elle fait avancer : elle est redemandée. Sans
+   * cela, un redimensionnement en plein vol (les barres du navigateur
+   * d'Instagram sur iPhone, la barre d'adresse du téléphone) l'arrêtait au
+   * départ : la carte restait au zoom 1 à la question.
+   */
+  private reprendreVol(): void {
+    cancelAnimationFrame(this.image);
+    this.image = 0;
+    if (this.vol) this.demander();
+  }
+
   private demander(): void {
     if (this.image || this.masquee) return;
     this.image = requestAnimationFrame((ts) => {
@@ -1267,8 +1280,7 @@ export class CarteCanvas implements CarteAffichee {
     if (this.peintre) return this.peindre(this.peintre);
     const ctx = this.ctx;
     if (!this.complet || !ctx) return;
-    cancelAnimationFrame(this.image);
-    this.image = 0;
+    this.reprendreVol();
     const t0 = performance.now();
     const { c, v } = this;
     const im = image(v, c, regionVisible(v, c, MARGE_PX), this.enMouvement);
@@ -1666,8 +1678,7 @@ export class CarteCanvas implements CarteAffichee {
 
   /** Une image dessinée par le peintre ; sa durée est le script de l'image (mesures). */
   private peindre(p: Peintre): void {
-    cancelAnimationFrame(this.image);
-    this.image = 0;
+    this.reprendreVol();
     const t0 = performance.now();
     const stats = p.dessiner(this.etatImage());
     this.majNoms();

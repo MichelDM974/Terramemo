@@ -286,6 +286,31 @@ describe('CarteCanvas : montrer() de Nommer cadre comme le SVG (#16)', () => {
     expect(Math.abs(apres[0] - avant[0]) + Math.abs(apres[1] - avant[1])).toBeLessThan(1e-6);
   });
 
+  // Le navigateur d'Instagram sur iPhone (15/12) : ses barres vont et viennent
+  // pendant le zoom d'une question. Le dessin du redimensionnement annulait
+  // l'image demandée, celle qui portait le vol : la carte restait au zoom 1,
+  // à chaque question.
+  it('un changement de hauteur en plein vol ne l’arrête pas (montrer, montrerZone)', () => {
+    const c = carte();
+    const hote = (c as unknown as { hote: { clientHeight: number } }).hote;
+    const redimensionner = () => (c as unknown as { redimensionner(): void }).redimensionner();
+    c.montrer('FRA', HV);
+    jouer(0, 100);
+    hote.clientHeight = H - 56;
+    redimensionner();
+    jouer(116, 2200);
+    expect(c.transfo.k).toBeGreaterThan(4);
+    c.vueEntiere();
+    jouer(3000, 5000);
+    expect(c.transfo.k).toBe(1);
+    c.montrerZone('ITA', HV - 56, { centrer_ms: 500, zoomer_ms: 1500, part: 1 / 3, zoom_max: 40 });
+    jouer(6000, 6100);
+    hote.clientHeight = H;
+    redimensionner();
+    jouer(6116, 8500);
+    expect(c.transfo.k).toBeGreaterThan(4);
+  });
+
   // Rotation pendant une question : en paysage (carte de 832 × 300), la vue
   // libre de montrer tombe dans la borne ; déduite de la vue, sa liberté s'y
   // perdait et le retour en portrait la bornait, le sud de l'Argentine sous la
