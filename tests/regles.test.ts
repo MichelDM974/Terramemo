@@ -12,7 +12,7 @@
 // du général des règles est celle du client qui les montre, avec les voisins
 // du lot 2, les habitants et les superficies du lot 3 (2 667).
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, getDocs, collection, increment, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, getDocs, collection, collectionGroup, increment, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/visibles', () => ({ SILHOUETTES_VISIBLES: true }));
@@ -965,6 +965,39 @@ describe.skipIf(!hote)('compteur des pseudos d’invité, compteurs/invites (dé
     const f = env.unauthenticatedContext().firestore() as unknown as Firestore;
     await assertFails(setDoc(compteur(f), { n: 1000 }));
     await assertFails(getDoc(compteur(f)));
+  });
+});
+
+describe.skipIf(!hote)('cle et periode d’une place, et toutes les places d’un pseudo d’une requête (ticket #38)', () => {
+  let env: RulesTestEnvironment;
+  const f = (uid: string | null = 'ana') => (uid ? env.authenticatedContext(uid).firestore() : env.unauthenticatedContext().firestore()) as unknown as Firestore;
+
+  beforeAll(async () => {
+    const [host, port] = (hote ?? '').split(':');
+    env = await initializeTestEnvironment({ projectId: 'demo-terramemo', firestore: { rules: REGLES, host, port: Number(port) } });
+  });
+  afterAll(async () => env?.cleanup());
+  beforeEach(async () => env.clearFirestore());
+
+  it('facultatifs (applis d’avant), mais égaux au chemin s’ils sont là, en création comme en mise à jour', async () => {
+    await assertSucceeds(setDoc(place(f(), 'michel'), score()));
+    await assertFails(setDoc(place(f(), 'michel'), score({ points: 12, justes: 12, cle: 'ana' })));
+    await assertFails(setDoc(place(f(), 'michel'), score({ points: 12, justes: 12, cle: 'michel', periode: cetteSemaine() })));
+    await assertSucceeds(setDoc(place(f(), 'michel'), score({ points: 12, justes: 12, cle: 'michel', periode: 'toujours' })));
+    await assertSucceeds(setDoc(place(f(), 'michel', cetteSemaine()), score({ cle: 'michel', periode: cetteSemaine() })));
+    await assertFails(setDoc(place(f(), 'ana'), score({ pseudo: 'Ana', cle: 'michel', periode: 'toujours' })));
+    await assertFails(setDoc(place(f(), 'ana'), score({ pseudo: 'Ana', cle: 'ana', periode: 'toujours', autre: 1 })));
+  });
+
+  it('la requête de groupe : toutes les places du pseudo pour la période, lisible par tous, même sans compte', async () => {
+    const NA = idEpreuve('South America', 'sansfaute');
+    for (const [e, p] of [[E, 'toujours'], [NA, 'toujours'], ['general', 'toujours'], [E, cetteSemaine()]] as const) {
+      await assertSucceeds(setDoc(place(f(), 'michel', p, e), score({ cle: 'michel', periode: p })));
+    }
+    await assertSucceeds(setDoc(place(f('bob'), 'ana'), score({ pseudo: 'Ana', cle: 'ana', periode: 'toujours' })));
+    const q = query(collectionGroup(f(null), 'scores'), where('cle', '==', 'michel'), where('periode', '==', 'toujours'));
+    const r = await assertSucceeds(getDocs(q));
+    expect(r.docs.map((d) => d.ref.path).sort()).toEqual([E, NA, 'general'].map((e) => `classements/${e}/periodes/toujours/scores/michel`).sort());
   });
 });
 

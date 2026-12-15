@@ -96,7 +96,7 @@ describe('numeroInvite() (décision « Pseudo d’invité »)', () => {
 
 describe('publier()', () => {
   const PLACE = `classements/${E}/periodes/toujours/scores/élodie`;
-  const ecrite = (justes: number, temps_ms: number) => ({ chemin: PLACE, donnees: { pseudo: 'Élodie', points: justes, justes, questions: 12, temps_ms, date: 'maintenant', bareme: 2 } });
+  const ecrite = (justes: number, temps_ms: number) => ({ chemin: PLACE, donnees: { pseudo: 'Élodie', points: justes, justes, questions: 12, temps_ms, date: 'maintenant', bareme: 2, cle: 'élodie', periode: 'toujours' } });
   const compteur = { chemin: 'effectifs/toujours', donnees: { n: { [E]: { increment: 1 } }, epreuve: E, cle: 'élodie' }, options: { merge: true } };
 
   it('place créée : elle reçoit le score et le pseudo tel quel, et les joueurs classés de l’épreuve +1, dans la même transaction', async () => {

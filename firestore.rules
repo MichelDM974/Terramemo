@@ -213,11 +213,18 @@ service cloud.firestore {
       return pseudo.matches('[^\\p{Z}\\p{C}]+( [^\\p{Z}\\p{C}]+)*');
     }
 
-    function scoreValide(epreuve) {
+    // `cle` et `periode` (ticket #38, 15/12/2026) : la clé et la période de la
+    // place, recopiées de son chemin pour que l'écran des classements trouve
+    // toutes les places d'un pseudo d'une seule requête (collectionGroup
+    // 'scores', src/epreuve/classement.ts, toutesMesPlaces). Facultatifs, pour
+    // les applis d'avant (l'outil du propriétaire les complète : tâche
+    // `reperes`), mais égaux au chemin s'ils sont là.
+    function scoreValide(epreuve, periode, cle) {
       let d = request.resource.data;
       let p = epreuve.split(':');
-      return d.keys().hasOnly(['pseudo', 'points', 'justes', 'questions', 'temps_ms', 'date', 'bareme'])
+      return d.keys().hasOnly(['pseudo', 'points', 'justes', 'questions', 'temps_ms', 'date', 'bareme', 'cle', 'periode'])
         && d.keys().hasAll(['pseudo', 'points', 'justes', 'questions', 'temps_ms', 'date', 'bareme'])
+        && d.get('cle', cle) == cle && d.get('periode', periode) == periode
         && d.pseudo is string && d.pseudo.size() >= 2 && d.pseudo.size() <= 20
         && formePseudo(d.pseudo)
         && d.points is int && d.justes is int && d.questions is int && d.temps_ms is int
@@ -297,12 +304,19 @@ service cloud.firestore {
       allow read: if true;
       allow create: if request.auth != null
         && (periode == 'toujours' || periode == semaineCourante())
-        && scoreValide(epreuve)
+        && scoreValide(epreuve, periode, cle)
         && cleDuPseudo(cle, request.resource.data.pseudo);
       allow update: if request.auth != null
         && (periode == 'toujours' || periode == semaineCourante())
-        && scoreValide(epreuve) && progresse()
+        && scoreValide(epreuve, periode, cle) && progresse()
         && cleDuPseudo(cle, request.resource.data.pseudo);
+    }
+
+    // Toutes les places d'un pseudo, d'une requête de groupe de collections
+    // (ticket #38) : lecture seule, comme chaque classement. Aucune autre
+    // collection ne s'appelle `scores`.
+    match /{chemin=**}/scores/{place} {
+      allow read: if true;
     }
 
     // Numéro des pseudos d'invité (décision « Pseudo d'invité » du

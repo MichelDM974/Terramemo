@@ -2051,9 +2051,10 @@ quoi il travaille.
 
 ```bash
 npm run admin -- --aide
-npm run admin -- tournee                    # à blanc : demandes, tombes, orphelins, effectifs, relevé
+npm run admin -- tournee                    # à blanc : demandes, tombes, orphelins, reperes, effectifs, relevé
 npm run admin -- tournee --trimestrielle    # … et les comptes inactifs
 npm run admin -- demandes                   # puis, après lecture : demandes --appliquer --attendu <empreinte>
+npm run admin -- reperes                    # places complétées de cle et periode (sinon invisibles au 🏆)
 npm run admin -- effectifs                  # joueurs classés recomptés (après demandes appliquée)
 npm run admin -- bareme                     # une fois (12/11), après les règles du barème 2 : voir « Commandes »
 npm run test:admin                          # tests aux émulateurs (8062 et 8063 libres), aussi en CI
@@ -2118,6 +2119,13 @@ Firebase les supprime 30 jours après leur création) :
   taille de Firestore) : refusé avant toute lecture au-delà de M lots
   (5 000 par défaut) ; `--uid U` pour un seul compte (`n` n'est pas
   indexé : pas de somme par agrégation). Le relevé affiche ses lectures ;
+- `reperes` (ticket #38) : chaque place de **toujours** et de la **semaine
+  en cours** sans `cle` ou `periode` égaux à son chemin les reçoit. Le 🏆
+  trouve toutes les places d'un pseudo d'une requête de groupe de
+  collections sur ces deux champs (`toutesMesPlaces`) : une place écrite
+  par une appli d'avant (APK, onglet pas rechargé) y est invisible tant
+  qu'elle n'est pas complétée. Une place réécrite entre la lecture et
+  l'exécution arrête tout (`lastUpdateTime`) : relancer.
 - `effectifs` (15/12/2026) : les joueurs classés de chaque épreuve de
   **toujours** et de la **semaine en cours** recomptés (un compte par
   classement), comparés à `effectifs/{période}`, le compteur que l'appli
@@ -2144,8 +2152,8 @@ Firebase les supprime 30 jours après leur création) :
 
 **Tournée** :
 - **mensuelle** (la politique promet 30 jours au plus pour les demandes) :
-  `tournee` à blanc, lire, puis `demandes`, `tombes`, `orphelins` et
-  `effectifs` (après `demandes`, qui retire des places), chacune
+  `tournee` à blanc, lire, puis `demandes`, `tombes`, `orphelins`,
+  `reperes` et `effectifs` (après `demandes`, qui retire des places), chacune
   `--appliquer --attendu <son empreinte>` (la tournée donne celle de chaque
   tâche, la même que la commande seule) ; **2 h après au moins, le même
   jour**, `tombes` encore (à blanc, puis `--appliquer --attendu`) : il
@@ -2209,6 +2217,14 @@ même : **règles d'abord** (sans elles, la transaction de `publier` est
 refusée et le score part seul, sans compteur), puis Hosting, puis
 `npm run admin -- effectifs` (à blanc, puis `--appliquer --attendu`) pour
 remplir le compteur des places d'avant.
+
+La recherche des places par pseudo (ticket #38) : `npx firebase deploy
+--only firestore` d'abord (règles et index `scores` (cle, periode) de
+groupe de collections), **attendre l'index construit** (« Ready » dans la
+console Firebase, Firestore → Index ; une requête refusée « requires an
+index » d'ici là), puis `npm run admin -- reperes` (à blanc, puis
+`--appliquer --attendu`), **puis** Hosting : sans index ou sans places
+complétées, le 🏆 du site ne trouverait pas les places.
 
 Le quiz général (lot 4b, #26) de même : ses classements
 `quiz:general:facile` à `expert` (`quizValide`, `tempsQuiz` : 200, 250,

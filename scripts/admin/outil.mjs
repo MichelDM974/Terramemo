@@ -26,11 +26,13 @@ Commandes :
                         nombre de lots par uid (comptés sans être lus), les plus gros d'abord (N lignes, 20 par
                         défaut) ; --taille lit chaque lot (une lecture chacun) pour ses événements et ses octets,
                         refusé au-delà de M lots (5 000 par défaut)
+  reperes               places de toujours et de la semaine en cours complétées de cle et periode (leur chemin),
+                        sans quoi l'écran des classements ne les trouve pas (appli d'avant ces champs)
   effectifs             joueurs classés de chaque épreuve (toujours et la semaine en cours) recomptés, et
                         effectifs/{période} réécrit s'il s'en écarte (places retirées, appli d'avant le compteur) ;
                         après demandes appliquée
   tournee [--trimestrielle]
-                        à blanc seulement : demandes, tombes, orphelins, effectifs, relevé (et inactifs si
+                        à blanc seulement : demandes, tombes, orphelins, reperes, effectifs, relevé (et inactifs si
                         --trimestrielle)
   bareme                une fois (décision « Barème et classements », 12/11/2026) : les places du barème 1 des
                         classements de toujours et de la semaine en cours réécrites au barème 2 (points = justes),
@@ -41,7 +43,7 @@ Options : --appliquer --attendu E (exécuter le plan relu à blanc, d'empreinte 
 Cible : les émulateurs si FIRESTORE_EMULATOR_HOST et FIREBASE_AUTH_EMULATOR_HOST sont posés, sinon le
 vrai projet terramemo-geo, par la clé de ~/Sauvegardes/terramemo/admin/ (ou TERRAMEMO_CLE_ADMIN).`;
 
-const COMMANDES = ['inactifs', 'tombes', 'orphelins', 'demandes', 'abus', 'releve', 'tournee', 'bareme', 'effectifs'];
+const COMMANDES = ['inactifs', 'tombes', 'orphelins', 'demandes', 'abus', 'releve', 'tournee', 'bareme', 'reperes', 'effectifs'];
 const DRAPEAUX = { '--appliquer': 'appliquer', '--json': 'json', '--finir': 'finir', '--avec-a-juger': 'avecAJuger', '--garder-a-juger': 'garderAJuger', '--trimestrielle': 'trimestrielle', '--taille': 'taille', '--aide': 'aide', '-h': 'aide', '--help': 'aide' };
 const AVEC_VALEUR = { '--uid': 'uid', '--n': 'n', '--max-lectures': 'maxLectures', '--attendu': 'attendu' };
 
@@ -137,7 +139,7 @@ export async function principal(argv = process.argv.slice(2), env = process.env,
   const ctx = { ...sdk, maintenant };
   const aFaire =
     commande === 'tournee'
-      ? ['demandes', 'tombes', 'orphelins', ...(options.trimestrielle ? ['inactifs'] : []), 'effectifs', 'releve']
+      ? ['demandes', 'tombes', 'orphelins', ...(options.trimestrielle ? ['inactifs'] : []), 'reperes', 'effectifs', 'releve']
       : [commande];
   const rendu = { projet: c.projet, emulateurs: c.emulateurs, applique: !!options.appliquer, maintenant: maintenant.toISOString(), taches: [] };
   let code = 0;

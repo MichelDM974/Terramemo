@@ -58,6 +58,7 @@ type Action =
   | { type: 'bloquer'; uid: string }
   | { type: 'dater'; chemin: string }
   | { type: 'convertir'; chemin: string; points: number; detail: string; pre?: string }
+  | { type: 'reperer'; chemin: string; pre?: string }
   | { type: 'effectifs'; chemin: string; n: Record<string, number>; detail: string; pre?: string };
 
 interface Rendu {
@@ -322,7 +323,7 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
   it('à blanc, aucune commande ne change rien, et chacune dit sur quoi elle travaille', async () => {
     await monde();
     const avant = await etat();
-    for (const args of [['inactifs'], ['tombes'], ['tombes', '--finir'], ['orphelins'], ['demandes'], ['demandes', '--uid', 'parti', '--avec-a-juger'], ['abus', 'abuseur'], ['releve'], ['tournee', '--trimestrielle'], ['bareme'], ['effectifs']]) {
+    for (const args of [['inactifs'], ['tombes'], ['tombes', '--finir'], ['orphelins'], ['demandes'], ['demandes', '--uid', 'parti', '--avec-a-juger'], ['abus', 'abuseur'], ['releve'], ['tournee', '--trimestrielle'], ['bareme'], ['reperes'], ['effectifs']]) {
       const humain = await lancer(args);
       expect(humain.code, `${args.join(' ')} : ${humain.stderr}`).toBe(0);
       expect(humain.stdout).toContain(`Projet : ${PROJET}, aux émulateurs`);
@@ -614,6 +615,34 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
       expect((await db.doc(P.general).get()).get('bareme')).toBeUndefined();
     }, 60_000);
   });
+
+  it('reperes : les places de toujours et de la semaine en cours sans cle ou periode justes les reçoivent de leur chemin, le reste gardé ; semaine passée laissée ; relancée, rien à faire', async () => {
+    const env = { TERRAMEMO_MAINTENANT: new Date(T).toISOString() };
+    const semaine = periodeDeLAppli(T);
+    const E = 'chrono:localiser:South America';
+    const chemin = (e: string, p: string, cle: string) => `classements/${e}/periodes/${p}/scores/${cle}`;
+    const base = { points: 10, justes: 10, questions: 12, temps_ms: 40_000, date: ts(T - JOUR), bareme: 2 };
+    const P = {
+      sans: chemin(E, 'toujours', 'michel'),
+      fausse: chemin('general', 'toujours', 'ana'),
+      juste: chemin(E, 'toujours', 'zoé'),
+      semaine: chemin(E, semaine, 'michel'),
+      passee: chemin(E, 's2900', 'michel'),
+    };
+    await db.doc(P.sans).set({ pseudo: 'Michel', ...base });
+    await db.doc(P.fausse).set({ pseudo: 'Ana', ...base, cle: 'ana', periode: 's1' });
+    await db.doc(P.juste).set({ pseudo: 'Zoé', ...base, cle: 'zoé', periode: 'toujours' });
+    await db.doc(P.semaine).set({ pseudo: 'Michel', ...base });
+    await db.doc(P.passee).set({ pseudo: 'Michel', ...base });
+    const blanc = JSON.parse((await lancer(['reperes', '--json'], env)).stdout) as Rendu;
+    expect(chemins(blanc.taches[0]!.actions).sort()).toEqual([`reperer:${P.fausse}`, `reperer:${P.sans}`, `reperer:${P.semaine}`].sort());
+    expect(blanc.taches[0]!.notes.join(' ').replace(/\s/g, ' ')).toContain('4 places lues');
+    await exactEtIdempotent(['reperes'], env);
+    expect((await db.doc(P.sans).get()).data()).toEqual({ pseudo: 'Michel', ...base, cle: 'michel', periode: 'toujours' });
+    expect((await db.doc(P.fausse).get()).data()).toMatchObject({ cle: 'ana', periode: 'toujours' });
+    expect((await db.doc(P.semaine).get()).data()).toMatchObject({ cle: 'michel', periode: semaine });
+    expect((await db.doc(P.passee).get()).data()).toEqual({ pseudo: 'Michel', ...base });
+  }, 60_000);
 
   it('effectifs : chaque épreuve de toujours et de la semaine en cours recomptée ; le compteur réécrit s’il s’écarte (champs de l’appli gardés), créé s’il manque ; semaine passée laissée ; relancée, rien à faire', async () => {
     const env = { TERRAMEMO_MAINTENANT: new Date(T).toISOString() };

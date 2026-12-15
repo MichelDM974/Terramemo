@@ -19,7 +19,9 @@
 //   d'un pseudo, clé = clePseudo(pseudo) (src/epreuve/chrono.ts), `{pseudo,
 //   points, justes, questions, temps_ms, date, bareme}` ; au barème 2 (depuis
 //   le 12/11/2026), points = justes ; au barème 1 (bareme 1, ou absent pour
-//   les plus anciennes), des points de proximité (~1 000 par juste) ;
+//   les plus anciennes), des points de proximité (~1 000 par juste) ; plus
+//   `cle` et `periode`, recopiés du chemin (ticket #38), pour la requête de
+//   groupe de l'écran des classements (reperes les complète) ;
 // - effectifs/{toujours | sNNNN} : `{n: {épreuve: nombre}, epreuve, cle}`, les
 //   joueurs classés de chaque épreuve de la période, tenus par l'appli (+1 à
 //   chaque place créée) et recomptés ici (effectifs).
@@ -146,6 +148,8 @@ async function lireDocs(db, chemins) {
  * - `{type: 'convertir', chemin, pre, points, detail}` : la place au barème
  *   2, `{points, bareme: 2}` (points = ses justes), si elle n'a pas changé
  *   depuis la lecture ;
+ * - `{type: 'reperer', chemin, pre}` : la place reçoit `{cle, periode}` de
+ *   son chemin, si elle n'a pas changé depuis la lecture ;
  * - `{type: 'effectifs', chemin, pre?, n, detail}` : le compteur des joueurs
  *   classés réécrit `{n}` (épreuve → nombre), s'il n'a pas changé depuis la
  *   lecture, ou créé s'il n'existait pas (et toujours pas).
@@ -164,6 +168,8 @@ export function decrire(a) {
       return `marquer la pierre tombale ${a.chemin} vue sans compte (effacée par tombes 2 h après, au plus tôt)`;
     case 'convertir':
       return `convertir la place ${a.chemin} au barème ${BAREME} (${a.detail})`;
+    case 'reperer':
+      return `compléter la place ${a.chemin} de cle et periode`;
     case 'effectifs':
       return `${a.pre ? 'réécrire' : 'créer'} ${a.chemin} (${a.detail})`;
     default:
@@ -216,6 +222,15 @@ export async function executer({ auth, db }, actions, fait = () => {}) {
       } catch (e) {
         // Rejouée entre-temps : l'appli l'a réécrite au barème 2 (les règles n'acceptent plus que lui).
         if (e.code === 9) throw new Error(`${a.chemin} a changé depuis la lecture : elle est gardée telle quelle, et rien de ce qui suit n'est fait. Relancer.`);
+        throw e;
+      }
+    } else if (a.type === 'reperer') {
+      const [, , , periode, , cle] = a.chemin.split('/');
+      try {
+        await db.doc(a.chemin).update({ cle, periode }, { lastUpdateTime: a.pre });
+      } catch (e) {
+        // Réécrite entre-temps par l'appli (qui les écrit) : la relire.
+        if (e.code === 9) throw new Error(`${a.chemin} a changé depuis la lecture : rien de ce qui suit n'est fait. Relancer.`);
         throw e;
       }
     } else if (a.type === 'effectifs') {
@@ -494,6 +509,28 @@ export async function bareme({ db, maintenant }) {
     ...laissees,
   ];
   return { actions, notes };
+}
+
+/**
+ * Repères des places (ticket #38) : chaque place de toujours et de la
+ * semaine en cours sans `cle` ou `periode` égaux à son chemin (écrite par une
+ * appli d'avant ces champs, ou réécrite par elle) les reçoit ; sans eux,
+ * l'écran des classements ne la trouve pas (src/epreuve/classement.ts,
+ * toutesMesPlaces). Les semaines passées ne s'affichent plus : laissées.
+ */
+export async function reperes({ db, maintenant }) {
+  const semaine = periodeSemaine(maintenant);
+  const actions = [];
+  let lues = 0;
+  for (const [epreuve, periode] of await periodes(db)) {
+    if (periode !== 'toujours' && periode !== semaine) continue;
+    const col = db.collection('classements').doc(epreuve).collection('periodes').doc(periode).collection('scores');
+    for (const s of await documents(col, ['cle', 'periode'])) {
+      lues++;
+      if (s.get('cle') !== s.id || s.get('periode') !== periode) actions.push({ type: 'reperer', chemin: s.ref.path, pre: s.updateTime });
+    }
+  }
+  return { actions, notes: [`${des(lues, 'place')} lue${lues > 1 ? 's' : ''} (toujours et ${semaine}, la semaine en cours) : ${des(actions.length, 'place')} à compléter de cle et periode.`] };
 }
 
 /**

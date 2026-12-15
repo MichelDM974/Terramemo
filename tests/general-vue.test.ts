@@ -1,19 +1,19 @@
 // Écran des classements (🏆, src/vues/general.ts) : mes places d'abord, puis les
-// dix premiers d'une épreuve ; les lectures de D52 b (les épreuves où
-// l'appareil a un record, les places déjà vues, le reste sujet par sujet).
-// mesPlaces() et lireTableau() remplacés, DOM factice (tests/dom-factice.ts).
+// dix premiers d'une épreuve ; toutes mes places d'une seule requête
+// (ticket #38 : plus de bouton « Chercher mes places »).
+// toutesMesPlaces(), lireEffectifs() et lireTableau() remplacés, DOM factice (tests/dom-factice.ts).
 // Les scores en part de justes (décision « Barème et classements » du
 // 12/11/2026, #30) ; Minute retiré, ses ids (`minute:…`) ni lus ni montrés.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enregistrerPartie, epreuvesClassees, idEpreuve, periodeSemaine } from '../src/epreuve/chrono';
 import { installerDom, installerStockage, type El } from './dom-factice';
 
-const mesPlaces = vi.fn();
+const toutesMesPlaces = vi.fn();
 const lireTableau = vi.fn();
 const lireEffectifs = vi.fn();
 vi.mock('../src/epreuve/classement', () => ({
   GENERAL: 'general',
-  mesPlaces: (...a: unknown[]) => mesPlaces(...a),
+  toutesMesPlaces: (...a: unknown[]) => toutesMesPlaces(...a),
   lireEffectifs: (...a: unknown[]) => lireEffectifs(...a),
   lireTableau: (...a: unknown[]) => lireTableau(...a),
   publier: vi.fn(),
@@ -43,9 +43,8 @@ const attendre = () => new Promise((r) => setTimeout(r, 0));
 const records = (...epreuves: string[]) => {
   for (const e of epreuves) enregistrerPartie(localStorage, e, { points: 1, justes: 1, questions: 1, temps_ms: 1_000 }, Date.now());
 };
-/** mesPlaces() : les places de `places` parmi les épreuves demandées, dans leur ordre. */
-const repondre = (places: ReturnType<typeof place>[]) =>
-  mesPlaces.mockImplementation(async (_p: string, _pseudo: string, epreuves: string[]) => epreuves.flatMap((e) => places.filter((x) => x.epreuve === e)));
+/** toutesMesPlaces() : ces places, où qu'elles soient (la requête ne sait rien des records de l'appareil). */
+const repondre = (places: ReturnType<typeof place>[]) => toutesMesPlaces.mockImplementation(async () => places);
 
 let racine: El;
 let retour: ReturnType<typeof vi.fn<() => void>>;
@@ -68,7 +67,7 @@ const sujets = (ul: string) => racine.querySelectorAll(`${ul} .classements-sujet
 beforeEach(() => {
   installerDom();
   installerStockage();
-  mesPlaces.mockReset();
+  toutesMesPlaces.mockReset();
   lireTableau.mockReset();
   lireEffectifs.mockReset();
   lireEffectifs.mockResolvedValue(new Map());
@@ -112,8 +111,9 @@ describe('écran des classements', () => {
     repondre([place('general', 91, 2, 3, 120, 256_000), place(AFR, 31, 1, 1, 54, 185_000), place(ILE, 21, 2, 3, 24, 58_000), place(SF_EUR, 17, 1, 1, 18, 62_000), place(MIN_ILE, 1)]);
     const p = ouvrir();
     await attendre();
-    // D52 b : le général et les épreuves où l'appareil a un record, seulement.
-    expect(mesPlaces).toHaveBeenCalledWith('toujours', 'Michel', ['general', AFR, ILE, SF_EUR]);
+    // Une requête pour toutes ; la place de Minute (retiré) n'est pas montrée.
+    expect(toutesMesPlaces).toHaveBeenCalledTimes(1);
+    expect(toutesMesPlaces).toHaveBeenCalledWith('toujours', 'Michel');
     expect(lignes('#classements-mes')).toEqual(['general', AFR, ILE, SF_EUR]);
     expect(groupes('#classements-mes')).toEqual(['Chrono', 'Sans faute']);
     expect(sujets('#classements-mes')).toEqual(['Pays', 'Communes', 'Pays']);
@@ -149,153 +149,51 @@ describe('écran des classements', () => {
     expect(groupes('#classements-autres')).toEqual(['Chrono', 'Sans faute', 'Quiz général']);
     expect(sujets('#classements-autres')).toEqual(['Pays', 'Capitales', 'Drapeaux', 'Voisins', 'Habitants', 'Superficies', 'Océans et mers', 'Pays', 'Capitales', 'Drapeaux', 'Voisins', 'Habitants', 'Superficies', 'Océans et mers', 'Communes']);
     expect(plus.textContent).toBe(T.masquer_epreuves);
-    // Les autres ne sont pas lues : ni rang, ni « pas encore classé », mais de quoi les chercher.
-    expect(racine.querySelector(`#classements-autres .essai-serie[data-epreuve="${idEpreuve('Asia')}"]`)!.innerText).not.toContain(T.pas_classe);
-    expect(racine.querySelectorAll('#classements-autres .classements-chercher').map((b) => b.dataset.sujet)).toEqual([
-      ...['pays', 'capitales', 'drapeaux', 'voisins', 'habitants', 'superficies', 'mers'],
-      ...['pays', 'capitales', 'drapeaux', 'voisins', 'habitants', 'superficies', 'mers', 'communes'],
-      'quiz',
-    ]);
+    // Toutes lues : « pas encore classé », et plus aucun bouton pour les chercher (ticket #38).
+    expect(racine.querySelector(`#classements-autres .essai-serie[data-epreuve="${idEpreuve('Asia')}"]`)!.innerText).toContain(T.pas_classe);
+    expect(p.querySelectorAll('.classements-chercher')).toHaveLength(0);
+    expect(p.querySelectorAll('#classements-autres .classements-sujet button')).toHaveLength(EPREUVES_CLASSEES.length - 3);
   });
 
-  it('D52 b : à l’ouverture, 1 + 5 classements lus au lieu de 1 + 90 ; « Chercher mes places » lit le reste, sujet par sujet', async () => {
-    const tout = epreuvesClassees();
-    expect(tout).toHaveLength(90);
+  it('ticket #38 : des places prises sur un autre appareil, sans record ici, trouvées d’office, d’une seule lecture des places', async () => {
     localStorage.setItem('terramemo.pseudo', 'Michel');
     const CAP_OCE = idEpreuve('Oceania', 'chrono', 'capitales');
     const SF_CAP = idEpreuve('tous', 'sansfaute', 'capitales');
     const DRA_OCE = idEpreuve('Oceania', 'chrono', 'drapeaux');
-    const SF_DRA = idEpreuve('Europe', 'sansfaute', 'drapeaux');
     const SF_MERS = idEpreuve('mers', 'sansfaute', 'mers');
-    records(AFR, ILE, CAP_OCE, DRA_OCE);
-    // Des places prises sur un autre appareil, sans record ici : seulement à la demande.
-    repondre([place('general', 53), place(AFR, 31), place(CAP_OCE, 12), place(DRA_OCE, 13), place(SF_CAP, 30), place(SF_DRA, 21), place(SF_MERS, 17)]);
+    repondre([place('general', 53), place(AFR, 31), place(CAP_OCE, 12), place(DRA_OCE, 13), place(SF_CAP, 30), place(SF_MERS, 17)]);
     const p = ouvrir();
     await attendre();
-    expect(mesPlaces).toHaveBeenCalledTimes(1);
-    expect(mesPlaces.mock.calls[0]![2]).toEqual(['general', AFR, CAP_OCE, DRA_OCE, ILE]);
-    expect(lignes('#classements-mes')).toEqual(['general', AFR, CAP_OCE, DRA_OCE]);
-    expect(sujets('#classements-mes')).toEqual(['Pays', 'Capitales', 'Drapeaux']);
+    expect(toutesMesPlaces).toHaveBeenCalledTimes(1);
+    expect(lignes('#classements-mes')).toEqual(['general', AFR, CAP_OCE, DRA_OCE, SF_CAP, SF_MERS]);
+    expect(sujets('#classements-mes')).toEqual(['Pays', 'Capitales', 'Drapeaux', 'Capitales', 'Océans et mers']);
     // Sous le titre de son sujet (h4), la série seule : « Océanie », pas « Capitales · Océanie ».
     const nom = (e: string) => racine.querySelector(`#classements-mes .essai-serie[data-epreuve="${e}"] .essai-serie-nom`)!.textContent;
     expect([nom(CAP_OCE), nom(DRA_OCE)]).toEqual(['Océanie', 'Océanie']);
     expect(p.innerText).not.toContain('Capitales · Océanie');
-    // Lue sans place : « pas encore classé » ; pas lue : rien.
-    const ligne = (e: string) => racine.querySelector(`#classements-autres .essai-serie[data-epreuve="${e}"]`)!.innerText;
-    expect(ligne(ILE)).toContain(T.pas_classe);
-    expect(ligne(SF_CAP)).not.toContain(T.pas_classe);
-    // Les capitales, à la demande : leurs épreuves pas encore lues, les deux modes, rien d'autre.
-    const chercher = racine.querySelector('#classements-autres .classements-chercher[data-sujet="capitales"]')!;
-    expect(chercher.textContent).toBe(T.chercher_places);
-    chercher.click();
-    await attendre();
-    expect(mesPlaces).toHaveBeenCalledTimes(2);
-    const lues = mesPlaces.mock.calls[1]![2] as string[];
-    expect(lues).toHaveLength(13);
-    expect(lues.every((e) => e.split(':')[1] === 'capitales' && e !== CAP_OCE)).toBe(true);
-    // La place trouvée passe dans mes places ; le bouton des capitales n'est plus là, celui des pays si.
-    expect(lignes('#classements-mes')).toEqual(['general', AFR, CAP_OCE, DRA_OCE, SF_CAP]);
-    expect(racine.querySelector('.classements-chercher[data-sujet="capitales"]')).toBeNull();
-    expect(racine.querySelector('.classements-chercher[data-sujet="pays"]')).not.toBeNull();
-    expect(ligne(idEpreuve('Africa', 'sansfaute', 'capitales'))).toContain(T.pas_classe);
-    // Les drapeaux de même : leurs 13 épreuves pas encore lues, la place de Sans faute trouvée.
-    racine.querySelector('#classements-autres .classements-chercher[data-sujet="drapeaux"]')!.click();
-    await attendre();
-    expect(mesPlaces).toHaveBeenCalledTimes(3);
-    const luesD = mesPlaces.mock.calls[2]![2] as string[];
-    expect(luesD).toHaveLength(13);
-    expect(luesD.every((e) => e.split(':')[1] === 'drapeaux' && e !== DRA_OCE)).toBe(true);
-    expect(lignes('#classements-mes')).toEqual(['general', AFR, CAP_OCE, DRA_OCE, SF_CAP, SF_DRA]);
-    expect(racine.querySelector('.classements-chercher[data-sujet="drapeaux"]')).toBeNull();
-    // Les mers (lot 3b) : leurs 2 épreuves (Chrono et Sans faute), une lecture chacune, la place de Sans faute trouvée.
-    racine.querySelector('#classements-autres .classements-chercher[data-sujet="mers"]')!.click();
-    await attendre();
-    expect(mesPlaces).toHaveBeenCalledTimes(4);
-    expect(mesPlaces.mock.calls[3]![2]).toEqual([idEpreuve('mers', 'chrono', 'mers'), SF_MERS]);
-    expect(lignes('#classements-mes')).toEqual(['general', AFR, CAP_OCE, DRA_OCE, SF_CAP, SF_DRA, SF_MERS]);
-    expect(sujets('#classements-mes')).toEqual(['Pays', 'Capitales', 'Drapeaux', 'Capitales', 'Drapeaux', 'Océans et mers']);
-    expect(racine.querySelector('.classements-chercher[data-sujet="mers"]')).toBeNull();
-    // Gardées comme vues : à la prochaine ouverture, elles se lisent d'office (sans record sur l'appareil).
-    mesPlaces.mockClear();
-    ouvrir();
-    await attendre();
-    expect(mesPlaces.mock.calls[0]![2]).toEqual(['general', AFR, CAP_OCE, DRA_OCE, ILE, SF_CAP, SF_DRA, SF_MERS]);
-    // Un autre pseudo n'hérite pas des places vues de celui-ci.
+    expect(p.innerText).not.toContain('Chercher mes places');
+    // Un autre pseudo : sa propre requête.
     localStorage.setItem('terramemo.pseudo', 'Zoé');
-    mesPlaces.mockClear();
+    toutesMesPlaces.mockClear();
     ouvrir();
     await attendre();
-    expect(mesPlaces.mock.calls[0]![2]).toEqual(['general', AFR, CAP_OCE, DRA_OCE, ILE]);
+    expect(toutesMesPlaces).toHaveBeenCalledWith('toujours', 'Zoé');
   });
 
-  it('le quiz (lot 4b) : lu à l’ouverture là où l’appareil a un record, sous « Quiz général », la difficulté seule ; « Chercher mes places » lit les autres ; jamais dans le général', async () => {
+  it('le quiz (lot 4b) : sous « Quiz général », la difficulté seule ; jamais dans le général', async () => {
     localStorage.setItem('terramemo.pseudo', 'Michel');
     const FACILE = 'quiz:general:facile';
     const EXPERT = 'quiz:general:expert';
-    records(FACILE);
     repondre([place('general', 53), place(FACILE, 17, 2, 5, 20, 95_000), place(EXPERT, 9, 1, 1, 20, 160_000)]);
     ouvrir();
     await attendre();
-    expect(mesPlaces.mock.calls[0]![2]).toEqual(['general', FACILE]);
-    expect(lignes('#classements-mes')).toEqual(['general', FACILE]);
+    expect(lignes('#classements-mes')).toEqual(['general', FACILE, EXPERT]);
     expect(groupes('#classements-mes')).toEqual(['Chrono', 'Quiz général']);
     const nom = (e: string) => racine.querySelector(`#classements-mes .essai-serie[data-epreuve="${e}"] .essai-serie-nom`)!.textContent;
     expect(nom(FACILE)).toBe('Facile');
     // Le score en part de justes sur 20 : « 85 % », « 17/20 ».
     const cases = racine.querySelectorAll(`#classements-mes .essai-serie[data-epreuve="${FACILE}"] .place-case`).map((c) => [c.querySelector('b')!.textContent, c.querySelector('small')?.textContent ?? null]);
     expect(cases.slice(0, 2)).toEqual([['2e', 'sur 5'], ['85\u00a0%', '17/20']]);
-    // Les trois autres difficultés, à la demande.
-    const chercher = racine.querySelector('#classements-autres .classements-chercher[data-sujet="quiz"]')!;
-    chercher.click();
-    await attendre();
-    expect(mesPlaces.mock.calls[1]![2]).toEqual(['quiz:general:moyen', 'quiz:general:difficile', EXPERT]);
-    expect(lignes('#classements-mes')).toEqual(['general', FACILE, EXPERT]);
-    expect(racine.querySelector('.classements-chercher[data-sujet="quiz"]')).toBeNull();
-  });
-
-  it('« Chercher mes places » hors ligne : le bouton le dit et se réessaie', async () => {
-    localStorage.setItem('terramemo.pseudo', 'Michel');
-    records(AFR);
-    repondre([place(AFR, 31)]);
-    ouvrir();
-    await attendre();
-    mesPlaces.mockRejectedValueOnce(new Error('hors ligne'));
-    const b = () => racine.querySelector('#classements-autres .classements-chercher[data-sujet="communes"]')!;
-    b().click();
-    await attendre();
-    expect(b().textContent).toBe(T.chercher_echec);
-    expect(b().disabled).toBe(false);
-    b().click();
-    await attendre();
-    expect(racine.querySelector('.classements-chercher[data-sujet="communes"]')).toBeNull();
-  });
-
-  it('« Chercher mes places » de deux sujets à la fois : celui en cours reste en cours quand l’autre redessine, et son échec se voit', async () => {
-    localStorage.setItem('terramemo.pseudo', 'Michel');
-    records(AFR);
-    repondre([place(AFR, 31)]);
-    ouvrir();
-    await attendre();
-    const reponses: { ok: (v: unknown) => void; ko: (e: unknown) => void }[] = [];
-    mesPlaces.mockImplementation(() => new Promise((ok, ko) => reponses.push({ ok, ko })));
-    const boutons = (sujet: string) => racine.querySelectorAll(`#classements-autres .classements-chercher[data-sujet="${sujet}"]`);
-    boutons('pays')[0]!.click();
-    // Tous les boutons des pays (un par mode) disent la lecture en cours.
-    expect(boutons('pays').map((b) => [b.disabled, b.textContent])).toEqual(boutons('pays').map(() => [true, T.chargement]));
-    boutons('communes')[0]!.click();
-    expect(mesPlaces).toHaveBeenCalledTimes(3);
-    // Les pays lus : la page se redessine, les communes toujours en cours, sans seconde lecture au toucher.
-    reponses[0]!.ok([]);
-    await attendre();
-    expect(boutons('pays')).toHaveLength(0);
-    const communes = boutons('communes');
-    expect(communes.map((b) => [b.disabled, b.textContent])).toEqual(communes.map(() => [true, T.chargement]));
-    communes[0]!.click();
-    expect(mesPlaces).toHaveBeenCalledTimes(3);
-    // Hors ligne : l'échec des communes se lit sur les boutons de la page, de nouveau actifs.
-    reponses[1]!.ko(new Error('hors ligne'));
-    await attendre();
-    expect(boutons('communes').map((b) => [b.disabled, b.textContent])).toEqual(boutons('communes').map(() => [false, T.chercher_echec]));
   });
 
   it('les épreuves des capitales, des drapeaux et des mers sous « Capitales », « Drapeaux » et « Océans et mers », entre Pays et Communes ; la ligne des mers nomme sa série (« Océans et mers ») ; le quiz en dernier, son groupe à lui', async () => {
@@ -352,7 +250,7 @@ describe('écran des classements', () => {
     p.querySelector('button[data-v="semaine"]')!.click();
     await attendre();
     const semaine = periodeSemaine(Date.now());
-    expect(mesPlaces).toHaveBeenLastCalledWith(semaine, 'Michel', ['general', AFR]);
+    expect(toutesMesPlaces).toHaveBeenLastCalledWith(semaine, 'Michel');
     p.querySelector(`.essai-serie[data-epreuve="${AFR}"]`)!.click();
     await attendre();
     expect(lireTableau).toHaveBeenCalledWith(AFR, semaine, 'Michel');
@@ -361,7 +259,7 @@ describe('écran des classements', () => {
   it('sans pseudo : toutes les épreuves, sans lecture de places', async () => {
     const p = ouvrir();
     await attendre();
-    expect(mesPlaces).not.toHaveBeenCalled();
+    expect(toutesMesPlaces).not.toHaveBeenCalled();
     expect(lignes('#classements-mes')).toEqual(['general', ...EPREUVES_CLASSEES]);
     expect(groupes('#classements-mes')).toEqual(['Chrono', 'Sans faute', 'Quiz général']);
     expect(p.innerText).toContain(T.classements_sans_pseudo);
@@ -369,16 +267,16 @@ describe('écran des classements', () => {
 
   it('aucune place, ou hors ligne : le dire, et toutes les épreuves restent ouvrables', async () => {
     localStorage.setItem('terramemo.pseudo', 'Michel');
-    mesPlaces.mockResolvedValue([]);
+    toutesMesPlaces.mockResolvedValue([]);
     let p = ouvrir();
     await attendre();
-    // Sans record ni place vue : le général seul est lu ; le reste se cherche sujet par sujet.
-    expect(mesPlaces).toHaveBeenCalledWith('toujours', 'Michel', ['general']);
+    // Une requête, sans place : toutes les épreuves, chacune « pas encore classé », sans bouton.
+    expect(toutesMesPlaces).toHaveBeenCalledWith('toujours', 'Michel');
     expect(p.innerText).toContain(T.classements_aucune);
     expect(lignes('#classements-mes')).toHaveLength(EPREUVES_CLASSEES.length + 1);
-    // Un bouton par sujet et par mode : Pays, Capitales, Drapeaux, Voisins, Habitants, Superficies, Océans et mers, Communes ; et un pour le quiz.
-    expect(racine.querySelectorAll('#classements-mes .classements-chercher').length).toBe(17);
-    mesPlaces.mockRejectedValue(new Error('hors ligne'));
+    expect(racine.querySelectorAll('#classements-mes .classements-chercher')).toHaveLength(0);
+    expect(racine.querySelector(`#classements-mes .essai-serie[data-epreuve="${idEpreuve('Asia')}"]`)!.innerText).toContain(T.pas_classe);
+    toutesMesPlaces.mockRejectedValue(new Error('hors ligne'));
     p = ouvrir();
     await attendre();
     expect(p.innerText).toContain(T.indisponible);
@@ -402,7 +300,7 @@ describe('écran des classements', () => {
     expect(case_(ASIE)!.innerText).toContain('1\u202f244 joueurs');
     expect(case_(ILE)!.innerText).toContain('1 joueur');
     expect(case_(SF_EUR)!.innerText).toContain('aucun joueur');
-    expect(p.querySelector(`[data-epreuve="${ASIE}"]`)!.getAttribute('aria-label')).toBe('Asie : 1\u202f244 joueurs au classement');
+    expect(p.querySelector(`[data-epreuve="${ASIE}"]`)!.getAttribute('aria-label')).toBe(`Asie : 1\u202f244 joueurs au classement, ${T.pas_classe}`);
     // La semaine : sa propre lecture.
     p.querySelector('.seg [data-v="semaine"]')!.click();
     await attendre();

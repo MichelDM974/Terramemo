@@ -55,7 +55,8 @@ export async function publier(epreuve: string, periode: string, pseudo: string, 
   const cle = clePseudo(pseudo);
   const ref = fs.doc(scores(s, epreuve, periode), cle);
   const envoi = { points: Math.round(score.points), justes: score.justes, questions: score.questions, temps_ms: Math.round(score.temps_ms) };
-  const doc = () => ({ pseudo, ...envoi, date: fs.serverTimestamp(), bareme: VERSION_BAREME });
+  // cle et periode : recopiés du chemin, pour toutesMesPlaces (ticket #38).
+  const doc = () => ({ pseudo, ...envoi, date: fs.serverTimestamp(), bareme: VERSION_BAREME, cle, periode });
   let creation = false;
   try {
     return await fs.runTransaction(s.db, async (t) => {
@@ -83,7 +84,7 @@ export async function publier(epreuve: string, periode: string, pseudo: string, 
  * Le nombre de joueurs classés de chaque épreuve pour une période (épreuve →
  * nombre ; absente : personne), d'une seule lecture, pour les épreuves où mon
  * pseudo n'est pas classé (src/vues/general.ts). Tenu par publier() et
- * recompté par l'outil du propriétaire : à peu près juste, là où mesPlaces()
+ * recompté par l'outil du propriétaire : à peu près juste, là où toutesMesPlaces()
  * compte exactement. Lève hors ligne.
  */
 export async function lireEffectifs(periode: string): Promise<Map<string, number>> {
@@ -184,28 +185,32 @@ export interface MaPlace {
 }
 
 /**
- * Les places de mon pseudo pour une période dans ces classements (le général,
- * des épreuves), dans leur ordre, seulement ceux où il est classé. L'écran
- * des classements choisit lesquels lire (D52 b, src/vues/general.ts :
- * epreuvesALire). Coût : 1 lecture par classement demandé, plus 3 par place
- * (deux comptes pour le rang, un pour le nombre de joueurs).
+ * Toutes les places de mon pseudo pour une période (le général, les
+ * épreuves), seulement celles où il est classé, d'une seule requête sur
+ * toutes les épreuves (groupe de collections `scores`, par `cle` et
+ * `periode`, ticket #38 ; index de firestore.indexes.json). Une place écrite
+ * par une appli d'avant ces champs n'y est qu'une fois complétée (outil du
+ * propriétaire, reperes). Coût : 1 lecture par place trouvée (1 au moins),
+ * plus 3 par place (deux comptes pour le rang, un pour le nombre de joueurs).
+ * Lève hors ligne.
  */
-export async function mesPlaces(periode: string, pseudo: string, epreuves: readonly string[]): Promise<MaPlace[]> {
-  if (!epreuves.length) return [];
+export async function toutesMesPlaces(periode: string, pseudo: string): Promise<MaPlace[]> {
   const s = await charger();
   const { fs } = s.m;
   const cle = clePseudo(pseudo);
-  const lues = await Promise.all(
-    epreuves.map(async (epreuve): Promise<MaPlace | null> => {
+  const lues = await fs.getDocs(fs.query(fs.collectionGroup(s.db, 'scores'), fs.where('cle', '==', cle), fs.where('periode', '==', periode)));
+  const places = await Promise.all(
+    lues.docs.map(async (d): Promise<MaPlace | null> => {
+      // classements/{epreuve}/periodes/{periode}/scores/{cle}
+      const [racine, epreuve, , p] = d.ref.path.split('/');
+      if (racine !== 'classements' || !epreuve || p !== periode || d.id !== cle) return null;
       const col = scores(s, epreuve, periode);
-      const d = await fs.getDoc(fs.doc(col, cle));
-      if (!d.exists()) return null;
       const place = enPlace(d.id, d.data());
       const [rang, total] = await Promise.all([rangDe(s, col, place), fs.getCount(col)]);
       return { epreuve, place, rang, joueurs: total.data().count };
     }),
   );
-  return lues.filter((x): x is MaPlace => x !== null);
+  return places.filter((x): x is MaPlace => x !== null);
 }
 
 /**

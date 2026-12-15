@@ -33,6 +33,14 @@
         { "fieldPath": "temps_ms", "order": "ASCENDING" },
         { "fieldPath": "questions", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "scores",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "cle", "order": "ASCENDING" },
+        { "fieldPath": "periode", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": [

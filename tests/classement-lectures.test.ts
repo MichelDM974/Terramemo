@@ -1,11 +1,11 @@
-// Lectures Firestore du 🏆 à son ouverture (D52 b, étude J2 § 8.3) : avant,
-// mesPlaces lisait le général et toutes les épreuves classées (47 lectures
-// avec les capitales, les drapeaux et les mers, Minute retiré, plus 3 par place) ; maintenant, le
-// général et les seules épreuves où l'appareil a un record, plus les places
-// déjà vues (epreuvesALire, src/vues/general.ts). Firestore est remplacé par
-// un compteur : rien ne part sur le réseau.
+// Lectures Firestore du 🏆 à son ouverture (ticket #38, 15/12/2026) : toutes
+// mes places d'une seule requête de groupe de collections (toutesMesPlaces),
+// une lecture par place trouvée, plus 3 par place pour le rang, quel que soit
+// le nombre d'épreuves ; avant, une lecture par épreuve demandée (D52 b et
+// son bouton « Chercher mes places »). Firestore est remplacé par un
+// compteur : rien ne part sur le réseau.
 import { describe, expect, it, vi } from 'vitest';
-import { epreuvesClassees, epreuvesDuGeneral, idEpreuve, type RecordChrono } from '../src/epreuve/chrono';
+import { epreuvesDuGeneral, idEpreuve } from '../src/epreuve/chrono';
 
 /** Les places en ligne du pseudo « michel » : chemin de la collection → place. */
 const places = new Map<string, Record<string, unknown>>();
@@ -21,7 +21,14 @@ const fs = {
   where: (champ: string) => void champs.push(`where ${champ}`),
   orderBy: (champ: string) => void champs.push(`orderBy ${champ}`),
   limit: () => null,
-  getDocs: async () => ({ docs: [] }),
+  collectionGroup: (_db: unknown, id: string) => `groupe:${id}`,
+  // La requête de groupe : chaque place en ligne (une lecture chacune, une au moins) ; les autres requêtes, vides.
+  getDocs: async (q: string) => {
+    if (q !== 'groupe:scores') return { docs: [] };
+    const docs = [...places].map(([c, d]) => ({ id: 'michel', ref: { path: `${c}/michel` }, data: () => d }));
+    lectures += Math.max(1, docs.length);
+    return { docs };
+  },
   getDoc: async (ref: { col: string; id: string }) => {
     lectures++;
     lus.push(ref.col);
@@ -38,66 +45,33 @@ vi.mock('../src/sync/firebase', () => ({
   compte: async () => 'uid',
 }));
 
-const { GENERAL, lireTableau, mesPlaces, placesDuPseudo } = await import('../src/epreuve/classement');
-const { epreuvesALire } = await import('../src/vues/general');
+const { GENERAL, lireTableau, toutesMesPlaces, placesDuPseudo } = await import('../src/epreuve/classement');
 
 const col = (e: string) => `classements/${e}/periodes/toujours/scores`;
-const rec = (justes: number): RecordChrono => ({ points: justes, justes, questions: justes, temps_ms: 1_000, date: 1, bareme: 2 });
 
-describe('lectures à l’ouverture du 🏆 (D52 b)', () => {
-  it('un joueur classé dans 4 épreuves (record sur l’appareil) et une place vue : 1 + 5 lectures, plus 3 par place, au lieu de 1 + 46', async () => {
+describe('lectures à l’ouverture du 🏆 (ticket #38)', () => {
+  it('un joueur classé dans 5 classements : une requête, 5 lectures plus 3 par place, quel que soit le nombre d’épreuves ; une place hors des classements écartée', async () => {
     const AFR = idEpreuve('Africa');
     const ILE = idEpreuve('reunion');
     const CAP = idEpreuve('Oceania', 'chrono', 'capitales');
     const DRA = idEpreuve('Europe', 'chrono', 'drapeaux');
-    const VUE = idEpreuve('tous', 'sansfaute', 'capitales');
-    for (const e of [GENERAL, AFR, ILE, CAP, DRA]) places.set(col(e), { pseudo: 'Michel', points: 1, justes: 1, questions: 1, temps_ms: 1_000, bareme: 2 });
-    const classees = epreuvesClassees();
-    const records = new Map([AFR, ILE, CAP, DRA].map((e) => [e, rec(1)]));
-
-    // Avant D52 b (D52 a) : tout lire.
+    for (const e of [GENERAL, AFR, ILE, CAP, DRA]) places.set(col(e), { pseudo: 'Michel', points: 1, justes: 1, questions: 1, temps_ms: 1_000, bareme: 2, cle: 'michel', periode: 'toujours' });
+    places.set('ailleurs/x/periodes/toujours/scores', { pseudo: 'Michel', points: 1, justes: 1, questions: 1, temps_ms: 1_000 });
+    champs.length = 0;
     lectures = 0;
-    const tout = await mesPlaces('toujours', 'Michel', [GENERAL, ...classees]);
-    const avant = lectures;
-    expect(tout).toHaveLength(5);
-    expect(avant).toBe(1 + 90 + 3 * 5);
-
-    // Après : le général, les épreuves à record, la place vue (un Sans faute sans place : une lecture, pas de rang).
-    lectures = 0;
-    const aLire = [GENERAL, ...epreuvesALire(classees, records, 'toujours', new Set([VUE]))];
-    expect(aLire).toEqual([GENERAL, AFR, CAP, DRA, ILE, VUE]);
-    const lues = await mesPlaces('toujours', 'Michel', aLire);
-    const apres = lectures;
-    expect(lues.map((p) => p.epreuve)).toEqual([GENERAL, AFR, CAP, DRA, ILE]);
-    expect(apres).toBe(1 + 5 + 3 * 5);
-    // 106 lectures avant, 21 après : les mers (lot 3b), le quiz (lot 4b), les voisins (J4, lot 2), les habitants et les
-    // superficies (lot 3) n'ajoutent rien à l'ouverture sans record ni place à eux.
-    expect([avant, apres]).toEqual([106, 21]);
+    const lues = await toutesMesPlaces('toujours', 'Michel');
+    expect(lues.map((p) => p.epreuve)).toEqual([GENERAL, AFR, ILE, CAP, DRA]);
+    expect(lues[1]).toMatchObject({ rang: 7, joueurs: 3 });
+    // 6 documents rendus par la requête (l'intrus compris), puis 3 comptes par place.
+    expect(lectures).toBe(6 + 3 * 5);
+    expect(champs.slice(0, 2)).toEqual(['where cle', 'where periode']);
     places.clear();
   });
 
-  it('la semaine : les records de la semaine seulement ; rien à lire : aucune lecture', async () => {
-    const AFR = idEpreuve('Africa');
-    const records = new Map([
-      [AFR, rec(1)],
-      [`${idEpreuve('Asia')}@s2914`, rec(1)],
-    ]);
-    expect(epreuvesALire(epreuvesClassees(), records, 's2914', new Set())).toEqual([idEpreuve('Asia')]);
-    expect(epreuvesALire(epreuvesClassees(), records, 'toujours', new Set())).toEqual([AFR]);
-    // Une épreuve des drapeaux, des mers (lot 3b) ou du quiz (lot 4b) se lit avec son record, ou vue ; une hors des
-    // épreuves classées, jamais, même vue ou avec un record.
-    const DRA = idEpreuve('Oceania', 'sansfaute', 'drapeaux');
-    expect(epreuvesALire(epreuvesClassees(), new Map([[DRA, rec(1)]]), 'toujours', new Set())).toEqual([DRA]);
-    const MERS = idEpreuve('mers', 'chrono', 'mers');
-    const SF_MERS = idEpreuve('mers', 'sansfaute', 'mers');
-    expect(epreuvesALire(epreuvesClassees(), new Map([[MERS, rec(1)]]), 'toujours', new Set([SF_MERS]))).toEqual([MERS, SF_MERS]);
-    const QUIZ = 'quiz:general:facile';
-    expect(epreuvesALire(epreuvesClassees(), new Map([[QUIZ, rec(1)]]), 'toujours', new Set(['quiz:general:moyen']))).toEqual([QUIZ, 'quiz:general:moyen']);
-    const AUTRE = 'quiz:general2:facile';
-    expect(epreuvesALire(epreuvesClassees(), new Map([[AUTRE, rec(1)]]), 'toujours', new Set([AUTRE]))).toEqual([]);
+  it('aucune place : une seule lecture', async () => {
     lectures = 0;
-    expect(await mesPlaces('toujours', 'Michel', [])).toEqual([]);
-    expect(lectures).toBe(0);
+    expect(await toutesMesPlaces('s2914', 'Michel')).toEqual([]);
+    expect(lectures).toBe(1);
   });
 
   it('le général se lit dans les Chrono de tous les sujets, capitales, drapeaux, voisins, habitants, superficies et mers compris : 43 lectures par période', async () => {
@@ -130,7 +104,9 @@ describe('lectures à l’ouverture du 🏆 (D52 b)', () => {
       [ASI]: { points: 40, justes: 40, questions: 48, temps_ms: 250_000 },
       [EUR]: { points: 30, justes: 30, questions: 44, temps_ms: 200_000 },
     });
-    const [moi] = await mesPlaces('toujours', 'Michel', [AFR]);
+    places.delete(col(ASI));
+    places.delete(col(EUR));
+    const [moi] = await toutesMesPlaces('toujours', 'Michel');
     expect(moi?.place).toMatchObject({ cle: 'michel', pseudo: 'Michel', points: 50, justes: 50 });
     places.clear();
   });
@@ -146,8 +122,8 @@ describe('lectures à l’ouverture du 🏆 (D52 b)', () => {
     expect(t.rang).toBe(1 + 3 + 3);
     expect(champs).toEqual(['orderBy points', 'orderBy temps_ms', 'where points', 'where points', 'where temps_ms']);
     champs.length = 0;
-    await mesPlaces('toujours', 'Michel', [AFR]);
-    expect(champs).toEqual(['where points', 'where points', 'where temps_ms']);
+    await toutesMesPlaces('toujours', 'Michel');
+    expect(champs).toEqual(['where cle', 'where periode', 'where points', 'where points', 'where temps_ms']);
     places.clear();
   });
 });
