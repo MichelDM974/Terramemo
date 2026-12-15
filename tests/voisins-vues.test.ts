@@ -46,6 +46,7 @@ function monter() {
   const marques: string[] = [];
   const carte = {
     cacherPastilles() {},
+    etiqueter() {},
     effacerMarques: () => void (marques.length = 0),
     marquer: (id: string, c: string) => void marques.push(`${id}:${c}`),
     anneau: (id: string, c: string) => void marques.push(`anneau ${id}:${c}`),

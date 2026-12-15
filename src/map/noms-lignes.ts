@@ -13,6 +13,23 @@ import { NOM, type Boite, type NomPose } from './lignes';
 /** Ce qui est posé sur la carte, frère de son hôte : les barres des parties, la légende de la mémoire, les boutons de zoom. */
 const DESSUS = ':scope > .carte-barre, :scope > .legende-memoire, :scope > .zoom-carte';
 
+/**
+ * Les boîtes (px CSS, dans le repère de l'hôte) de ce qui est posé sur la
+ * carte et se voit (DESSUS) : les noms des lignes et les étiquettes
+ * (etiquettes.ts) cherchent une autre place plutôt que de se poser dessous.
+ */
+export function obstaclesDessus(hote: HTMLElement): Boite[] {
+  const parent = hote.parentElement;
+  if (!parent?.querySelectorAll) return [];
+  const h = hote.getBoundingClientRect();
+  const res: Boite[] = [];
+  for (const e of parent.querySelectorAll<HTMLElement>(DESSUS)) {
+    const r = e.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) res.push({ x: r.left - h.left, y: r.top - h.top, l: r.width, h: r.height });
+  }
+  return res;
+}
+
 export class CoucheNoms {
   private readonly el: HTMLDivElement;
   private readonly spans: HTMLSpanElement[] = [];
@@ -70,15 +87,7 @@ export class CoucheNoms {
    * une autre place plutôt que de poser un nom sous le verre d'une barre.
    */
   obstaclesDessus(): Boite[] {
-    const parent = this.hote.parentElement;
-    if (!parent?.querySelectorAll) return [];
-    const h = this.hote.getBoundingClientRect();
-    const res: Boite[] = [];
-    for (const e of parent.querySelectorAll<HTMLElement>(DESSUS)) {
-      const r = e.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) res.push({ x: r.left - h.left, y: r.top - h.top, l: r.width, h: r.height });
-    }
-    return res;
+    return obstaclesDessus(this.hote);
   }
 
   /** Les noms à leur place (les autres retirés) ; la couche se montre. */

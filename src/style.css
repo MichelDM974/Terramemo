@@ -31,6 +31,7 @@
   --google-rond: #ffffff;
   --shadow: rgba(0, 0, 0, 0.35);
   --popup-bg: rgba(17, 18, 20, 0.88);  /* --panel, sous ce qui flotte (popup, bulle) */
+  --etiquette-fond: rgba(8, 8, 9, 0.82);  /* --bg, sous les étiquettes d'une correction sur la carte (#37) */
   --voile: rgba(8, 8, 9, 0.55);  /* --bg, sous un panneau qui attend un choix (écran de connexion) : la carte se voit derrière */
   /* Statuts : réservés au juste et au faux, jamais à une échelle de couleurs. */
   --good: #34c77b;

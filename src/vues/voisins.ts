@@ -163,11 +163,13 @@ export function installer(o: Outils): ModuleVoisins {
     const aussi = () => (autres.length + parZone.length ? remplir(T.aussi, { noms: liste([...autres, ...parZone].map(neutres)) }) : '');
     const manque = () => (q.reste.length ? remplir(T.manque, { noms: liste(q.reste.map(nom)) }) : '');
     /** Les marques posées, dans l'ordre : remises telles quelles au retour dans la vue. */
-    let marques: { id: string; classe: string; anneau: boolean }[] = [];
+    let marques: { id: string; classe: string; anneau: boolean; etiquette?: boolean }[] = [];
     const poser = (m: (typeof marques)[number]) => {
       marques.push(m);
       t.carte.marquer(m.id, m.classe);
       if (m.anneau) t.carte.anneau(m.id, m.classe);
+      // La faute (#37) : le pays touché nommé sur la carte ; les manqués, trop nombreux, restent dits dans la barre.
+      if (m.etiquette) t.carte.etiqueter(m.id, { texte: nom(m.id) }, m.classe);
     };
     /** Finie : les voisins manqués en vert, cernés (on les distingue des trouvés autrement que par la teinte). */
     const montrerReste = () => {
@@ -224,7 +226,7 @@ export function installer(o: Outils): ModuleVoisins {
           case 'rien':
             return rep('', remplir(T.rien, { compte: compte() }));
           case 'faute':
-            poser({ id: c.id, classe: 'faux', anneau: o.estPetite(t, c.id) });
+            poser({ id: c.id, classe: 'faux', anneau: o.estPetite(t, c.id), etiquette: true });
             montrerReste();
             return rep('faux', remplir(T.faute, { nom: nom(c.id), pays: de(d, id), manque: manque(), aussi: aussi() }));
         }

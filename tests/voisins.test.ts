@@ -198,6 +198,7 @@ function carteEn(ll: [number, number]) {
     pick: (x: number, y: number) => pick(ctx, x, y),
     marquer: (id: string, c: string) => void marques.push(`${id}:${c}`),
     anneau: (id: string, c: string) => void marques.push(`anneau ${id}:${c}`),
+    etiqueter() {},
     effacerMarques: () => void (marques.length = 0),
     montrer: () => {},
   };

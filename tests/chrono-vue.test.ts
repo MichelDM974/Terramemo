@@ -76,6 +76,7 @@ function contexte(maintenant?: () => number, noms: Record<string, string> = { RU
   const consigne = () => zone.querySelector('#barre-chrono .essai-consigne')?.dataset.cible;
   const carte = {
     cacherPastilles() {},
+    etiqueter() {},
     effacerMarques() {},
     marquer() {},
     anneau() {},

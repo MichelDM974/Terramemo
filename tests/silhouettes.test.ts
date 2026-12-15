@@ -225,6 +225,7 @@ describe('vues : la silhouette dans la barre, aucune zone allumée avant la rép
       hote: new El('div'),
       transfo: { k: 3 },
       cacherPastilles() {},
+      etiqueter() {},
       effacerMarques: () => void (marques.length = 0),
       marquer: (id: string, c: string) => void marques.push(`${id}:${c}`),
       anneau: (id: string, c: string) => void marques.push(`anneau ${id}:${c}`),

@@ -19,6 +19,7 @@
     "fiche_refusee": "Une partie attend sur la carte : finis-la d'abord pour voir cette fiche."
   },
   "carte": {
+    "etiquette": "{lieu} · {donnee}",
     "touche": "Touche un pays",
     "touche_ile": "Touche une commune",
     "mer": "Mer",

@@ -48,7 +48,7 @@ import { adresse, estEpreuve, niveauDe, type Lancement } from './arbre';
 import { melanger, type Serie } from './cibles';
 import { blocClassement, publierPartie } from './classement';
 import { creerJauge } from './jauge';
-import { anneauSiPetite, attendreEnonces, creer, croix, fmtKm, idsSerie, ligneFiche, optionsNoter, pastillesPour, poserEnonce, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
+import { anneauSiPetite, attendreEnonces, creer, croix, etiqueterFaute, fmtKm, idsSerie, ligneFiche, optionsNoter, pastillesPour, poserEnonce, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
 import { nomEpreuve } from './general';
 import { fmtJustes, fmtTemps, nomMode, scoreCourt, scoreEntier, scoreLong } from './scores';
 import { creerSuite } from './suite';
@@ -428,6 +428,7 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
     t.carte.effacerMarques();
     t.carte.marquer(id, 'juste');
     anneauSiPetite(t, id, 'juste');
+    etiqueterFaute(t.carte, rs, null, id);
     retro.textContent = rs.expire(id);
     apres(q);
   }
@@ -610,6 +611,7 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
         } else {
           if (r && r.id !== id) carte.marquer(r.id, 'faux');
           anneauSiPetite(t, id, 'juste');
+          etiqueterFaute(carte, rs, r?.id ?? null, id);
           retro.className = 'essai-retro faux';
           // La distance au bord, sans points (décision « Barème et classements ») : de quoi apprendre de l'erreur.
           retro.textContent = remplir(E.faux, {

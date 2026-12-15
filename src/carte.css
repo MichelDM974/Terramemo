@@ -227,6 +227,31 @@ body[data-vue="saisie"] .carte, body[data-vue="compte"] .carte { visibility: hid
 .anneau.juste { stroke: var(--good); }
 .anneau.choisi { stroke: var(--accent); }
 
+/* Étiquettes d'une correction (#37, etiquettes.ts) : le lieu faux en rouge, la
+   bonne réponse en vert, nommés avec la donnée du sujet, posés à l'arrêt près
+   de leur point ; un fond sombre les détache des tracés et des lignes. */
+.carte-etiquettes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.carte-etiquettes[hidden], .carte-etiquette[hidden] { display: none; }
+.carte-etiquette {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: var(--etiquette-fond);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.carte-etiquette.juste { color: var(--good); }
+.carte-etiquette.faux { color: var(--danger); }
+.carte-etiquette-image { height: 12px; width: auto; max-width: 20px; border-radius: 2px; }
+
 /* Carte de la mémoire (J1a, étude § 7) : sa légende en haut à gauche de
    l'accueil, une ligne discrète qui flotte sur la carte (hors de #barre-carte,
    réservée au pays touché) ; sur l'île, sous la mention de l'IGN. */

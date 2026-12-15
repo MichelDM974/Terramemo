@@ -16,6 +16,7 @@ import { fabriqueLignes, fabriqueTraces, UNITE } from './traces';
 import { SuiviPointeurs } from './geste';
 import { contourZone, indexLieux, type LieuIndexe } from './lieux';
 import { coordonnees, placerNoms, repere, type Boite, type LigneRepere } from './lignes';
+import { CoucheEtiquettes, type EtiquetteCarte } from './etiquettes';
 import { CoucheNoms } from './noms-lignes';
 import { densifierCoutures, empriseMer, formeContour, lignesContour, zonesAllumees, type CoucheMers } from './mers';
 import { classeSeau, seau, type Teintes } from './teintes';
@@ -157,6 +158,15 @@ export interface CarteAffichee {
    * marques.
    */
   anneauEn(point: [number, number], classe: string, rayon_px?: number): void;
+  /**
+   * Une étiquette sur le lieu id (#37 : après une faute, le lieu faux et la
+   * bonne réponse nommés, avec la donnée du sujet ; classe juste ou faux),
+   * près de son point, posée à l'arrêt, hors des barres ; effacée avec les
+   * marques (etiquettes.ts).
+   */
+  etiqueter(id: string, e: EtiquetteCarte, classe: string): void;
+  /** Étiquettes posées en ce moment (pilote). */
+  readonly nbEtiquettes: number;
   /**
    * Carte de la mémoire : chaque zone de t prend la couleur de son seau
    * (--memoire-<seau>, teintes.ts) ; absente, ou t null, --terre. À part des
@@ -349,6 +359,7 @@ export class Carte implements CarteAffichee {
   private coucheAllumees: SVGGElement | null = null;
   private traceLignes: ((l: Position[][]) => string) | null = null;
   private noms: CoucheNoms | null = null;
+  private readonly etiquettes: CoucheEtiquettes;
 
   constructor(private readonly o: OptionsCarte<Lieu>) {
     this.cadre = o.cadre ?? cadreMonde(o.projection);
@@ -362,6 +373,7 @@ export class Carte implements CarteAffichee {
     this.enveloppe.className = 'carte-enveloppe';
     this.svg = el('svg', { class: 'carte-svg', role: 'img', 'aria-label': this.cadre.libelle });
     this.enveloppe.append(this.svg);
+    this.etiquettes = new CoucheEtiquettes(this.hote);
 
     this.comportement = zoom<HTMLElement, unknown>()
       .scaleExtent([1, this.cadre.zoomMax])
@@ -796,7 +808,17 @@ export class Carte implements CarteAffichee {
     this.contoursMers.clear();
     for (const a of this.anneaux) a.cercle.remove();
     this.anneaux = [];
+    this.etiquettes.vider();
     this.majAllumees();
+  }
+
+  etiqueter(id: string, e: EtiquetteCarte, classe: string): void {
+    this.etiquettes.poser(id, e, classe);
+    this.majNoms();
+  }
+
+  get nbEtiquettes(): number {
+    return this.etiquettes.nombre;
   }
 
   lignes(l: readonly LigneRepere[]): void {
@@ -871,6 +893,8 @@ export class Carte implements CarteAffichee {
 
   /** Noms des lignes à l'arrêt (placerNoms), les barres posées sur la carte, les pastilles et les anneaux en obstacles. */
   private majNoms(): void {
+    if (this.enGeste) this.etiquettes.cacher();
+    else this.etiquettes.placer((id) => this.ecran(id), this.taille.l, this.taille.h);
     const noms = this.noms;
     if (!noms) return;
     if (!this.lignesPosees.length) return noms.poser([]);
@@ -913,6 +937,7 @@ export class Carte implements CarteAffichee {
     select(this.hote).on('.zoom', null);
     this.enveloppe.remove();
     this.noms?.detruire();
+    this.etiquettes.detruire();
   }
 
   // --- interne -------------------------------------------------------------

@@ -4,6 +4,7 @@
     "habitants": { "mots": "{v} d'habitants", "chiffres": "{v} habitants" },
     "superficies": { "mots": "{v} de km²", "chiffres": "{v} km²" }
   },
+  "etiquette_carte": "{pays} · {v}",
   "etiquettes": {
     "habitants": "Habitants {de}",
     "superficies": "Superficie {de}"

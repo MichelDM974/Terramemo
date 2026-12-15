@@ -19,7 +19,7 @@ import { anneauPrincipal, empriseEcran, versEcran, type Emprise } from '../map/g
 import type { Forme, Lieu } from '../map/types';
 import { tailleEcranPx } from '../map/pastilles';
 import type { Terrain } from '../terrains';
-import { ANNEAU_SOUS_PX, anneauZone, creer, fmtS, ligneFiche, pastillesPour, poserComparaison, poserContenu, prechargerSujet, zonesDuSujet, type ContexteVue } from './commun';
+import { ANNEAU_SOUS_PX, anneauZone, creer, etiqueterFaute, fmtS, ligneFiche, pastillesPour, poserComparaison, poserContenu, prechargerSujet, zonesDuSujet, type ContexteVue } from './commun';
 import { choix, doitCadrer, NB_CHOIX, PartieNommer } from './qcm';
 import { creerSuite } from './suite';
 import { rendu, type RenduSujet } from './sujets';
@@ -305,7 +305,10 @@ export function vueNommer(ctx: ContexteVue, o: { bilan: HTMLElement; actions: ()
     // La ville de la bonne réponse, d'un anneau (D53 c : la capitale, en Entraînement) ; rien pour un pays.
     const point = rs.point(id);
     if (point) carte.anneauEn(point, 'juste');
-    if (!juste) carte.marquer(choisi, 'faux');
+    if (!juste) {
+      carte.marquer(choisi, 'faux');
+      etiqueterFaute(carte, rs, choisi, id);
+    }
     retro.className = `essai-retro ${juste ? 'juste' : 'faux'}`;
     // Le pays de la question, que la consigne ne nommait pas (« La Paz, siège du gouvernement (Bolivie) ») : rs.retro.
     const lieu = rs.retro(id);

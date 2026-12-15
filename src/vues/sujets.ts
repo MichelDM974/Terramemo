@@ -78,6 +78,7 @@ import { ADMET_EN_PLUS, capitalesChargees, type Capitale, type DonneesCapitales 
 import { drapeauxCharges, type DonneesDrapeaux } from '../map/drapeaux';
 import { mersChargees, mersPareilles, nomsMersCharges, parenteMer, zonesParties } from '../map/mers';
 import type { DonneesCarte } from '../map/donnees';
+import type { EtiquetteCarte } from '../map/etiquettes';
 import type { Entite, Lieu, Mer, NomTerrain } from '../map/types';
 import { geoAzimuthalEqualArea, geoCentroid } from 'd3-geo';
 import { aSilhouette, nommerPose, SANS_NOMMER, SANS_SILHOUETTE, type Sens } from '../srs/fiches';
@@ -193,6 +194,14 @@ export interface RenduSujet {
   /** Le lieu se pose-t-il en QCM (Reconnaître, QCM d'Apprendre) ? Non pour les 9 de D37 c. */
   qcmPosable(id: string): boolean;
   /**
+   * L'étiquette de ce lieu sur la carte après une faute (#37, décision
+   * « Étiquettes après une faute ») : le nom puis la donnée du sujet
+   * (« Niger · Niamey », « Niger · 1,27 million de km² »), le drapeau en tête
+   * pour les drapeaux ; le nom seul pour les sujets qui n'ont que lui (pays,
+   * communes, mers, silhouettes, voisins). Le rendu la donne d'office (rendu()).
+   */
+  etiquette(id: string): EtiquetteCarte;
+  /**
    * Ce que la question de Reconnaître, du QCM et de la carte retournée montre
    * dans la barre, à la place de la zone allumée, qui donnerait la réponse (la
    * silhouette) ; null : la zone s'allume (les autres sujets). Le lieu
@@ -294,7 +303,7 @@ export function nomDe(d: DonneesSujet, id: string): string {
 }
 
 /** Le rendu d'un sujet, sur ses textes, les données de son terrain et ses options. */
-export type Fabrique = (ts: TextesSujet, d: DonneesSujet, o: OptionsRendu) => Omit<RenduSujet, 'sujet' | 'textes'>;
+export type Fabrique = (ts: TextesSujet, d: DonneesSujet, o: OptionsRendu) => Omit<RenduSujet, 'sujet' | 'textes' | 'etiquette'> & Partial<Pick<RenduSujet, 'etiquette'>>;
 
 /** Les textes de chaque sujet : une clé de moins qu'aux pays ne compile pas. */
 const TEXTES: Readonly<Record<SujetRendu, TextesSujet>> = textes.sujets;
@@ -397,6 +406,11 @@ const parCapitale: Fabrique = (ts, d, o) => {
     },
     point: (id) => montree(id)?.point ?? null,
     points: (id) => (de(id)?.justes ?? []).map((c) => c.point),
+    // La capitale montrée pour la question (la cible), la principale d'un autre pays : « Niger · Niamey ».
+    etiquette: (id) => {
+      const c = montreeOuPrincipale(id);
+      return { texte: c ? remplir(textes.carte.etiquette, { lieu: pays(id), donnee: c.nom }) : pays(id) };
+    },
     imageEnonce: () => null,
     question: () => null,
     comparaison: () => null,
@@ -463,6 +477,8 @@ const parDrapeau: Fabrique = (ts, d, o) => {
     expire: (id) => remplir(ts.expire, { cible: pays(id) }),
     // L'énoncé ne nommait pas le pays : la rétroaction le dit (« Juste : Bénin »).
     retro: pays,
+    // Le nom, le drapeau en tête : celui de l'énoncé pour la cible (tiré et fixé), le premier d'un autre pays.
+    etiquette: (id) => ({ texte: pays(id), image: (o.epreuve ? null : tires.deja(id)) ?? de(id)?.montre ?? null }),
     point: () => null,
     points: () => [],
     question: () => null,
@@ -664,7 +680,9 @@ export const compteSerie = (sujet: string, n: number): string => remplir(textesS
 /** Le rendu d'un sujet sur les données de son terrain (t.donnees) ; lève pour un sujet sans rendu. */
 export function rendu(sujet: string, d: DonneesSujet, o: OptionsRendu = {}): RenduSujet {
   const s = verifier(sujet);
-  return { sujet: s, textes: TEXTES[s], ...FABRIQUES[s](TEXTES[s], d, o) };
+  const f = FABRIQUES[s](TEXTES[s], d, o);
+  // Sans étiquette propre au sujet : le nom de la zone (lieu).
+  return { sujet: s, textes: TEXTES[s], etiquette: (id) => ({ texte: f.lieu(id) }), ...f };
 }
 
 /**

@@ -46,7 +46,7 @@ import { profilModifie } from '../sync/pont';
 import { NIVEAU_QUIZ, adresse, nomDifficulte, nomQuiz, nomSujet } from './arbre';
 import { ANNONCE_MS, ATTENTE_IMAGE_MS, CHARGEMENT_VU_MS } from './chrono';
 import { blocClassement, lirePseudo, publierPartie } from './classement';
-import { anneauSiPetite, anneauZone, chargementSujet, creer, croix, fmtKm, ligneFiche, mersPosees, optionsNoter, pastillesPour, poserContenu, poserEnonce, rendreFocusLigne, texteAdmis, zonesDuSujet, type ContexteVue, type Vue } from './commun';
+import { anneauSiPetite, anneauZone, chargementSujet, creer, croix, etiqueterFaute, fmtKm, ligneFiche, mersPosees, optionsNoter, pastillesPour, poserContenu, poserEnonce, rendreFocusLigne, texteAdmis, zonesDuSujet, type ContexteVue, type Vue } from './commun';
 import { creerJauge } from './jauge';
 import { allumerZone } from './nommer';
 import { NB_CHOIX } from './qcm';
@@ -506,6 +506,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
       const r = rs(q);
       retro.textContent = remplir(Q.expire_qcm, { cible: r.retro(q.cible) || r.nomChoix(q.cible, q.cible) });
     } else retro.textContent = rs(q).expire(q.cible);
+    etiqueterFaute(t.carte, rs(q), null, q.cible);
     apres(j);
   }
 
@@ -520,7 +521,10 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     const id = q.cible;
     marquerChoix(id, choisi);
     marquerJuste(q);
-    if (!j.juste) t.carte.marquer(choisi, 'faux');
+    if (!j.juste) {
+      t.carte.marquer(choisi, 'faux');
+      etiqueterFaute(t.carte, r, choisi, id);
+    }
     retro.className = `essai-retro ${j.juste ? 'juste' : 'faux'}`;
     // Le lieu de la question, que la consigne ne nommait pas (« La Paz, siège du gouvernement (Bolivie) ») ; des choix
     // en images : la région aria-live dit aussi celui qu'on a pris, que rien d'autre ne nomme.
@@ -692,6 +696,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
           retro.textContent = `${remplir(E.juste, { admis: texteAdmis(r, id, note.admis) })}${lieu ? ` · ${lieu}` : ''}`;
         } else {
           if (pick && pick.id !== id) t.carte.marquer(pick.id, 'faux');
+          etiqueterFaute(t.carte, r, pick?.id ?? null, id);
           retro.className = 'essai-retro faux';
           retro.textContent = remplir(E.faux, { touche: r.touche(pick?.id ?? null), km: note.distance_km == null ? '—' : fmtKm(note.distance_km), cible: r.lieu(id) });
         }

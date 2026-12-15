@@ -37,6 +37,7 @@ function monter(o: Partial<OptionsEssai> = {}, terrain: { ids: string[]; noms: R
   const marques: string[] = [];
   const carte = {
     cacherPastilles() {},
+    etiqueter() {},
     effacerMarques() {
       marques.length = 0;
     },
@@ -386,6 +387,7 @@ function monterSeance(ouvrir: FabriqueSeances['ouvrir']) {
   /** L'île (q.terrain 'reunion') : sa carte note ses appels à part, préfixés « île ». */
   const carteIle = {
     cacherPastilles() {},
+    etiqueter() {},
     effacerMarques() {},
     marquer() {},
     anneau: () => undefined,
@@ -400,6 +402,7 @@ function monterSeance(ouvrir: FabriqueSeances['ouvrir']) {
   const ile = { nom: 'reunion', carte: carteIle, donnees: { entites: [{ pays: { ...pays('SDN'), id: 'SDN' } }], noms: { SDN: 'Saint-Denis' } }, jouables: ['SDN'] };
   const carte = {
     cacherPastilles() {},
+    etiqueter() {},
     effacerMarques: () => void (marques.length = 0),
     marquer: (id: string, c: string) => void marques.push(`${id}:${c}`),
     anneau: () => undefined,
@@ -710,6 +713,7 @@ describe('Toucher : une séance qui passe sur l’île (communes, D6)', () => {
   function carteFactice(nom: string, notees: string[]) {
     return {
       cacherPastilles() {},
+      etiqueter() {},
       effacerMarques() {},
       marquer() {},
       anneau() {},

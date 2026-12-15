@@ -27,6 +27,7 @@ function monter(o: { ids?: readonly string[]; noms?: Record<string, string> } = 
     hote: new El('div'),
     transfo: { k: 3 },
     cacherPastilles() {},
+    etiqueter: (id: string, e: { texte: string }, c: string) => void marques.push(`étiquette ${id}:${c} ${e.texte}`),
     effacerMarques: () => void (marques.length = 0),
     marquer: (id: string, c: string) => void marques.push(`${id}:${c}`),
     anneau: (id: string, c: string) => void marques.push(`anneau ${id}:${c}`),
@@ -74,11 +75,17 @@ describe('Reconnaître : la vue', () => {
     v.repondre(true);
     expect(v.choix().find((b) => b.dataset.id === 'FRA')?.className).toContain('juste');
     expect(v.barre.querySelector('.essai-retro')?.textContent).toContain('Juste');
+    // Juste : aucune étiquette sur la carte (#37).
+    expect(v.marques.some((m) => m.startsWith('étiquette '))).toBe(false);
     vi.advanceTimersByTime(900);
     expect(v.cible()).toBe('ESP');
     v.repondre(false);
     expect(v.barre.querySelector('.essai-retro')?.textContent).toContain('bonne réponse : Espagne');
     expect(v.marques.some((m) => m.endsWith(':faux'))).toBe(true);
+    // Faux (#37) : la bonne réponse et le choix faux étiquetés de leur nom.
+    expect(v.marques).toContain('étiquette ESP:juste Espagne');
+    const faux = v.marques.find((m) => m.endsWith(':faux') && !m.startsWith('étiquette'))!.split(':')[0]!;
+    expect(v.marques).toContain(`étiquette ${faux}:faux ${NOMS[faux]}`);
     // La correction de l'erreur reste jusqu'au toucher (décision « Correction gardée jusqu'au toucher ») : rien ne vient seul.
     vi.advanceTimersByTime(60_000);
     expect(v.barre.hidden).toBe(false);
@@ -255,6 +262,9 @@ describe('Reconnaître : le sujet Capitales', () => {
       const choisiTexte = choisi.textContent;
       v.repondre(false);
       expect(v.barre.querySelector('.essai-retro')?.textContent).toBe('Faux · bonne réponse : Bruxelles (Belgique)');
+      // #37 : le pays et sa capitale, en vert pour la bonne réponse, en rouge pour le choix fait (sa principale).
+      expect(v.marques).toContain('étiquette BEL:juste Belgique · Bruxelles');
+      expect(v.marques.filter((m) => m.startsWith('étiquette ') && m.includes(':faux ') && m.includes(' · '))).toHaveLength(1);
       continuer(v.zone);
       expect(v.bilan.innerText).toContain(`Bruxelles (Belgique) · tu avais choisi : ${choisiTexte}`);
       expect(`${v.barre.innerText}${v.bilan.innerText}`).not.toMatch(/\bQ\d+\b/);

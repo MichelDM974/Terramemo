@@ -43,6 +43,7 @@ export function renduFactice(): RenduSujet {
     consigneQcm: () => TEXTES_FACTICES.consigne_nommer,
     choix: (id) => ({ texte: `bouton ${code(id)}` }),
     nomChoix: (id) => `choix ${code(id)}`,
+    etiquette: (id) => ({ texte: `étiquette ${code(id)}` }),
     visuel: false,
     revelation: (id) => ({ texte: `révélé ${code(id)}` }),
     nomBilan: (id, sens) => `bilan-${sens} ${code(id)}`,

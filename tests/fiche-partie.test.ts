@@ -71,6 +71,7 @@ describe('une partie de Toucher en suspens sur la carte', () => {
     let pickSuivant = 'JPN';
     const carte = {
       cacherPastilles() {},
+      etiqueter() {},
       effacerMarques() {},
       marquer() {},
       anneau() {},
@@ -259,6 +260,7 @@ describe('depuis un bilan : la fiche du lieu juste, et le retour au bilan (lot F
     const zone = new El('main');
     const carte = () => ({
       cacherPastilles() {},
+      etiqueter() {},
       effacerMarques() {},
       marquer() {},
       anneau() {},

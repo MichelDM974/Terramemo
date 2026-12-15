@@ -33,6 +33,7 @@ import { anneauPrincipal, RAYON_TERRE_KM, recentrerBande, versEcran, type Empris
 import { SuiviPointeurs } from './geste';
 import { contourZone, indexLieux, type LieuIndexe } from './lieux';
 import { placerNoms, repere, tracerLignes, type Boite, type LigneRepere } from './lignes';
+import { CoucheEtiquettes, type EtiquetteCarte } from './etiquettes';
 import { CoucheNoms } from './noms-lignes';
 import { densifierCoutures, empriseMer, formeContour, zonesAllumees, type CoucheMers } from './mers';
 // Réexportée pour les tests du tracé rapide (tests/carte-canvas.test.ts).
@@ -487,6 +488,8 @@ export class CarteCanvas implements CarteAffichee {
   private versionLignes = 0;
   private noms: CoucheNoms | null = null;
   private signatureNoms = '';
+  /** Étiquettes d'une correction (#37), créées à la première. */
+  private etiquettes: CoucheEtiquettes | null = null;
   private image = 0;
   /** Un mouvement (geste ou vol) est en cours : carte allégée possible. */
   private enMouvement = false;
@@ -902,7 +905,17 @@ export class CarteCanvas implements CarteAffichee {
   effacerMarques(): void {
     this.marques.clear();
     this.anneaux = [];
+    this.etiquettes?.vider();
     this.demander();
+  }
+
+  etiqueter(id: string, e: EtiquetteCarte, classe: string): void {
+    (this.etiquettes ??= new CoucheEtiquettes(this.hote)).poser(id, e, classe);
+    this.demander();
+  }
+
+  get nbEtiquettes(): number {
+    return this.etiquettes?.nombre ?? 0;
   }
 
   anneau(id: string, classe: string, rayon_px = 16): void {
@@ -1007,6 +1020,7 @@ export class CarteCanvas implements CarteAffichee {
     this.canvas2d?.remove();
     this.dessus?.remove();
     this.noms?.detruire();
+    this.etiquettes?.detruire();
   }
 
   // --- vue -------------------------------------------------------------------
@@ -1298,6 +1312,8 @@ export class CarteCanvas implements CarteAffichee {
    * (placerNoms, tous en obstacles).
    */
   private majNoms(): void {
+    if (this.enMouvement || this.geste?.aBouge) this.etiquettes?.cacher();
+    else this.etiquettes?.placer((id) => this.ecran(id), this.c.l, this.c.h);
     const noms = this.noms;
     if (!noms) return;
     if (!this.lignesPosees.length) {

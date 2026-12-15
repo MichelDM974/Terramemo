@@ -77,6 +77,7 @@ function contexte(tirer: (d: Difficulte) => Question[], chargerImage?: ChargerIm
   const carte = {
     /** Les pastilles du monde cachées (décision du 16/11) : la dernière demande. */
     cacherPastilles: vi.fn<(oui: boolean) => void>(),
+    etiqueter() {},
     effacerMarques: vi.fn(),
     marquer: vi.fn(),
     anneau() {},

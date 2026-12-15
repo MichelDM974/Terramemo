@@ -342,7 +342,7 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
    * plus petite et il disparaîtrait. `point` : un anneau en ce point, sans
    * zone (la capitale montrée, D53 c).
    */
-  let marques: { id: string; classe: string; anneau: boolean; point?: [number, number] }[] = [];
+  let marques: { id: string; classe: string; anneau: boolean; point?: [number, number]; etiquette?: boolean }[] = [];
 
   const courante = () => cibles[i];
 
@@ -355,6 +355,8 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
     if (m.point) return t.carte.anneauEn(m.point, m.classe);
     t.carte.marquer(m.id, m.classe);
     if (m.anneau) anneauZone(t.carte, m.id, merPosee(t.donnees, m.id), m.classe);
+    // Après une faute (#37) : son étiquette, remise avec elle au retour dans la vue.
+    if (m.etiquette) t.carte.etiqueter(m.id, rs.etiquette(m.id), m.classe);
   }
   /** `anneau` : un anneau autour de la zone si elle est petite à l'écran (anneauSiPetite). */
   const marquer = (id: string, classe: string, anneau = false) => poser({ id, classe, anneau: anneau && estPetite(t, id) });
@@ -994,8 +996,8 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
           }, 1200);
         } else {
           if (premierFaux == null && note.distance_km != null) premierFaux = note.distance_km;
-          if (r && r.id !== id) marquer(r.id, 'faux');
-          marquer(id, 'juste', true);
+          if (r && r.id !== id) poser({ id: r.id, classe: 'faux', anneau: false, etiquette: true });
+          poser({ id, classe: 'juste', anneau: estPetite(t, id), etiquette: true });
           marquerPoint(id);
           retro.className = 'essai-retro faux';
           retro.textContent = remplir(T.faux, {

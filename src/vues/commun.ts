@@ -335,6 +335,16 @@ export function anneauZone(carte: Pick<CarteAffichee, 'anneau' | 'anneauEn'>, id
 }
 
 /**
+ * Après une faute (#37, décision « Étiquettes après une faute ») : la bonne
+ * réponse étiquetée en vert, le lieu faux touché ou choisi en rouge (aucun :
+ * le temps écoulé, la mer), chacun de son nom et de la donnée du sujet.
+ */
+export function etiqueterFaute(carte: Pick<CarteAffichee, 'etiqueter'>, rs: Pick<RenduSujet, 'etiquette'>, faux: string | null, juste: string): void {
+  carte.etiqueter(juste, rs.etiquette(juste), 'juste');
+  if (faux && faux !== juste) carte.etiqueter(faux, rs.etiquette(faux), 'faux');
+}
+
+/**
  * Un anneau autour de la zone si elle est petite à l'écran (le Vatican, Petite-Île
  * vue de loin) ; au-dessus, la zone colorée se voit seule, et l'anneau (16 px de
  * rayon) ne ferait que déborder sur ses voisines.

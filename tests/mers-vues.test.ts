@@ -44,6 +44,7 @@ function monde() {
   const pastilles = { cachees: false };
   const carte = {
     cacherPastilles: (oui: boolean) => void (pastilles.cachees = oui),
+    etiqueter() {},
     effacerMarques: () => void (marques.length = 0),
     marquer: (id: string, c: string) => void marques.push(`${id}:${c}`),
     anneau: (id: string, c: string) => void marques.push(`anneau ${id}:${c}`),

@@ -124,6 +124,12 @@ export function installer(o: Outils): ModuleCurseur {
     return r.trace ? remplir(T.pour_trace, { ecart: e }) : e;
   };
 
+  /** L'étiquette d'un pays sur la carte après une faute (#37) : son nom et sa valeur vraie, à 3 chiffres. */
+  const etiquette = (id: string, s: SujetGrandeur, nom: string) => {
+    const x = g.get(id);
+    return x ? remplir(T.etiquette_carte, { pays: nom, v: unite(s, valeur(x, s), 3) }) : nom;
+  };
+
   const fabrique =
     (s: SujetGrandeur): Fabrique =>
     (ts, d) => {
@@ -154,6 +160,8 @@ export function installer(o: Outils): ModuleCurseur {
         },
         point: () => null,
         points: () => [],
+        // « Niger · 27,2 millions d'habitants » ; le nom seul sans chiffres.
+        etiquette: (id) => ({ texte: etiquette(id, s, nom(id)) }),
         imageEnonce: () => null,
         comparaison: () => null,
         qcmPosable: (id) => g.has(id),
@@ -223,6 +231,8 @@ export function installer(o: Outils): ModuleCurseur {
       const classe = note ? (note.juste ? 'juste' : 'faux') : 'choisi';
       t.carte.marquer(id, classe);
       if (o.estPetite(t, id)) t.carte.anneau(id, classe);
+      // Une estimation fausse (#37) : le pays étiqueté de sa valeur vraie.
+      if (note && !note.juste) t.carte.etiqueter(id, { texte: etiquette(id, s, nom) }, 'faux');
     }
 
     function noterValeur(): ReponseCurseur | null {
