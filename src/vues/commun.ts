@@ -345,6 +345,25 @@ export function etiqueterFaute(carte: Pick<CarteAffichee, 'etiqueter'>, rs: Pick
 }
 
 /**
+ * L'étiquette d'une bonne réponse (décision « Étiquette aussi après une bonne
+ * réponse ») apprend-elle quelque chose ? Oui si elle dit plus que le nom
+ * (la capitale, la valeur vraie) ou porte une image (le drapeau) ; le nom
+ * seul (pays, communes, mers) ne ferait que répéter la question.
+ */
+export function etiquetteUtile(rs: Pick<RenduSujet, 'etiquette' | 'lieu'>, id: string): boolean {
+  const e = rs.etiquette(id);
+  return !!e.image || e.texte !== rs.lieu(id);
+}
+
+/**
+ * Une bonne réponse, hors épreuves chronométrées (Chrono, Sans faute : la
+ * vitesse y prime) : son étiquette verte, si elle apprend quelque chose.
+ */
+export function etiqueterJuste(carte: Pick<CarteAffichee, 'etiqueter'>, rs: Pick<RenduSujet, 'etiquette' | 'lieu'>, id: string): void {
+  if (etiquetteUtile(rs, id)) carte.etiqueter(id, rs.etiquette(id), 'juste');
+}
+
+/**
  * Un anneau autour de la zone si elle est petite à l'écran (le Vatican, Petite-Île
  * vue de loin) ; au-dessus, la zone colorée se voit seule, et l'anneau (16 px de
  * rayon) ne ferait que déborder sur ses voisines.

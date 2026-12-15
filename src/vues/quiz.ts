@@ -46,7 +46,7 @@ import { profilModifie } from '../sync/pont';
 import { NIVEAU_QUIZ, adresse, nomDifficulte, nomQuiz, nomSujet } from './arbre';
 import { ANNONCE_MS, ATTENTE_IMAGE_MS, CHARGEMENT_VU_MS } from './chrono';
 import { blocClassement, lirePseudo, publierPartie } from './classement';
-import { anneauSiPetite, anneauZone, chargementSujet, creer, croix, etiqueterFaute, fmtKm, ligneFiche, mersPosees, optionsNoter, pastillesPour, poserContenu, poserEnonce, rendreFocusLigne, texteAdmis, zonesDuSujet, type ContexteVue, type Vue } from './commun';
+import { anneauSiPetite, anneauZone, chargementSujet, creer, croix, etiqueterFaute, etiqueterJuste, fmtKm, ligneFiche, mersPosees, optionsNoter, pastillesPour, poserContenu, poserEnonce, rendreFocusLigne, texteAdmis, zonesDuSujet, type ContexteVue, type Vue } from './commun';
 import { creerJauge } from './jauge';
 import { allumerZone } from './nommer';
 import { NB_CHOIX } from './qcm';
@@ -524,7 +524,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     if (!j.juste) {
       t.carte.marquer(choisi, 'faux');
       etiqueterFaute(t.carte, r, choisi, id);
-    }
+    } else etiqueterJuste(t.carte, r, id);
     retro.className = `essai-retro ${j.juste ? 'juste' : 'faux'}`;
     // Le lieu de la question, que la consigne ne nommait pas (« La Paz, siège du gouvernement (Bolivie) ») ; des choix
     // en images : la région aria-live dit aussi celui qu'on a pris, que rien d'autre ne nomme.
@@ -691,6 +691,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
         const j = partie!.repondre(pick?.id ?? null, note.juste, note.distance_km, temps_ms);
         marquerJuste(q);
         if (j.juste) {
+          etiqueterJuste(t.carte, r, id);
           retro.className = 'essai-retro juste';
           const lieu = r.retro(id);
           retro.textContent = `${remplir(E.juste, { admis: texteAdmis(r, id, note.admis) })}${lieu ? ` · ${lieu}` : ''}`;

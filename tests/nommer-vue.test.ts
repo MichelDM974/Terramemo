@@ -75,7 +75,7 @@ describe('Reconnaître : la vue', () => {
     v.repondre(true);
     expect(v.choix().find((b) => b.dataset.id === 'FRA')?.className).toContain('juste');
     expect(v.barre.querySelector('.essai-retro')?.textContent).toContain('Juste');
-    // Juste : aucune étiquette sur la carte (#37).
+    // Juste, sujet Pays : aucune étiquette, le nom seul répéterait la question.
     expect(v.marques.some((m) => m.startsWith('étiquette '))).toBe(false);
     vi.advanceTimersByTime(900);
     expect(v.cible()).toBe('ESP');
@@ -257,6 +257,8 @@ describe('Reconnaître : le sujet Capitales', () => {
       expect(retro).toBe(montre === 'La Haye' ? `Juste : La Haye, siège du gouvernement (Pays-Bas) · ${retro.split(' · ').at(-1)}` : `Juste : Amsterdam (Pays-Bas) · ${retro.split(' · ').at(-1)}`);
       // L'anneau au point de la ville (D53 c).
       expect(v.marques).toContain(montre === 'La Haye' ? 'anneauEn 4.31,52.08:juste' : 'anneauEn 4.88,52.37:juste');
+      // Juste : le pays et sa capitale étiquetés en vert (décision « Étiquette aussi après une bonne réponse »).
+      expect(v.marques).toContain(`étiquette NLD:juste Pays-Bas · ${montre}`);
       vi.advanceTimersByTime(900);
       const choisi = v.choix().find((b) => b.dataset.id !== 'BEL')!;
       const choisiTexte = choisi.textContent;

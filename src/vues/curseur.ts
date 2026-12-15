@@ -77,8 +77,11 @@ export interface QuestionCurseur {
 export interface ModuleCurseur {
   /** Le rendu d'un des deux sujets (sujets.ts, FABRIQUES). */
   fabrique(s: SujetGrandeur): Fabrique;
-  /** La question de ce pays ; `r` : le rendu du sujet (son énoncé) ; `surValider` : la réponse validée. */
-  question(t: Pick<Terrain, 'carte' | 'donnees'>, id: string, s: SujetGrandeur, r: Pick<RenduSujet, 'enonce'>, surValider: (r: ReponseCurseur) => void): QuestionCurseur;
+  /**
+   * La question de ce pays ; `r` : le rendu du sujet (son énoncé) ; `surValider` : la réponse validée ;
+   * `etiquetteJuste` : une estimation juste étiquetée aussi de la valeur vraie (hors Chrono, où la vitesse prime).
+   */
+  question(t: Pick<Terrain, 'carte' | 'donnees'>, id: string, s: SujetGrandeur, r: Pick<RenduSujet, 'enonce'>, surValider: (r: ReponseCurseur) => void, o?: { etiquetteJuste?: boolean }): QuestionCurseur;
   readonly grandeurs: Grandeurs;
 }
 
@@ -173,7 +176,7 @@ export function installer(o: Outils): ModuleCurseur {
       };
     };
 
-  function question(t: Pick<Terrain, 'carte' | 'donnees'>, id: string, s: SujetGrandeur, r: Pick<RenduSujet, 'enonce'>, surValider: (r: ReponseCurseur) => void): QuestionCurseur {
+  function question(t: Pick<Terrain, 'carte' | 'donnees'>, id: string, s: SujetGrandeur, r: Pick<RenduSujet, 'enonce'>, surValider: (r: ReponseCurseur) => void, oq: { etiquetteJuste?: boolean } = {}): QuestionCurseur {
     const x = g.get(id);
     if (!x) throw new Error(`grandeurs : pas de chiffres pour ${id}`);
     const plage = PLAGES[s];
@@ -231,8 +234,8 @@ export function installer(o: Outils): ModuleCurseur {
       const classe = note ? (note.juste ? 'juste' : 'faux') : 'choisi';
       t.carte.marquer(id, classe);
       if (o.estPetite(t, id)) t.carte.anneau(id, classe);
-      // Une estimation fausse (#37) : le pays étiqueté de sa valeur vraie.
-      if (note && !note.juste) t.carte.etiqueter(id, { texte: etiquette(id, s, nom) }, 'faux');
+      // Une estimation fausse (#37) : le pays étiqueté de sa valeur vraie ; juste aussi, hors Chrono.
+      if (note && (!note.juste || oq.etiquetteJuste)) t.carte.etiqueter(id, { texte: etiquette(id, s, nom) }, classe);
     }
 
     function noterValeur(): ReponseCurseur | null {

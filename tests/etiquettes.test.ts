@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { lireCapitales, type LigneCapitales, type NomsCapitales } from '../src/map/capitales';
 import { ETIQUETTE, placerEtiquettes } from '../src/map/etiquettes';
-import { etiqueterFaute } from '../src/vues/commun';
+import { etiqueterFaute, etiqueterJuste, etiquetteUtile } from '../src/vues/commun';
 import { rendu } from '../src/vues/sujets';
 
 const CAP = lireCapitales(
@@ -66,5 +66,19 @@ describe('le texte, par sujet', () => {
     etiqueterFaute(carte, r, null, 'FRA');
     etiqueterFaute(carte, r, 'ESP', 'ESP');
     expect(poses).toEqual(['LKA:juste:Sri Lanka', 'NER:faux:Niger', 'FRA:juste:France', 'ESP:juste:Espagne']);
+  });
+
+  it('etiqueterJuste : après une bonne réponse, seulement si l’étiquette dit plus que le nom', () => {
+    const poses: string[] = [];
+    const carte = { etiqueter: (id: string, e: { texte: string }, c: string) => void poses.push(`${id}:${c}:${e.texte}`) };
+    const pays = rendu('pays', d);
+    const cap = rendu('capitales', d, { epreuve: true });
+    expect(etiquetteUtile(pays, 'NER')).toBe(false);
+    expect(etiquetteUtile(cap, 'NER')).toBe(true);
+    // Un drapeau : le nom seul, mais l'image en tête.
+    expect(etiquetteUtile({ lieu: () => 'Niger', etiquette: () => ({ texte: 'Niger', image: 'ner.svg' }) }, 'NER')).toBe(true);
+    etiqueterJuste(carte, pays, 'NER');
+    etiqueterJuste(carte, cap, 'NER');
+    expect(poses).toEqual(['NER:juste:Niger · Niamey']);
   });
 });

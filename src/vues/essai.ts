@@ -38,7 +38,7 @@ import type { FormeEtape } from '../srs/seance';
 import type { Terrain } from '../terrains';
 import { adresse, niveauDe, type Lancement } from './arbre';
 import { melanger, nomSerie, type Serie } from './cibles';
-import { anneauZone, chargementSujet, merPosee, creer, croix, estPetite, fmtKm, fmtS, idsSerie, ligneFiche, optionsNoter, pastillesPour, poserComparaison, poserEnonce, prechargerEnonces, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
+import { anneauZone, chargementSujet, merPosee, creer, croix, estPetite, etiquetteUtile, fmtKm, fmtS, idsSerie, ligneFiche, optionsNoter, pastillesPour, poserComparaison, poserEnonce, prechargerEnonces, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
 import { vueNommer, type ReponseNommer } from './nommer';
 import { vueRetournee } from './retournee';
 import { curseurCharge, rendu, voisinsCharges, type RenduSujet } from './sujets';
@@ -386,7 +386,7 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
     let neuveC = false;
     if (grandeur(rs.sujet) && sensQ === 'localiser') {
       neuveC = !reprise || qc?.id !== id;
-      if (neuveC) qc = curseurCharge()!.question(t, id, rs.sujet as 'habitants' | 'superficies', rs, finirCurseur);
+      if (neuveC) qc = curseurCharge()!.question(t, id, rs.sujet as 'habitants' | 'superficies', rs, finirCurseur, { etiquetteJuste: true });
     } else qc = null;
     curseurHote.replaceChildren(...(qc ? [qc.el] : []));
     curseurHote.hidden = !qc;
@@ -973,7 +973,8 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
         effacer();
         poserComparaison(comparaison, !note.juste && r && r.id !== id ? rs.comparaison(r.id, id) : null);
         if (note.juste) {
-          marquer(id, 'juste');
+          // Son étiquette si elle apprend quelque chose (la capitale, le drapeau), remise au retour dans la vue.
+          poser({ id, classe: 'juste', anneau: false, etiquette: etiquetteUtile(rs, id) });
           marquerPoint(id);
           retro.className = 'essai-retro juste';
           // Le lieu de la question, quand l'énoncé ne le nommait pas (« La Paz, siège du gouvernement (Bolivie) ») : rs.retro.
