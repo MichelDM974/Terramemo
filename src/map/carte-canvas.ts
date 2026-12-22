@@ -1346,9 +1346,9 @@ export class CarteCanvas implements CarteAffichee {
     this.signatureNoms = signature;
     const t = this.transfo;
     const obstacles: Boite[] = dessus;
-    const r = PASTILLE.rayon_visible_px + 1;
     for (const p of this.pastilles) {
       if (!p.visible) continue;
+      const r = p.rayon_px + 1;
       const [x, y] = versEcran(t, p.bx, p.by);
       obstacles.push({ x: x - r, y: y - r, l: 2 * r, h: 2 * r });
     }
@@ -1713,11 +1713,11 @@ export class CarteCanvas implements CarteAffichee {
     const { c } = this;
     const t = this.transfo;
     const coul = this.couleurs;
-    const r = PASTILLE.rayon_visible_px;
     ctx.lineWidth = 1;
     ctx.strokeStyle = coul.bord;
     for (const p of this.pastilles) {
       if (!p.visible) continue;
+      const r = p.rayon_px;
       const [x, y] = versEcran(t, p.bx, p.by);
       if (x < -r || y < -r || x > c.l + r || y > c.h + r) continue;
       // La pastille d'un micro-État : la teinte de son pays, puis sa marque par-dessus.

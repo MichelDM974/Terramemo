@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { assembler, type DonneesCarte } from '../src/map/donnees';
 import { contient, dansEmprise, distanceAuBordKm, versLonLat } from '../src/map/geo';
 import { estUnToucher, SuiviPointeurs } from '../src/map/geste';
-import { aPastille, calculerPastilles, PASTILLE, pastilleLaPlusProche, tailleEcranPx } from '../src/map/pastilles';
+import { aPastille, calculerPastilles, PASTILLE, pastilleLaPlusProche, rayonSurTrace, tailleEcranPx } from '../src/map/pastilles';
 import { noter, pick, type ContexteCarte } from '../src/map/pick';
 import { creerProjection, garderVue } from '../src/map/projection';
 import { traceDirect, UNITE } from '../src/map/traces';
@@ -155,8 +155,8 @@ describe('pastilles', () => {
   it('deux cibles qui se chevauchent : la plus proche du doigt gagne', () => {
     const t = { k: 1, x: 0, y: 0 };
     const deux = [
-      { id: 'A', bx: 100, by: 100, visible: true },
-      { id: 'B', bx: 120, by: 100, visible: true },
+      { id: 'A', bx: 100, by: 100, visible: true, rayon_px: 3.5 },
+      { id: 'B', bx: 120, by: 100, visible: true, rayon_px: 3.5 },
     ];
     expect(pastilleLaPlusProche(deux, t, 108, 100)?.id).toBe('A');
     expect(pastilleLaPlusProche(deux, t, 112, 100)?.id).toBe('B');
@@ -207,17 +207,47 @@ describe('pick', () => {
     expect(pick(ctx, x, y)).toMatchObject({ id: 'BRA', via: 'trace' });
   });
 
-  it('Rome zoomée : l’Italie ; le Vatican sur son disque, avec ~3 px de marge', () => {
+  it('Rome au zoom 4 : l’Italie ; le Vatican sur son disque de 7 px, avec ~3 px de marge', () => {
+    const proj = creerProjection('monde', L, H);
+    const ctx = contexte('monde', centrer(proj, [12.45, 41.9], 4));
+    const [vx, vy] = ecran(ctx, entite('VAT').pays.point);
+    expect(PASTILLE.rayon_sur_trace_px).toBe(PASTILLE.rayon_visible_px + 3);
+    expect(ctx.pastilles.find((p) => p.id === 'VAT')?.rayon_px).toBe(PASTILLE.rayon_visible_px);
+    expect(pick(ctx, vx, vy)?.id).toBe('VAT');
+    expect(pick(ctx, vx + 3.5, vy)?.id).toBe('VAT'); // bord du disque dessiné
+    expect(pick(ctx, vx, vy + 6)?.id).toBe('VAT'); // dans la marge (au sud : Saint-Marin est à ~10 px au nord)
+    // À 8 px du centre, hors du disque et de sa marge : l'Italie.
+    expect(pick(ctx, vx + 8, vy)).toMatchObject({ id: 'ITA', via: 'trace' });
+  });
+
+  it('Rome zoomée (60) : le disque du Vatican a grandi à 22 px de rayon, il se touche au doigt ; au-delà, l’Italie', () => {
     const proj = creerProjection('monde', L, H);
     const ctx = contexte('monde', centrer(proj, [12.45, 41.9], 60));
     const [vx, vy] = ecran(ctx, entite('VAT').pays.point);
-    expect(PASTILLE.rayon_sur_trace_px).toBe(PASTILLE.rayon_visible_px + 3);
-    expect(pick(ctx, vx, vy)?.id).toBe('VAT');
-    expect(pick(ctx, vx + 3.5, vy)?.id).toBe('VAT'); // bord du disque dessiné
-    expect(pick(ctx, vx, vy - 6)?.id).toBe('VAT'); // dans la marge
-    // À 8 px du centre, hors du disque et de sa marge : l'Italie (11 px auparavant).
-    expect(pick(ctx, vx + 8, vy)).toMatchObject({ id: 'ITA', via: 'trace' });
-    expect(pick(ctx, vx + 18, vy)).toMatchObject({ id: 'ITA', via: 'trace' });
+    expect(ctx.pastilles.find((p) => p.id === 'VAT')?.rayon_px).toBe(PASTILLE.rayon_max_px);
+    expect(pick(ctx, vx + 18, vy)).toMatchObject({ id: 'VAT', via: 'pastille' });
+    expect(pick(ctx, vx, vy + 24)?.id).toBe('VAT'); // dans la marge de 3 px
+    expect(pick(ctx, vx + 30, vy)).toMatchObject({ id: 'ITA', via: 'trace' });
+  });
+
+  it('disques qui grandissent : seuls les micro-États collés à un voisin, au plus 15 % du plus petit voisin, jamais l’un sur l’autre', () => {
+    const proj = creerProjection('monde', L, H);
+    const s = proj.scale();
+    const rayon = (id: string, k: number) => calculerPastilles(donnees.entites, proj, k).find((p) => p.id === id)?.rayon_px;
+    for (const k of [1, 2]) for (const id of ['VAT', 'MCO', 'SMR', 'LIE', 'AND']) expect(rayon(id, k)).toBe(PASTILLE.rayon_visible_px);
+    expect(rayon('VAT', 4)).toBe(PASTILLE.rayon_visible_px); // l'Italie fait 22 px : 3,3 px, le disque garde 7 px
+    // Au zoom 16, le Vatican suit l'Italie, Monaco la France ; Singapore et Malte (îles, cible en mer) gardent 7 px.
+    expect(rayon('VAT', 16)).toBeCloseTo(PASTILLE.part_voisin * tailleEcranPx(entite('ITA').pays, s, 16), 5);
+    expect(rayon('MCO', 16)).toBeCloseTo(PASTILLE.part_voisin * tailleEcranPx(entite('FRA').pays, s, 16), 5);
+    expect(rayon('SGP', 16)).toBe(PASTILLE.rayon_visible_px);
+    expect(rayon('MLT', 16)).toBe(PASTILLE.rayon_visible_px);
+    for (const k of [8, 16, 40, 100, 400]) {
+      const ps = calculerPastilles(donnees.entites, proj, k).filter((p) => p.visible);
+      for (const p of ps) {
+        expect(p.rayon_px).toBeLessThanOrEqual(PASTILLE.rayon_max_px);
+        for (const q of ps) if (q !== p && p.rayon_px > PASTILLE.rayon_visible_px) expect(Math.hypot(q.bx - p.bx, q.by - p.by) * k).toBeGreaterThanOrEqual(p.rayon_px * 2 - 1e-9);
+      }
+    }
   });
 
   it('le centre de la France au zoom 1 : la France, malgré le disque du Luxembourg à ~5 px ; Andorre près de son disque', () => {
@@ -296,8 +326,8 @@ describe('pick : règles de la relecture V1', () => {
       const ctx: ContexteCarte = {
         ...base,
         pastilles: [
-          { id: 'BRA', bx: bx / 2, by: by / 2, visible: true },
-          { id: 'PRY', bx: voisin[0] / 2, by: voisin[1] / 2, visible: true },
+          { id: 'BRA', bx: bx / 2, by: by / 2, visible: true, rayon_px: 3.5 },
+          { id: 'PRY', bx: voisin[0] / 2, by: voisin[1] / 2, visible: true, rayon_px: 3.5 },
         ],
       };
       return pick(ctx, ...doigt);
@@ -331,7 +361,7 @@ describe('pick : règles de la relecture V1', () => {
             if (r?.id === id) continue;
             pris++;
             const disque = ctx.pastilles.find((p) => p.id === r?.id);
-            if (r?.via !== 'pastille' || !disque?.visible || r.distance_px > PASTILLE.rayon_sur_trace_px) {
+            if (r?.via !== 'pastille' || !disque?.visible || r.distance_px > rayonSurTrace(disque)) {
               throw new Error(`${id} k=${k} (${x}, ${y}) : ${JSON.stringify(r)}`);
             }
           }
@@ -448,11 +478,11 @@ describe('noter', () => {
     expect(n.pick?.id).toBe('VAT');
     expect(n).toMatchObject({ juste: true, via: 'trace', distance_km: 0 });
     expect(noter(ctx, 'VAT', vx + 5, vy)).toMatchObject({ juste: true, via: 'pastille' });
-    // À 8 px du centre du disque : la carte désigne l'Italie, la note suit (faux pour le Vatican).
-    const a8 = noter(ctx, 'VAT', vx + 8, vy);
-    expect(a8.pick?.id).toBe('ITA');
-    expect(a8.juste).toBe(false);
-    expect(noter(ctx, 'ITA', vx + 8, vy)).toMatchObject({ juste: true, via: 'trace' });
+    // À 30 px du centre du disque (22 px de rayon à ce zoom, et sa marge) : la carte désigne l'Italie, la note suit (faux pour le Vatican).
+    const a30 = noter(ctx, 'VAT', vx + 30, vy);
+    expect(a30.pick?.id).toBe('ITA');
+    expect(a30.juste).toBe(false);
+    expect(noter(ctx, 'ITA', vx + 30, vy)).toMatchObject({ juste: true, via: 'trace' });
   });
 
   it('un toucher dans le tracé de la cible est toujours juste (cibles de l’essai, zooms 1, 2, 4, 8)', () => {

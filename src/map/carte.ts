@@ -900,10 +900,10 @@ export class Carte implements CarteAffichee {
     if (!this.lignesPosees.length) return noms.poser([]);
     if (this.enGeste) return noms.cacher();
     const t = this.t;
-    const r = PASTILLE.rayon_visible_px + 1;
     const obstacles: Boite[] = noms.obstaclesDessus();
     for (const p of this.pastilles) {
       if (!p.visible) continue;
+      const r = p.rayon_px + 1;
       const [x, y] = versEcran(t, p.bx, p.by);
       obstacles.push({ x: x - r, y: y - r, l: 2 * r, h: 2 * r });
     }
@@ -1012,9 +1012,14 @@ export class Carte implements CarteAffichee {
     this.vue.setAttribute('transform', `translate(${t.x},${t.y}) scale(${t.k})`);
     if (t.k !== this.kRayons) {
       this.kRayons = t.k;
-      for (const disque of this.cerclesPastilles.values()) disque.setAttribute('r', String(PASTILLE.rayon_visible_px / t.k));
+      this.poserRayons(t.k);
       for (const a of this.anneaux) a.cercle.setAttribute('r', String(a.rayon_px / t.k));
     }
+  }
+
+  /** Rayons des disques constants à l'écran, chacun au sien (pastilles.ts : un micro-État enclavé grandit au zoom). */
+  private poserRayons(k: number): void {
+    for (const p of this.pastilles) this.cerclesPastilles.get(p.id)?.setAttribute('r', String(p.rayon_px / k));
   }
 
   /** Recalcule l'ensemble des pastilles pour le zoom courant (fin de geste). */
@@ -1031,7 +1036,7 @@ export class Carte implements CarteAffichee {
     for (const p of this.pastilles) {
       if (!p.visible || this.cerclesPastilles.has(p.id)) continue;
       // La cible de 44 px n'est pas dessinée : pick() la calcule (pastilleLaPlusProche).
-      const disque = el('circle', { class: 'pastille', 'data-id': p.id, cx: p.bx, cy: p.by, r: PASTILLE.rayon_visible_px / k });
+      const disque = el('circle', { class: 'pastille', 'data-id': p.id, cx: p.bx, cy: p.by, r: p.rayon_px / k });
       const teinte = this.teintes.get(p.id);
       if (teinte) disque.classList.add(teinte);
       for (const classe of this.marques.get(p.id) ?? []) disque.classList.add(classe);
@@ -1039,7 +1044,7 @@ export class Carte implements CarteAffichee {
       this.cerclesPastilles.set(p.id, disque);
     }
     this.kRayons = k;
-    for (const disque of this.cerclesPastilles.values()) disque.setAttribute('r', String(PASTILLE.rayon_visible_px / k));
+    this.poserRayons(k);
     this.hote.dataset.pastilles = String(this.pastilles.length);
     this.hote.dataset.disques = String(voulues.size);
   }

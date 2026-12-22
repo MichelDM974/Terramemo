@@ -1193,7 +1193,6 @@ export class PeintreWebGL implements Peintre {
     if (!g) return 0;
     const { gl } = this;
     const { c, t } = e;
-    const r = PASTILLE.rayon_visible_px;
     const coul = this.couleurs;
     let n = 0;
     const ajouter = (x: number, y: number, rayon: number, demi: number, couleur: Rvba) => {
@@ -1207,6 +1206,7 @@ export class PeintreWebGL implements Peintre {
     };
     for (const p of e.pastilles) {
       if (!p.visible) continue;
+      const r = p.rayon_px;
       const [x, y] = versEcran(t, p.bx, p.by);
       if (x < -r || y < -r || x > c.l + r || y > c.h + r) continue;
       const classes = e.marques.get(p.id);

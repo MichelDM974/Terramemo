@@ -6,7 +6,7 @@ import type { Acceptes, Admis, ZoneAdmise } from './acceptes';
 import { contient, dansEmprise, distanceAuBordKm, RAYON_TERRE_KM, versEcran, versLonLat } from './geo';
 import type { CoucheLieu, LieuIndexe } from './lieux';
 import { zonesAllumees } from './mers';
-import { PASTILLE, pastilleLaPlusProche, tailleEcranPx, type Pastille } from './pastilles';
+import { PASTILLE, pastilleLaPlusProche, rayonSurTrace, tailleEcranPx, type Pastille } from './pastilles';
 import type { Entite, Lieu, Mer, Transfo } from './types';
 
 export interface ContexteCarte {
@@ -55,8 +55,8 @@ function sousLePoint(ctx: ContexteCarte, x: number, y: number): Entite<Lieu> | n
 /**
  * Ce qui est sous le doigt en (x, y), px CSS dans le repère de la carte :
  * 1. sur le tracé d'un pays, un disque dessiné (pastille visible) voisin sous
- *    le doigt (à moins de PASTILLE.rayon_sur_trace_px de son centre : le
- *    disque de 7 px et ~3 px de marge), s'il est plus près du doigt que le
+ *    le doigt (à moins de rayonSurTrace de son centre : le disque de 7 px,
+ *    ou plus pour un micro-État enclavé zoomé, et ~3 px de marge), s'il est plus près du doigt que le
  *    point du pays sous le doigt (sa pastille, ou son point d'étiquette s'il
  *    n'en a pas) : le Vatican dans Rome ; mais le point de la France reste la
  *    France malgré le Luxembourg, celui du Venezuela le Venezuela malgré
@@ -86,11 +86,11 @@ export function pick(ctx: ContexteCarte, x: number, y: number): ResultatPick | n
     const b = ctx.proj(e.pays.point);
     const [px, py] = b ? versEcran(ctx.t, b[0], b[1]) : [Infinity, Infinity];
     const dPropre = Math.hypot(px - x, py - y);
-    if (d && d.id !== id && d.distance_px <= PASTILLE.rayon_sur_trace_px && d.distance_px < dPropre) {
+    if (d && d.id !== id && d.distance_px <= rayonSurTrace(d) && d.distance_px < dPropre) {
       return { id: d.id, via: 'pastille', distance_px: d.distance_px };
     }
     const propre = disques.find((p) => p.id === id);
-    if (propre && dPropre <= PASTILLE.rayon_sur_trace_px) return { id, via: 'pastille', distance_px: dPropre };
+    if (propre && dPropre <= rayonSurTrace(propre)) return { id, via: 'pastille', distance_px: dPropre };
     return { id, via: 'trace', distance_px: 0 };
   }
   const p = pastilleLaPlusProche(ctx.pastilles, ctx.t, x, y);

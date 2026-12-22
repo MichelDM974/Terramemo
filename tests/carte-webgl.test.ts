@@ -1232,7 +1232,7 @@ describe('PeintreWebGL.dessiner (faux WebGL2)', () => {
     const { p, f } = peintre();
     const e = etat(10, 4, new Map([['MLT', new Set(['faux'])]]), 45, new Map([['AND', 2], ['MLT', 4], ['SMR', 1]]));
     const base = (id: string) => e.proj(donnees.entites.find((x) => x.pays.id === id)?.pays.point as [number, number]) as [number, number];
-    const pastilles = ['AND', 'MLT', 'MCO'].map((id) => ({ id, bx: base(id)[0], by: base(id)[1], visible: true }));
+    const pastilles = ['AND', 'MLT', 'MCO'].map((id) => ({ id, bx: base(id)[0], by: base(id)[1], visible: true, rayon_px: 3.5 }));
     p.dessiner({ ...e, pastilles });
     const dessin = f.dessins.find((d) => d.mode === f.constante('TRIANGLE_STRIP'));
     const vert = traduireGlsl(VERTEX_DISQUES);
@@ -1250,7 +1250,7 @@ describe('PeintreWebGL.dessiner (faux WebGL2)', () => {
     const base = (id: string) => e.proj(donnees.entites.find((x) => x.pays.id === id)?.pays.point as [number, number]) as [number, number];
     const disques = () => f.dessins.filter((d) => d.mode === f.constante('TRIANGLE_STRIP'));
     // Les pastilles montrées : un disque par pastille.
-    p.dessiner({ ...e, pastilles: ['AND', 'MLT', 'MCO'].map((id) => ({ id, bx: base(id)[0], by: base(id)[1], visible: true })) });
+    p.dessiner({ ...e, pastilles: ['AND', 'MLT', 'MCO'].map((id) => ({ id, bx: base(id)[0], by: base(id)[1], visible: true, rayon_px: 3.5 })) });
     expect(disques().map((d) => d.n)).toEqual([3]);
     // Cachées : aucun appel des disques ; l'anneau de Malte, seul.
     f.dessins.length = 0;
@@ -1545,7 +1545,7 @@ describe('fragment shaders et disques (le texte GLSL, traduit et évalué) = le 
     const { p, f } = peintre(couleurs);
     const e = etat(10, 4, new Map([['MLT', new Set(['faux'])]]), 45);
     const base = (id: string) => e.proj(donnees.entites.find((x) => x.pays.id === id)?.pays.point as [number, number]) as [number, number];
-    const pastilles = ['AND', 'MLT'].map((id) => ({ id, bx: base(id)[0], by: base(id)[1], visible: true }));
+    const pastilles = ['AND', 'MLT'].map((id) => ({ id, bx: base(id)[0], by: base(id)[1], visible: true, rayon_px: 3.5 }));
     p.dessiner({ ...e, pastilles, anneaux: [{ id: 'CHE', classe: 'juste', rayon_px: 16 }] });
     // Le Canvas (carte-canvas.ts, dessinerPastilles) : disque de rayon_visible_px rempli puis bordé d'un trait
     // de 1 px couleur du fond ; anneau : trait de 2 px. Dans le même ordre que les instances. La pastille
