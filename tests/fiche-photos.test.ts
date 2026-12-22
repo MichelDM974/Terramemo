@@ -102,6 +102,12 @@ describe('la liste d’un lieu (photos/l/<id>.json)', () => {
     expect(sourcePhotosSite.vignette('51f90582a4')).toBe('/photos/v/51f90582a4.webp');
     expect(sourcePhotosSite.plein('49223f4399')).toBe('/photos/p/49223f4399.webp');
   });
+
+  it("dans l'APK : la vignette embarquée, le plein écran lu sur le site (§ 3.7)", () => {
+    vi.stubGlobal('window', { Capacitor: { isNativePlatform: () => true } });
+    expect(sourcePhotosSite.vignette('51f90582a4')).toBe('/photos/v/51f90582a4.webp');
+    expect(sourcePhotosSite.plein('49223f4399')).toBe('https://terramemo-geo.web.app/photos/p/49223f4399.webp');
+  });
 });
 
 describe('le crédit sous chaque photo (§ 3.2)', () => {

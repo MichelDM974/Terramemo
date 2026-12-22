@@ -14,6 +14,7 @@
 // les lots bruts qu'une version de l'appli ne sait pas encore lire.
 // Pur, sans Firebase : les comptes donnent `compte` et `profil`, main.ts le
 // journal, les lots à relire et l'appareil.
+import { SITE } from '../site';
 import type { Evenement } from '../srs/journal';
 import type { FicheARelire } from './depot-lots';
 import type { Fournisseur } from './session';
@@ -21,7 +22,7 @@ import type { Fournisseur } from './session';
 export const FORMAT_EXPORT = 'terramemo-export';
 export const V_EXPORT = 1;
 /** Ce que dit la vue Compte dans l'APK, à la place du bouton (D26 a). */
-export const SITE_EXPORT = 'terramemo-geo.web.app';
+export const SITE_EXPORT = SITE;
 
 /** Le compte de la session : celui qui est connecté, ou le dernier (session perdue, `cree_le` alors inconnu). */
 export interface CompteExport {

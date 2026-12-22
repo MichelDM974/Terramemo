@@ -154,7 +154,7 @@ npm run build        # site statique dans dist/ (servi par Firebase Hosting)
 - **Communes de La Réunion** : `npm run geodata:reunion` régénère
   `public/geo/reunion/` depuis l'archive de l'IGN (empreinte dans
   `geodata/reunion.lock.json`, archive gardée dans `geodata/raw/ign/`).
-- **APK de débogage** : `npm run build && npx cap sync android`, puis
+- **APK de débogage** : `npm run build`, retirer `dist/photos/p/` (le plein écran des photos vient du site), `npx cap sync android`, puis
   `./gradlew assembleDebug` dans `android/` avec `JAVA_HOME` sur un JDK 21 ;
   la CI le construit aussi à la demande (workflow « Android »).
 - **Crédits** : frontières Natural Earth (domaine public), noms Unicode

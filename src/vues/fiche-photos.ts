@@ -30,6 +30,8 @@
 // un toucher, « × », Échap ou un retour le ferment par history.back(), la fiche
 // reste. Ce module ne touche pas à l'historique : il le demande (ouvrir, fermer).
 import { LIEUX_ILLUSTRES } from 'virtual:terramemo-photos-lieux';
+import { dansApk } from '../retour-android';
+import { SITE } from '../site';
 import { creer, croix } from './commun';
 import { remplir } from './textes';
 import { textesFiche } from './textes-fiche';
@@ -114,7 +116,8 @@ export const sourcePhotosSite: SourcePhotos = {
     return lireListe(await r.json());
   },
   vignette: (nom) => `/photos/v/${nom}.webp`,
-  plein: (nom) => `/photos/p/${nom}.webp`,
+  // L'APK n'embarque que les vignettes (§ 3.7 : 115 Mo de moins) : le plein écran y vient du site.
+  plein: (nom) => `${dansApk() ? `https://${SITE}` : ''}/photos/p/${nom}.webp`,
   observer(racine, visible) {
     if (typeof IntersectionObserver !== 'function') return null;
     return new IntersectionObserver(

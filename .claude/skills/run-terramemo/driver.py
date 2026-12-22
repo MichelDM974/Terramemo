@@ -8837,7 +8837,12 @@ def commande_apk(args):
              "installation refusée")
     debut = time.monotonic()
     # Après cap sync, le relevé des bibliothèques Android (#20) : le fichier des licences du build les liste.
-    for cmd, dossier in ((["npm", "run", "build"], RACINE), (["npx", "cap", "sync", "android"], RACINE),
+    # Photos (#34, étude fiche-lieu § 3.7) : toutes là avant le build ; l'APK garde les vignettes,
+    # le plein écran (115 Mo) vient du site : retiré de dist/ avant cap sync (un dist/ d'APK ne se
+    # déploie donc pas : le predeploy le refuse).
+    sans_plein = ["node", "-e", "require('fs').rmSync('dist/photos/p', { recursive: true })"]
+    for cmd, dossier in ((["npm", "run", "photos:verifier"], RACINE), (["npm", "run", "build"], RACINE),
+                         (sans_plein, RACINE), (["npx", "cap", "sync", "android"], RACINE),
                          (["node", "licences/android.mjs", "--verifier"], RACINE),
                          (["./gradlew", "assembleDebug"], RACINE / "android")):
         dire(f"$ {' '.join(cmd)}")
