@@ -36,7 +36,8 @@ export const PASTILLE = {
    * Un micro-État enclavé ou collé à un voisin par la terre (Vatican, Monaco,
    * Saint-Marin, Liechtenstein, Andorre) n'a pas de cible en mer : son disque
    * grandit avec le zoom, jusqu'à rayon_max_px, sans dépasser part_voisin de
-   * la taille à l'écran de son plus petit voisin (au zoom 4, l'Italie fait
+   * la taille à l'écran de son plus petit voisin, ni rayon_visible_px × k
+   * (au zoom 1, rien ne grandit, quel que soit l'écran ; au zoom 4, l'Italie fait
    * 22 px : le Vatican garde 3,5 px ; au zoom 33, il atteint 22 px). Décision
    * « Micro-États enclavés : disque qui grandit » (22/12/2026) : 13 px de
    * cible sur la terre, quel que soit le zoom, ne se touchaient pas au doigt.
@@ -104,7 +105,8 @@ function voisinsDe(entites: readonly Entite<Lieu>[]): Map<string, Lieu[]> {
 
 /**
  * Rayons des disques : rayon_visible_px, sauf un micro-État collé à un voisin
- * (part_voisin de son plus petit voisin, jusqu'à rayon_max_px). Deux disques
+ * (part_voisin de son plus petit voisin, au plus rayon_visible_px × k et
+ * rayon_max_px). Deux disques
  * ne se chevauchent jamais en grandissant : chacun s'arrête à mi-distance du
  * plus proche (sans descendre sous rayon_visible_px).
  */
@@ -114,7 +116,8 @@ function poserRayons(res: Pastille[], entites: readonly Entite<Lieu>[], echelle:
     const v = p.visible ? voisins.get(p.id) : undefined;
     if (!v) continue;
     const plusPetit = Math.min(...v.map((l) => tailleEcranPx(l, echelle, k)));
-    let r = Math.min(PASTILLE.rayon_max_px, PASTILLE.part_voisin * plusPetit);
+    // Borné aussi par le zoom (3,5 px × k) : au zoom de départ, rien ne grandit, même quand un grand écran montre déjà la France sur 130 px.
+    let r = Math.min(PASTILLE.rayon_max_px, PASTILLE.part_voisin * plusPetit, PASTILLE.rayon_visible_px * k);
     if (r <= PASTILLE.rayon_visible_px) continue;
     for (const q of res) {
       if (q === p || !q.visible) continue;

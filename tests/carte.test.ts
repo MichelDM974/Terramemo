@@ -236,6 +236,12 @@ describe('pick', () => {
     const rayon = (id: string, k: number) => calculerPastilles(donnees.entites, proj, k).find((p) => p.id === id)?.rayon_px;
     for (const k of [1, 2]) for (const id of ['VAT', 'MCO', 'SMR', 'LIE', 'AND']) expect(rayon(id, k)).toBe(PASTILLE.rayon_visible_px);
     expect(rayon('VAT', 4)).toBe(PASTILLE.rayon_visible_px); // l'Italie fait 22 px : 3,3 px, le disque garde 7 px
+    // Un grand écran (2 208 × 1 200, la France sur ~130 px dès le départ) : au zoom 1, rien ne grandit ; au zoom 2, 7 px au plus.
+    const grand = creerProjection('monde', 2208, 1200);
+    for (const id of ['VAT', 'MCO', 'SMR', 'LIE', 'AND']) {
+      expect(calculerPastilles(donnees.entites, grand, 1).find((p) => p.id === id)?.rayon_px).toBe(PASTILLE.rayon_visible_px);
+      expect(calculerPastilles(donnees.entites, grand, 2).find((p) => p.id === id)?.rayon_px).toBeLessThanOrEqual(2 * PASTILLE.rayon_visible_px);
+    }
     // Au zoom 16, le Vatican suit l'Italie, Monaco la France ; Singapore et Malte (îles, cible en mer) gardent 7 px.
     expect(rayon('VAT', 16)).toBeCloseTo(PASTILLE.part_voisin * tailleEcranPx(entite('ITA').pays, s, 16), 5);
     expect(rayon('MCO', 16)).toBeCloseTo(PASTILLE.part_voisin * tailleEcranPx(entite('FRA').pays, s, 16), 5);
