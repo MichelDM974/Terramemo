@@ -41,8 +41,8 @@ describe('l’arbre (pur)', () => {
     // Le quiz général en tête de la racine (étude J2 § 7.1), puis Entraînement et Classé.
     expect(arbre.choix({ type: 'racine' })).toEqual(['quiz', 'entrainement', 'classe']);
     expect(arbre.choix({ type: 'quiz' })).toEqual(['facile', 'moyen', 'difficile', 'expert']);
-    expect(arbre.choix({ type: 'sujets', branche: 'entrainement' })).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
-    expect(arbre.choix({ type: 'sujets', branche: 'classe' })).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(arbre.choix({ type: 'sujets', branche: 'entrainement' })).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(arbre.choix({ type: 'sujets', branche: 'classe' })).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
     // Capitales : les séries des pays, tailles comprises (D37 c).
     expect(arbre.choix({ type: 'series', branche: 'entrainement', sujet: 'capitales' })).toEqual(SERIES_PAYS);
     expect(arbre.series('capitales').map((x) => x.n)).toEqual(arbre.series('pays').map((x) => x.n));
@@ -71,12 +71,13 @@ describe('l’arbre (pur)', () => {
     const localiser = (e: string) => e.split(':')[1] === 'localiser';
     expect(epreuvesClassees().filter(localiser).slice(0, 8)).toEqual(CATALOGUE.map((s) => idEpreuve(s.id)));
     expect(epreuvesClassees().filter(localiser).slice(8, 16)).toEqual(CATALOGUE.map((s) => idEpreuve(s.id, 'sansfaute')));
-    expect(epreuvesClassees().slice(0, 50)).toEqual([
+    expect(epreuvesClassees().slice(0, 57)).toEqual([
       ...SERIES_PAYS.map((x) => idEpreuve(x)),
       ...SERIES_PAYS.map((x) => idEpreuve(x, 'chrono', 'capitales')),
       ...SERIES_PAYS.map((x) => idEpreuve(x, 'chrono', 'drapeaux')),
       ...SERIES_PAYS.map((x) => idEpreuve(x, 'chrono', 'silhouettes')),
       ...SERIES_PAYS.slice(0, -1).map((x) => idEpreuve(x, 'chrono', 'voisins')),
+      ...SERIES_PAYS.map((x) => idEpreuve(x, 'chrono', 'villes')),
       ...SERIES_PAYS.map((x) => idEpreuve(x, 'chrono', 'habitants')),
       ...SERIES_PAYS.map((x) => idEpreuve(x, 'chrono', 'superficies')),
       idEpreuve('mers', 'chrono', 'mers'),
@@ -419,7 +420,7 @@ describe('la vue Jouer', () => {
   it('Classé : les sujets avec leur nombre ; Pays mène aux séries, Communes directement aux exercices de La Réunion', () => {
     const j = monter();
     j.ouvrir('classe');
-    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
     expect(j.panneau.innerText).toContain('195 pays');
     expect(j.panneau.innerText).toContain('24 communes');
     expect(j.panneau.querySelector('h2')?.textContent).toBe('Classé');
@@ -602,7 +603,7 @@ describe('la vue Jouer', () => {
     expect(r.innerText).toContain('12 à revoir · 6 nouveaux');
     expect(r.innerText).not.toContain('record');
     expect(r.disabled).toBe(false);
-    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
     r.click();
     expect(revision.lancer).toHaveBeenCalledTimes(1);
     // Pas d'adresse dans l'arbre : la ligne ne pousse rien.
@@ -739,7 +740,7 @@ describe('la vue Jouer : le sujet Capitales', () => {
   it('Entraînement : Pays, Capitales, Drapeaux, Océans et mers, Communes ; sa vignette (le monde et ses capitales en points) sans rien charger ; ses séries « 54 capitales »', () => {
     const j = monter();
     j.ouvrir('entrainement');
-    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
     expect(j.panneau.querySelector('[data-sujet="capitales"]')!.innerText).toContain('Capitales');
     expect(j.panneau.querySelector('[data-sujet="capitales"]')!.innerText).toContain('195 capitales');
     expect(j.panneau.querySelector('[data-sujet="capitales"] .vignette-carte .vignette-points')).not.toBeNull();
@@ -753,7 +754,7 @@ describe('la vue Jouer : le sujet Capitales', () => {
     for (const m of ['apprendre', 'localiser', 'nommer'] as const) expect(j.panneau.querySelector(`[data-mode="${m}"]`)!.innerText).toContain(textes.jouer.exercices.capitales[m]);
     // Sous Classé aussi (partie C).
     j.ouvrir('classe');
-    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
     // Rien de capitales* demandé pour afficher Jouer.
     expect(demandes).toEqual([]);
     expect(capitalesChargees()).toBeNull();
@@ -816,7 +817,7 @@ describe('la vue Jouer : Classé › Capitales', () => {
   it('Classé : Pays, Capitales, Drapeaux, Océans et mers, Communes', () => {
     const j = monter();
     j.ouvrir('classe');
-    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
     expect(j.panneau.querySelector('[data-sujet="capitales"] .vignette-points')).not.toBeNull();
   });
 
@@ -879,7 +880,7 @@ describe('la vue Jouer : le sujet Drapeaux', () => {
   it('Entraînement : Pays, Capitales, Drapeaux, Océans et mers, Communes (D53 b) ; son icône (D53 a) sans rien charger ; « 195 drapeaux », « 54 drapeaux »', () => {
     const j = monter();
     j.ouvrir('entrainement');
-    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
     const tuile = j.panneau.querySelector('[data-sujet="drapeaux"]')!;
     expect(tuile.innerText).toContain('Drapeaux');
     expect(tuile.innerText).toContain('195 drapeaux');
@@ -908,7 +909,7 @@ describe('la vue Jouer : le sujet Drapeaux', () => {
     j.ouvrir('entrainement', 'pays', 'Africa');
     expect(j.panneau.querySelector('#jouer-aide')).toBeNull();
     j.ouvrir('classe');
-    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
     // Rien de drapeaux* demandé pour afficher Jouer.
     expect(demandes).toEqual([]);
     expect(drapeauxCharges()).toBeNull();
@@ -1056,7 +1057,7 @@ describe('la vue Jouer : le sujet Océans et mers', () => {
   it('Entraînement : après Drapeaux, avant Communes ; « 50 océans et mers » et sa vignette sans rien charger ; la série unique sautée ; Apprendre, Trouver, Reconnaître', () => {
     const j = monter();
     j.ouvrir('entrainement');
-    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
     const tuile = j.panneau.querySelector('[data-sujet="mers"]')!;
     expect(tuile.innerText).toContain('Océans et mers');
     expect(tuile.innerText).toContain('50 océans et mers');
@@ -1083,7 +1084,7 @@ describe('la vue Jouer : le sujet Océans et mers', () => {
     enregistrerPartie(localStorage, idEpreuve('mers', 'sansfaute', 'mers'), { points: 17, justes: 17, questions: 18, temps_ms: 60_000 }, 1);
     const j = monter();
     j.ouvrir('classe');
-    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(j.attr('data-sujet')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
     const tuile = j.panneau.querySelector('[data-sujet="mers"]')!;
     expect(tuile.innerText).toContain('50 océans et mers');
     expect(tuile.querySelector('.vignette-carte .vignette-mer')).not.toBeNull();

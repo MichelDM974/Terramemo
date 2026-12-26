@@ -7,7 +7,7 @@
 import { REGLES } from '../quiz/regles';
 import { DIFFICULTES, type Difficulte } from '../quiz/types';
 import type { Domaine } from '../srs/fiches';
-import { SILHOUETTES_VISIBLES } from '../visibles';
+import { SILHOUETTES_VISIBLES, VILLES_VISIBLES } from '../visibles';
 import { comparerScores, DELAI_CHRONO_MS, pointsQuestion, scoreEpreuve, semaine, type ReponseChrono, type ScoreEpreuve } from './bareme';
 
 /**
@@ -279,6 +279,8 @@ export const EPREUVES_SUJETS: readonly PaireEpreuve[] = [
   // Voisins (J4, lot 2) : les séries des pays sans l'Océanie (une seule question, la Papouasie-Nouvelle-Guinée,
   // qui reste dans « tous ») ; TAILLES_VOISINS.
   ...SERIES_MONDE.filter((s) => s !== 'Oceania').map((serie): PaireEpreuve => ({ sujet: 'voisins', serie })),
+  // Villes (J4, lot 4b) : toutes les villes et les six continents (TAILLES_VILLES).
+  ...(VILLES_VISIBLES ? SERIES_MONDE.map((serie): PaireEpreuve => ({ sujet: 'villes', serie })) : []),
   // Habitants et Superficies (J4, lot 3 ; § 5.5) : les séries des pays et leurs tailles (TAILLES_MONDE), au curseur,
   // 15 s par question comme le toucher.
   ...SERIES_MONDE.map((serie): PaireEpreuve => ({ sujet: 'habitants', serie })),
@@ -339,10 +341,10 @@ export function sujetEpreuve(epreuve: string): Domaine | null {
  * Les voisins (D603 a, lot 2) : 156 + 155 = 311 (l'Océanie n'a pas de série),
  * 1 555 ; les habitants et les superficies (lot 3) : 390 chacun (195 + 195,
  * les séries des pays), 2 335 ; les silhouettes y ajoutent 166 + 166 = 332
- * quand elles sont visibles : 2 667, que les règles acceptent déjà (règles
- * d'abord).
+ * quand elles sont visibles, 2 667 ; les villes (lot 4b) 200 + 200 = 400 :
+ * 3 067, que les règles acceptent déjà (règles d'abord).
  */
-export const BORNE_GENERAL = 1244 + 311 + 2 * 390 + (SILHOUETTES_VISIBLES ? 2 * 166 : 0);
+export const BORNE_GENERAL = 1244 + 311 + 2 * 390 + (SILHOUETTES_VISIBLES ? 2 * 166 : 0) + (VILLES_VISIBLES ? 2 * 200 : 0);
 
 /** Questions de chaque série du monde : les 195 pays jouables (src/vues/cibles.ts), répartis en six continents. */
 const TAILLES_MONDE: Readonly<Record<string, number>> = { tous: 195, Africa: 54, 'North America': 23, 'South America': 12, Asia: 48, Europe: 44, Oceania: 14 };
@@ -350,6 +352,8 @@ const TAILLES_MONDE: Readonly<Record<string, number>> = { tous: 195, Africa: 54,
 const TAILLES_SILHOUETTES: Readonly<Record<string, number>> = { tous: 166, Africa: 49, 'North America': 16, 'South America': 12, Asia: 45, Europe: 38, Oceania: 6 };
 /** Les voisins (étude J4 § 3.4) : les pays jouables qui ont au moins un voisin jouable (aVoisins de srs/fiches.ts), sans série d'Océanie. */
 const TAILLES_VOISINS: Readonly<Record<string, number>> = { tous: 156, Africa: 48, 'North America': 12, 'South America': 12, Asia: 41, Europe: 42 };
+/** Les villes (D608, D622) : les 200 jouables, par continent (VILLES_CONTINENT de src/map/villes.ts). */
+const TAILLES_VILLES: Readonly<Record<string, number>> = { tous: 200, Africa: 29, 'North America': 14, 'South America': 11, Asia: 51, Europe: 85, Oceania: 10 };
 /**
  * Le temps le plus long d'un Chrono des Voisins, par série (ms) : la somme des délais de ses questions (D607 a :
  * 4 s plus 2 s par voisin), bornée ainsi par les règles (tempsVoisins() de firestore.rules : tests/chrono.test.ts
@@ -375,6 +379,7 @@ const TAILLES_SERIES: Readonly<Partial<Record<Domaine, Readonly<Record<string, n
   drapeaux: TAILLES_MONDE,
   silhouettes: TAILLES_SILHOUETTES,
   voisins: TAILLES_VOISINS,
+  villes: TAILLES_VILLES,
   habitants: TAILLES_MONDE,
   superficies: TAILLES_MONDE,
   communes: { reunion: 24 },

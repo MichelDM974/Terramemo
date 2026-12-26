@@ -15,7 +15,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestE
 import { deleteDoc, doc, getDoc, getDocs, collection, collectionGroup, increment, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../src/visibles', () => ({ SILHOUETTES_VISIBLES: true }));
+vi.mock('../src/visibles', () => ({ SILHOUETTES_VISIBLES: true, VILLES_VISIBLES: true }));
 import { semaine } from '../src/epreuve/bareme';
 import { BORNE_GENERAL, clePermise, clePseudo, formePseudo, idEpreuve, idQuiz, pseudoValide, TEMPS_CHRONO_VOISINS_MS, tempsMaxQuiz, vraisemblable } from '../src/epreuve/chrono';
 import { DIFFICULTES } from '../src/quiz/types';
@@ -382,12 +382,15 @@ describe.skipIf(!hote)('règles des classements (émulateur)', () => {
     });
   });
 
-  it('général : la somme des épreuves du Chrono des sujets ouverts, 2667 questions au plus (390 des pays + 24 de l’île + 390 des capitales + 390 des drapeaux + 50 des mers + 332 des silhouettes + 311 des voisins + 390 des habitants + 390 des superficies, D40 a, D603 a)', async () => {
+  it('général : la somme des épreuves du Chrono des sujets ouverts, 3067 questions au plus (390 des pays + 24 de l’île + 390 des capitales + 390 des drapeaux + 50 des mers + 332 des silhouettes + 311 des voisins + 400 des villes + 390 des habitants + 390 des superficies, D40 a, D603 a)', async () => {
     const a = db('ana');
-    expect(BORNE_GENERAL).toBe(2667);
+    expect(BORNE_GENERAL).toBe(3067);
+    await assertSucceeds(setDoc(place(a, 'michel', 'toujours', 'general'), score({ questions: 3067, justes: 600, points: 600, temps_ms: 9_000_000 })));
+    await env.clearFirestore();
+    await assertFails(setDoc(place(a, 'michel', 'toujours', 'general'), score({ questions: 3068, justes: 600, points: 600, temps_ms: 9_000_000 })));
+    // 2667, la borne d'avant les villes (l'APK et les onglets pas encore à jour), reste acceptée.
     await assertSucceeds(setDoc(place(a, 'michel', 'toujours', 'general'), score({ questions: 2667, justes: 600, points: 600, temps_ms: 9_000_000 })));
     await env.clearFirestore();
-    await assertFails(setDoc(place(a, 'michel', 'toujours', 'general'), score({ questions: 2668, justes: 600, points: 600, temps_ms: 9_000_000 })));
     // 2335, celle du client qui cache les silhouettes, et 1887, la borne d'avant les habitants et les superficies, restent acceptées.
     await assertSucceeds(setDoc(place(a, 'michel', 'toujours', 'general'), score({ questions: 2335, justes: 600, points: 600, temps_ms: 9_000_000 })));
     await env.clearFirestore();
@@ -433,6 +436,8 @@ describe.skipIf(!hote)('règles des classements (émulateur)', () => {
       { questions: 2335, justes: 600, points: 600, temps_ms: 9_000_000 },
       { questions: 2667, justes: 600, points: 600, temps_ms: 9_000_000 },
       { questions: 2668, justes: 600, points: 600, temps_ms: 9_000_000 },
+      { questions: 3067, justes: 600, points: 600, temps_ms: 9_000_000 },
+      { questions: 3068, justes: 600, points: 600, temps_ms: 9_000_000 },
     ];
     for (const [i, c] of cas.entries()) {
       const ecrire = setDoc(place(db('ana'), `joueur ${i}`, 'toujours', 'general'), score({ ...c, pseudo: `Joueur ${i}` }));
@@ -543,6 +548,24 @@ describe.skipIf(!hote)('règles des classements (émulateur)', () => {
       }
       await assertFails(setDoc(place(a, 'michel', 'toujours', 'chrono:silhouettes:reunion'), score({ questions: 24, justes: 23, points: 23, temps_ms: 120_000 })));
       await assertFails(setDoc(place(a, 'michel', 'toujours', 'minute:silhouettes:Oceania'), score({ questions: 6, justes: 6, points: 6, temps_ms: 60_000 })));
+    });
+  });
+
+  describe('épreuves des villes (lot 4b du J4, D608, D603 a : 200 villes, dans les séries des pays)', () => {
+    it('chaque série : tous 200, Afrique 29, Asie 51, Europe 85, Amérique du Nord 14, Amérique du Sud 11, Océanie 10 ; une question de plus, de moins, l’île ou Minute refusées', async () => {
+      const a = db('ana');
+      const tailles: Record<string, number> = { tous: 200, Africa: 29, Asia: 51, Europe: 85, 'North America': 14, 'South America': 11, Oceania: 10 };
+      for (const [serie, n] of Object.entries(tailles)) {
+        for (const mode of ['chrono', 'sansfaute'] as const) {
+          const e = idEpreuve(serie, mode, 'villes');
+          await assertSucceeds(setDoc(place(a, 'michel', 'toujours', e), score({ questions: n, justes: n, points: n, temps_ms: n * 5_000 })));
+          await assertFails(setDoc(place(a, 'grand', 'toujours', e), score({ pseudo: 'Grand', questions: n + 1, justes: n + 1, points: n + 1, temps_ms: n * 5_000 })));
+        }
+        await assertFails(setDoc(place(a, 'petit', 'toujours', idEpreuve(serie, 'chrono', 'villes')), score({ pseudo: 'Petit', questions: n - 1, justes: 5, points: 5, temps_ms: n * 5_000 })));
+      }
+      await assertSucceeds(setDoc(place(a, 'michel', cetteSemaine(), idEpreuve('Africa', 'chrono', 'villes')), score({ questions: 29, justes: 20, points: 20, temps_ms: 200_000 })));
+      await assertFails(setDoc(place(a, 'michel', 'toujours', 'chrono:villes:reunion'), score({ questions: 24, justes: 23, points: 23, temps_ms: 120_000 })));
+      await assertFails(setDoc(place(a, 'michel', 'toujours', 'minute:villes:Oceania'), score({ questions: 10, justes: 10, points: 10, temps_ms: 60_000 })));
     });
   });
 

@@ -439,14 +439,14 @@ describe('fichiers, sources et reproduction', () => {
     expect(gzipSync(texteVilles).length + gzipSync(texteFr).length).toBeLessThanOrEqual(6000);
   });
 
-  it('aucun module de l’appli ne lit encore les villes (lot 4b) : rien de visible', () => {
+  it('un seul module de l’appli lit les villes, à la demande (src/map/villes.ts, chargerVilles) : rien au premier affichage', () => {
     const fichiers = readdirSync('src', { recursive: true }).map(String).filter((f) => /\.(ts|js|json)$/.test(f));
-    for (const f of fichiers) {
-      const code = readFileSync(join('src', f), 'utf8');
-      expect(code, f).not.toMatch(/villes(\.fr)?\.json/);
-      // Aucun chemin de /geo/ construit (concaténé ou gabarit) : la recherche ci-dessus suffit.
-      expect(code, f).not.toMatch(/geo\/['"`]\s*\+|geo\/\$\{/);
-    }
+    // Hors commentaires : le nom des fichiers n'est écrit que par leur lecteur.
+    const sansCommentaires = (c: string) => c.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$|\s\/\/ .*$/gm, '');
+    const codes = new Map(fichiers.map((f) => [f, sansCommentaires(readFileSync(join('src', f), 'utf8'))]));
+    expect([...codes].filter(([, c]) => /villes(\.fr)?\.json/.test(c)).map(([f]) => f)).toEqual(['map/villes.ts']);
+    // Aucun chemin de /geo/ construit (concaténé ou gabarit) : la recherche ci-dessus suffit.
+    for (const [f, code] of codes) expect(code, f).not.toMatch(/geo\/['"`]\s*\+|geo\/\$\{/);
     // Ni préchargé par la page ni par le service worker (src/sw/construction.ts) à la première visite.
     expect(readFileSync('index.html', 'utf8')).not.toMatch(/villes/);
     expect(readFileSync('src/sw/construction.ts', 'utf8')).toMatch(/EN_PLUS_PREMIERE_VISITE = \['\/geo\/monde-leger\.topo\.json'\];/);

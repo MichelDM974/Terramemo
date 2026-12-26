@@ -13,7 +13,7 @@ export const DIFFICULTES: readonly Difficulte[] = ['facile', 'moyen', 'difficile
 export type Niveau = 1 | 2 | 3;
 
 /** Les sujets du quiz : ceux du J2 (D51 : pas de communes de La Réunion), les silhouettes du J4 (D604 a). */
-export type SujetQuiz = 'pays' | 'capitales' | 'drapeaux' | 'silhouettes' | 'mers';
+export type SujetQuiz = 'pays' | 'capitales' | 'drapeaux' | 'silhouettes' | 'villes' | 'mers';
 
 export interface Question {
   sujet: SujetQuiz;

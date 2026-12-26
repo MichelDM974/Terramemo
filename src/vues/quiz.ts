@@ -46,14 +46,14 @@ import { profilModifie } from '../sync/pont';
 import { NIVEAU_QUIZ, adresse, nomDifficulte, nomQuiz, nomSujet } from './arbre';
 import { ANNONCE_MS, ATTENTE_IMAGE_MS, CHARGEMENT_VU_MS } from './chrono';
 import { blocClassement, lirePseudo, publierPartie } from './classement';
-import { anneauSiPetite, anneauZone, chargementSujet, creer, croix, etiqueterFaute, etiqueterJuste, fmtKm, ligneFiche, mersPosees, optionsNoter, pastillesPour, poserContenu, poserEnonce, rendreFocusLigne, texteAdmis, zonesDuSujet, type ContexteVue, type Vue } from './commun';
+import { anneauSiPetite, anneauZone, chargementSujet, creer, croix, etiqueterFaute, etiqueterJuste, ficheDe, ligneFiche, mersPosees, optionsNoter, pastillesPour, pointTouche, poserContenu, poserEnonce, RAYON_TOUCHE_PX, rendreFocusLigne, texteAdmis, texteBilanFaux, texteFauxEpreuve, zonesDuSujet, type ContexteVue, type Vue } from './commun';
 import { creerJauge } from './jauge';
 import { allumerZone } from './nommer';
 import { NB_CHOIX } from './qcm';
 import { fmtJustes, fmtTemps, scoreCourt, scoreLong } from './scores';
 import { creerSuite } from './suite';
 import { rendu, silhouettesChargees, type Contenu, type RenduSujet } from './sujets';
-import { SILHOUETTES_VISIBLES } from '../visibles';
+import { SILHOUETTES_VISIBLES, VILLES_VISIBLES } from '../visibles';
 import { remplir, textes } from './textes';
 
 const Q = textes.quiz;
@@ -145,11 +145,11 @@ export function avisInterrompue(p: PartieInterrompue): string {
  * sa notoriété et ses paires de drapeaux proches (quiz/donnees.ts), les
  * capitales, le manifeste des drapeaux (sans les images : la vue les attend
  * au départ), le morceau des silhouettes quand elles sont visibles
- * (src/visibles.ts) et la couche marine, posée sur la carte du monde ; null si tout
+ * (src/visibles.ts), les villes et la couche marine, posées sur la carte du monde ; null si tout
  * est déjà là. Jouer l'appelle (statut, échec hors ligne : jouer.ts).
  */
 export function preparerQuiz(ctx: Pick<ContexteVue, 'carte' | 'donnees'>): Promise<unknown> | null {
-  const sujets = ['capitales', 'drapeaux', ...(SILHOUETTES_VISIBLES ? (['silhouettes'] as const) : []), 'mers'] as const;
+  const sujets = ['capitales', 'drapeaux', ...(SILHOUETTES_VISIBLES ? (['silhouettes'] as const) : []), ...(VILLES_VISIBLES ? (['villes'] as const) : []), 'mers'] as const;
   const attentes = [donneesQuizChargees() ? null : chargerDonneesQuiz(), ...sujets.map((s) => chargementSujet(s, ctx))].filter(
     (p): p is Promise<unknown> => p !== null,
   );
@@ -168,6 +168,7 @@ export function generateursQuiz(ctx: Pick<ContexteVue, 'donnees'>): Generateur[]
     drapeaux: drapeauxCharges(),
     proches: q.proches,
     silhouettes: silhouettesChargees()?.proches ?? null,
+    villes: ctx.donnees.villes ?? null,
     mers: mersPosees(ctx.donnees).map((e) => e.pays),
     nomsMers: nomsMersCharges(),
   };
@@ -232,7 +233,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
   let partie: PartieQuiz | null = null;
   /** Le rendu de chaque sujet de la partie, en épreuve (le même pour tous), la capitale montrée étant celle du tirage. */
   let rendus = new Map<SujetQuiz, RenduSujet>();
-  let zones: Record<'monde' | 'mers', ReturnType<typeof zonesDuSujet>> | null = null;
+  let zones: Record<'monde' | 'mers' | 'villes', ReturnType<typeof zonesDuSujet>> | null = null;
   /** Change à chaque départ ou sortie : un chargement d'images ou un décodage arrivé après ne lance rien. */
   let jeton = 0;
   let enChargement = false;
@@ -260,7 +261,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
   let bilanAuRetour = false;
 
   const rs = (q: Question): RenduSujet => rendus.get(q.sujet)!;
-  const zonesDe = (q: Question) => zones![q.sujet === 'mers' ? 'mers' : 'monde'];
+  const zonesDe = (q: Question) => zones![q.sujet === 'mers' || q.sujet === 'villes' ? q.sujet : 'monde'];
 
   function arreterMinuteries(): void {
     clearTimeout(minuterie);
@@ -341,7 +342,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     const questions = tirer(d);
     const capitales = new Map(questions.filter((q) => q.sujet === 'capitales' && q.indice).map((q) => [q.cible, q.indice!]));
     rendus = new Map([...new Set(questions.map((q) => q.sujet))].map((s) => [s, rendu(s, t.donnees, { epreuve: true, capitale: (id) => capitales.get(id) })]));
-    zones = { monde: zonesDuSujet('pays', t), mers: zonesDuSujet('mers', t) };
+    zones = { monde: zonesDuSujet('pays', t), mers: zonesDuSujet('mers', t), villes: zonesDuSujet('villes', t) };
     const commencer = () => {
       if (j !== jeton) return;
       arreterMinuteries();
@@ -563,7 +564,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     if (!j) return remplir(Q.bilan_sans_reponse, { cible });
     if (j.temps_ms == null) return remplir(T.bilan_expire, { pays: cible });
     if (q.forme === 'qcm') return remplir(TT.bilan_nommer_faux, { cible, choisi: r.nomChoix(j.touche ?? '', q.cible) });
-    return remplir(E.bilan_faux, { pays: cible, touche: r.touche(j.touche), km: j.distance_km == null ? '—' : fmtKm(j.distance_km) });
+    return texteBilanFaux(r, q.cible, j.touche, j.distance_km, '—');
   }
 
   /**
@@ -590,9 +591,9 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     const s = bp.semaine;
     const detail = [...p.parSujet()].map(([su, x]) => remplir(Q.par_sujet, { sujet: nomSujet(su), justes: x.justes, n: x.questions })).join(' · ');
     // Une erreur touchée : la fiche de la cible, sur le monde (#34, lot F6).
-    const ouvrir = ctx.ouvrirFiche;
     const rates = p.questions.flatMap((q, i) => {
       const j = p.jouees[i];
+      const ouvrir = ficheDe(q.sujet, ctx.ouvrirFiche);
       return j?.juste ? [] : [ligneFiche(q.cible, rs(q).lieu(q.cible), rate(q, j), ouvrir && (() => ouvrir(t.nom, q.cible)))];
     });
     const versCarte = o.versCarte;
@@ -690,16 +691,18 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
         const pick = note.pick;
         const j = partie!.repondre(pick?.id ?? null, note.juste, note.distance_km, temps_ms);
         marquerJuste(q);
+        const doigt = pointTouche(r, note);
+        if (doigt) t.carte.anneauEn(doigt, 'choisi', RAYON_TOUCHE_PX);
         if (j.juste) {
           etiqueterJuste(t.carte, r, id);
           retro.className = 'essai-retro juste';
-          const lieu = r.retro(id);
+          const lieu = r.retro(id, note.distance_km);
           retro.textContent = `${remplir(E.juste, { admis: texteAdmis(r, id, note.admis) })}${lieu ? ` · ${lieu}` : ''}`;
         } else {
           if (pick && pick.id !== id) t.carte.marquer(pick.id, 'faux');
           etiqueterFaute(t.carte, r, pick?.id ?? null, id);
           retro.className = 'essai-retro faux';
-          retro.textContent = remplir(E.faux, { touche: r.touche(pick?.id ?? null), km: note.distance_km == null ? '—' : fmtKm(note.distance_km), cible: r.lieu(id) });
+          retro.textContent = texteFauxEpreuve(r, id, pick?.id ?? null, note.distance_km);
         }
         apres(j);
         return { pick, cible: id, juste: note.juste, distance_km: note.distance_km };

@@ -7,6 +7,7 @@
 // version d'avant), et rendues ici par le sujet factice (sujet-factice.ts) ;
 // le vrai rendu des capitales : tests/capitales.test.ts et les tests des vues
 // (nommer-vue, essai-reprise, chrono-vue, seance-vue : « sujet Capitales »).
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { depotMemoire } from '../src/journal/depot';
 import { ouvrirMemoire, type Memoire } from '../src/journal/memoire';
@@ -16,6 +17,7 @@ import { carteMemoire, CLE_SUJET_MEMOIRE, domaineDe, garderSujetMemoire, lireSuj
 import type { ContexteVue } from '../src/vues/commun';
 import { vueExplorer } from '../src/vues/explorer';
 import { remplir, textes } from '../src/vues/textes';
+import { IDS_VILLES, oublierVilles } from '../src/map/villes';
 import { El, installerDom } from './dom-factice';
 import { remplaces, TEXTES_FACTICES } from './sujet-factice';
 
@@ -156,12 +158,16 @@ describe('carte de la mémoire : le choix dans la légende de l’accueil', () =
     const zone = new El('main');
     const teintes: (Map<string, number> | null)[] = [];
     let pick = 'ITA';
+    const villes: boolean[] = [];
+    const pastilles: boolean[] = [];
     const carte = {
-      cacherPastilles() {},
+      cacherPastilles: (oui: boolean) => void pastilles.push(oui),
       effacerMarques() {},
       marquer() {},
       anneau() {},
       teinter: (t: Map<string, number> | null) => void teintes.push(t),
+      montrerVilles: (oui: boolean) => void villes.push(oui),
+      prendreVilles: (v: unknown[]) => void Object.assign(donnees, { villes: v }),
       pick: () => ({ id: pick, via: 'trace' }),
       hote: new El('div'),
       montrer() {},
@@ -183,6 +189,9 @@ describe('carte de la mémoire : le choix dans la légende de l’accueil', () =
       legende: zone.querySelector('#legende-memoire')!,
       choix: () => zone.querySelector('#legende-sujet'),
       derniere: () => teintes.at(-1),
+      villes,
+      pastilles,
+      donnees: donnees as { villes?: unknown[] },
       // La ligne de la mémoire, à part dans la barre depuis la fiche d'un lieu (#34, § 4.1).
       detail: () => zone.querySelector('#barre-carte .barre-memoire')!.textContent,
       toucher: (id: string) => {
@@ -192,12 +201,41 @@ describe('carte de la mémoire : le choix dans la légende de l’accueil', () =
     };
   }
 
-  it('les jouables de cette version (lot 3b, J4 lots 2 et 3) : Pays, Capitales, Drapeaux, Silhouettes, Voisins, Habitants, Superficies, Mers dans le choix, dans cet ordre, nommés comme dans Jouer (Mers : le nom court)', async () => {
+  it('les jouables de cette version (lot 3b, J4 lots 2 et 3) : Pays, Capitales, Drapeaux, Silhouettes, Voisins, Villes, Habitants, Superficies, Mers dans le choix, dans cet ordre, nommés comme dans Jouer (Mers : le nom court)', async () => {
     const v = monter(carteMemoire(await memoire(), () => true));
     v.vue.activer();
     const choix = v.choix()!;
-    expect(choix.querySelectorAll('option').map((o) => o.getAttribute('value'))).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers']);
-    expect(choix.innerText).toBe(`${textes.jouer.sujets.pays.nom}${textes.jouer.sujets.capitales.nom}${textes.jouer.sujets.drapeaux.nom}${textes.jouer.sujets.silhouettes.nom}${textes.jouer.sujets.voisins.nom}${textes.jouer.sujets.habitants.nom}${textes.jouer.sujets.superficies.nom}Mers`);
+    expect(choix.querySelectorAll('option').map((o) => o.getAttribute('value'))).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers']);
+    expect(choix.innerText).toBe(`${textes.jouer.sujets.pays.nom}${textes.jouer.sujets.capitales.nom}${textes.jouer.sujets.drapeaux.nom}${textes.jouer.sujets.silhouettes.nom}${textes.jouer.sujets.voisins.nom}${textes.jouer.sujets.villes.nom}${textes.jouer.sujets.habitants.nom}${textes.jouer.sujets.superficies.nom}Mers`);
+  });
+
+  it('Villes (J4, lot 4b) : ses 200 points posés sur la carte à la demande, montrés tant que ce sujet l’est, sans les pastilles ; cachés en changeant de sujet et en partant', async () => {
+    oublierVilles();
+    const lus: string[] = [];
+    vi.stubGlobal('fetch', async (u: string) => (lus.push(u), { ok: true, json: async () => JSON.parse(readFileSync(`public${u}`, 'utf8')) }));
+    const v = monter(carteMemoire(await memoire(), () => true));
+    v.vue.activer();
+    expect(lus).toEqual([]);
+    expect(v.villes.includes(true)).toBe(false);
+    const choix = v.choix()!;
+    choix.value = 'villes';
+    choix.emettre('change');
+    await vi.waitFor(() => expect(v.donnees.villes).toHaveLength(200));
+    expect(lus.sort()).toEqual(['/geo/villes.fr.json', '/geo/villes.json']);
+    await vi.waitFor(() => expect(v.villes.at(-1)).toBe(true));
+    expect(v.pastilles.at(-1)).toBe(true);
+    expect(v.legende.innerText).toContain('0/200 maîtrisées');
+    choix.value = 'pays';
+    choix.emettre('change');
+    expect(v.villes.at(-1)).toBe(false);
+    expect(v.pastilles.at(-1)).toBe(false);
+    choix.value = 'villes';
+    choix.emettre('change');
+    expect(v.villes.at(-1)).toBe(true);
+    v.vue.desactiver();
+    expect(v.villes.at(-1)).toBe(false);
+    expect(lus).toHaveLength(2);
+    oublierVilles();
   });
 
   it('un seul sujet jouable : pas de choix dans la légende', async () => {
@@ -237,14 +275,14 @@ describe('carte de la mémoire : capitales (lot 1), drapeaux (lot 2) et mers (lo
   beforeEach(() => installerDom());
   afterEach(() => vi.unstubAllGlobals());
 
-  it('par défaut, le monde a huit sujets (Pays, Capitales, Drapeaux, Silhouettes, Voisins, Habitants, Superficies, Mers) ; teintes, maîtrisés et détail des vraies capitales, des vrais drapeaux et des mers', async () => {
+  it('par défaut, le monde a neuf sujets (Pays, Capitales, Drapeaux, Silhouettes, Voisins, Villes, Habitants, Superficies, Mers) ; teintes, maîtrisés et détail des vraies capitales, des vrais drapeaux et des mers', async () => {
     const m = await memoire();
     const evt = (fiche: string, correct: boolean) =>
       evenementReponse({ seance: null, appareil: m.appareil, horloge: () => ({ ts: T0, tz: 240 }), nouvelId: () => m.nouvelId() }, fiche, 'rappel', { correct, duree_ms: 1000 }, correct ? 3 : 1);
     // Le drapeau de l'Italie raté aujourd'hui (Again) : « Drapeau : vu 1 fois · revient demain » ; la Méditerranée aussi.
     await m.ecrire([evt('drapeaux:ITA:localiser', false), evt('mers:medit:localiser', false)]);
     const c = carteMemoire(m, () => true);
-    expect(c.sujets('monde')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers']);
+    expect(c.sujets('monde')).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers']);
     expect(c.sujets('reunion')).toEqual([]);
     expect(c.sujet('monde')).toBe('pays');
     c.choisir('monde', 'capitales');
@@ -293,6 +331,18 @@ describe('carte de la mémoire : capitales (lot 1), drapeaux (lot 2) et mers (lo
     expect(c.detail('monde', 'egee', true)).toBe(M.jamais_vu);
     expect(c.detail('monde', 'ITA', true)).toContain('Drapeau : vu 1 fois · revient demain');
     expect(c.detail('monde', 'ITA', true)).not.toContain('Mer');
+    // Les villes (J4, lot 4b) : sur leurs 200, une ville jamais vue absente des teintes (neutre), une ratée dans le seau faible ;
+    // touchée, sa mémoire seule ; un pays n'a pas de ligne « Ville ».
+    const [vue, neuve] = IDS_VILLES as unknown as [string, string];
+    await m.ecrire([evt(`villes:${vue}:localiser`, false)]);
+    c.choisir('monde', 'villes');
+    expect(c.maitrises('monde', 195)).toBe('0/200 maîtrisées');
+    expect([...c.teintes('monde')!.keys()]).toEqual([vue]);
+    expect(c.detail('monde', vue, true)).toBe(`${remplir(M.vu_une, { n: 1 })} · ${M.revient_demain}`);
+    expect(c.detail('monde', neuve, true)).toBe(M.jamais_vu);
+    expect(c.detail('monde', 'ITA', true)).toContain('Drapeau : vu 1 fois');
+    expect(c.detail('monde', 'ITA', true)).not.toContain('Ville');
+    expect(carteMemoire(m, () => true, { jouables: ['pays', 'capitales'] }).detail('monde', vue, true)).toBeNull();
     // Une version sans les mers : une zone marine n'a pas de détail.
     expect(carteMemoire(m, () => true, { jouables: ['pays', 'capitales'] }).detail('monde', 'medit', true)).toBeNull();
   });

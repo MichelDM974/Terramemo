@@ -5,7 +5,8 @@ import { lireDrapeaux, type ManifesteDrapeaux } from '../src/map/drapeaux';
 import { assemblerInfos, parenteMer } from '../src/map/mers';
 import type { Pays } from '../src/map/types';
 import { lireNotoriete, lireProches } from '../src/quiz/donnees';
-import { generateurs, type DonneesGenerateurs } from '../src/quiz/generateurs';
+import { lireVilles } from '../src/map/villes';
+import { generateurs, RANGS_VILLES, type DonneesGenerateurs } from '../src/quiz/generateurs';
 import { graine } from '../src/quiz/hasard';
 import { REGLES } from '../src/quiz/regles';
 import { parts, tirerPartie } from '../src/quiz/tirage';
@@ -307,6 +308,63 @@ describe('sujets prêts seulement (§ 9.1)', () => {
       expect(p.filter((q) => q.sujet === 'pays')).toHaveLength(10);
       // Pays et capitales se partagent les mêmes entités : 20 pays différents.
       expect(new Set(p.map((q) => q.cible)).size).toBe(20);
+    }
+  });
+});
+
+// Les villes au quiz (J4, lot 4b ; étude § 4 et § 7.4, D604 a).
+describe('générateur des villes', () => {
+  const villes = lireVilles(lire('public/geo/villes.json'), lire('public/geo/villes.fr.json'));
+  const parId = new Map(villes.map((v) => [v.id, v]));
+  const AVEC = generateurs({ ...D, villes });
+  const g = AVEC.find((x) => x.sujet === 'villes')!;
+  const id = (nom: string) => villes.find((v) => v.nom === nom)!.id;
+  const tirees = (d: Difficulte) => GRAINES.map((s) => tirerPartie(AVEC, d, graine(s)));
+
+  it('dans l’ordre de Jouer, avant les mers ; sans ses données, pas de générateur', () => {
+    expect(AVEC.map((x) => x.sujet)).toEqual(['pays', 'capitales', 'drapeaux', 'villes', 'mers']);
+    expect(generateurs({ ...D, villes: [] }).map((x) => x.sujet)).not.toContain('villes');
+  });
+
+  it('les niveaux par rang de notoriété (à peu près des tiers), emboîtés ; Paris au niveau 1', () => {
+    expect(g.lieux(3)).toHaveLength(200);
+    for (const n of [1, 2] as const) {
+      expect(g.lieux(n).every((x) => parId.get(x)!.rang <= RANGS_VILLES[n - 1]!)).toBe(true);
+      expect(g.lieux(n).every((x) => g.lieux((n + 1) as 2 | 3).includes(x))).toBe(true);
+    }
+    expect(g.lieux(1).length).toBeGreaterThan(50);
+    expect(g.lieux(1)).toContain(id('Paris'));
+  });
+
+  it('Paris bloque la France dans la partie (sa capitale), Lyon non ; jamais la même entité deux fois', () => {
+    expect(g.entites(id('Paris'))).toEqual([id('Paris'), 'FRA']);
+    expect(g.entites(id('Lyon'))).toEqual([id('Lyon')]);
+    for (const d of DIFFICULTES)
+      for (const p of tirees(d)) {
+        const vues = p.flatMap((q) => AVEC.find((x) => x.sujet === q.sujet)!.entites(q.cible));
+        expect(new Set(vues).size).toBe(vues.length);
+      }
+  });
+
+  it.each(DIFFICULTES)('%s : 4 villes par partie, au QCM et (sauf au facile, tout en QCM) au toucher ; 4 choix différents, aucune ville au-dessus du niveau', (d) => {
+    const qs = tirees(d).flatMap((p) => {
+      const v = p.filter((q) => q.sujet === 'villes');
+      expect(p).toHaveLength(20);
+      expect(v).toHaveLength(4);
+      return v;
+    });
+    expect(new Set(qs.map((q) => q.forme))).toEqual(new Set(d === 'facile' ? ['qcm'] : ['qcm', 'toucher']));
+    const max = REGLES[d].niveauMax;
+    for (const q of qs) {
+      expect(g.lieux(max)).toContain(q.cible);
+      if (q.forme !== 'qcm') continue;
+      expect(new Set(q.choix).size).toBe(4);
+      expect(q.choix).toContain(q.cible);
+      for (const x of leurres(q)) {
+        expect(parId.has(x), x).toBe(true);
+        if (d === 'facile') expect(g.lieux(1), x).toContain(x);
+        if (d === 'facile' || d === 'moyen') expect(nomsProches(parId.get(x)!.nom, parId.get(q.cible)!.nom), `${x} ${q.cible}`).toBe(false);
+      }
     }
   });
 });

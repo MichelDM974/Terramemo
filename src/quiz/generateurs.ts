@@ -11,12 +11,13 @@
 import type { DonneesCapitales } from '../map/capitales';
 import type { DonneesDrapeaux } from '../map/drapeaux';
 import { mersPareilles, parenteMer } from '../map/mers';
+import type { Ville } from '../map/villes';
 import type { Mer, Pays } from '../map/types';
 import { aSilhouette, nommerPose, SANS_NOMMER, SANS_SILHOUETTE } from '../srs/fiches';
-import { SILHOUETTES_VISIBLES } from '../visibles';
+import { SILHOUETTES_VISIBLES, VILLES_VISIBLES } from '../visibles';
 import type { ProchesSilhouettes } from '../vues/silhouettes';
 import { nomsProches } from '../texte';
-import { choix, LEURRES_VOISINS, leurresParmi, sosiesDrapeau, VOISINS, type LieuQcm, type OptionsChoix, type SourceLeurres, type StrategieLeurres } from '../vues/qcm';
+import { choix, LEURRES_VOISINS, leurresParmi, leurresVilles, sosiesDrapeau, VOISINS, type LieuQcm, type OptionsChoix, type SourceLeurres, type StrategieLeurres } from '../vues/qcm';
 import type { Notoriete, ProchesDrapeaux } from './donnees';
 import { auHasard } from './hasard';
 import { LEURRES, REGLES, sansNomsProches } from './regles';
@@ -30,6 +31,8 @@ export interface DonneesGenerateurs {
   noms: Readonly<Record<string, string>>;
   notoriete: Notoriete;
   capitales?: DonneesCapitales | null;
+  /** Les villes posées sur la carte (DonneesCarte.villes). */
+  villes?: readonly Ville[] | null;
   drapeaux?: DonneesDrapeaux | null;
   /** Les paires de drapeaux proches (drapeaux-proches.json) : sans elles, pas de drapeaux. */
   proches?: ProchesDrapeaux | null;
@@ -367,10 +370,52 @@ export function generateurMers(d: DonneesGenerateurs): Generateur | null {
   return fabriquer(s);
 }
 
+/** Le rang (villes.json, de la plus connue à la moins connue) jusqu'où une ville est du niveau 1, puis du niveau 2 : à peu près des tiers des 200. */
+export const RANGS_VILLES: readonly [number, number] = [65, 130];
+
+/**
+ * Les villes (étude J4 § 4 et § 7.4, D604 a) : la cible est la ville ; un point allumé et quatre noms, ou son nom et l'on
+ * touche, à 100 km près. Leur niveau vient de leur rang de notoriété, celui qui a fait la liste (D608). Leurres : au
+ * facile et au moyen, des villes connues du même continent (une du même pays au moyen), jamais un nom proche ; au-delà,
+ * ceux de l'Entraînement, les plus proches du même pays d'abord (D612). Une ville capitale bloque son pays dans la
+ * partie : « la capitale de la France » et Paris allumée se répondraient.
+ */
+export function generateurVilles(d: DonneesGenerateurs): Generateur | null {
+  const villes = d.villes;
+  if (!villes?.length) return null;
+  const parId = new Map(villes.map((v) => [v.id, v]));
+  const ids = villes.map((v) => v.id).sort((a, b) => (a < b ? -1 : 1));
+  const capitaleDe = new Map<string, string[]>();
+  for (const p of d.capitales?.parPays.values() ?? []) for (const c of p.justes) capitaleDe.set(c.q, [...(capitaleDe.get(c.q) ?? []), p.pays]);
+  const niveau = (id: string): Niveau => {
+    const r = parId.get(id)!.rang;
+    return r <= RANGS_VILLES[0] ? 1 : r <= RANGS_VILLES[1] ? 2 : 3;
+  };
+  const groupe = (id: string) => parId.get(id)?.continent ?? '';
+  const connus = (max: Niveau) => ids.filter((id) => niveau(id) <= max);
+  const proches = leurresVilles(parId);
+  const s: Sujet = {
+    sujet: 'villes',
+    niveau,
+    ids,
+    jouables: new Set(ids),
+    lieuxQcm: parId,
+    groupe,
+    posable: () => true,
+    entites: (id) => [id, ...(capitaleDe.get(id) ?? [])],
+    connus: (df) => sourcesConnus({ groupe }, connus, REGLES[df].niveauMax, N_LEURRES),
+    strategie: (_id, df) => (LEURRES[df] === 'voisins' ? proches : undefined),
+    exclus: () => new Set(),
+    nomChoix: (id) => parId.get(id)?.nom ?? id,
+    nommeAuFacile: false,
+  };
+  return fabriquer(s);
+}
+
 /** Les générateurs des sujets prêts, dans l'ordre de Jouer (décision « Ordre des sujets ») : ceux dont les données manquent sont absents. */
 export function generateurs(d: DonneesGenerateurs): Generateur[] {
-  // Les silhouettes, quand leur liste est relue (src/visibles.ts).
-  return [generateurPays(d), generateurCapitales(d), generateurDrapeaux(d), SILHOUETTES_VISIBLES ? generateurSilhouettes(d) : null, generateurMers(d)].filter(
+  // Les silhouettes et les villes, quand elles se montrent (src/visibles.ts).
+  return [generateurPays(d), generateurCapitales(d), generateurDrapeaux(d), SILHOUETTES_VISIBLES ? generateurSilhouettes(d) : null, VILLES_VISIBLES ? generateurVilles(d) : null, generateurMers(d)].filter(
     (g): g is Generateur => g !== null,
   );
 }

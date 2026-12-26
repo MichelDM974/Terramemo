@@ -8,13 +8,14 @@ import { chargerCapitales, oublierCapitales } from '../src/map/capitales';
 import { chargerDrapeaux, drapeauxCharges, oublierDrapeaux } from '../src/map/drapeaux';
 import { assembler, type DonneesCarte } from '../src/map/donnees';
 import { chargerMers, IDS_MERS, oublierMers } from '../src/map/mers';
+import { IDS_VILLES, lireVilles } from '../src/map/villes';
 import { assemblerTerrain } from '../src/map/donnees-terrain';
 import type { Lieu, NomTerrain, Pays } from '../src/map/types';
 import type { Domaine } from '../src/srs/fiches';
 import { depotMemoire, type Depot } from '../src/journal/depot';
 import { ouvrirMemoire } from '../src/journal/memoire';
 import type { Evenement } from '../src/srs/journal';
-import { GRAPPE_OCEANS, grappesCommunes, grappesMers, grappesPays } from '../src/srs/grappes';
+import { GRAPPE_OCEANS, grappesCommunes, grappesMers, grappesPays, grappesVilles } from '../src/srs/grappes';
 import { INTRODUCTIONS_PAR_JOUR } from '../src/srs/planif';
 import { etat } from '../src/srs/rejeu';
 import { evenementReponse } from '../src/srs/seance';
@@ -84,6 +85,7 @@ async function monter(
     /** Un monde à soi (les mers : sa couche posée par chargerMers), au lieu du monde commun. */
     monde?: DonneesCarte;
     chargerMers?: () => Promise<unknown>;
+    chargerVilles?: () => Promise<unknown>;
     /** Le lieu retenu d'un sujet (D58 b, apprendre-lieu.ts lirePrefere). */
     prefere?: (sujet: Domaine) => string | null;
   } = {},
@@ -100,7 +102,7 @@ async function monter(
   });
   await memoire.pret;
   const seances = creerSeances({ memoire, monde: o.monde ?? monde, hasard: graine(3),
-    ...(o.chargerMers ? { chargerMers: o.chargerMers } : {}), ...(o.ile ? { ile: o.ile } : {}), ...(o.jouables ? { jouables: o.jouables } : {}), ...(o.charger ? { charger: o.charger } : {}),
+    ...(o.chargerVilles ? { chargerVilles: o.chargerVilles } : {}), ...(o.chargerMers ? { chargerMers: o.chargerMers } : {}), ...(o.ile ? { ile: o.ile } : {}), ...(o.jouables ? { jouables: o.jouables } : {}), ...(o.charger ? { charger: o.charger } : {}),
     ...(o.chargerCapitales ? { chargerCapitales: o.chargerCapitales } : {}),
     ...(o.chargerDrapeaux ? { chargerDrapeaux: o.chargerDrapeaux } : {}),
     ...(o.chargerCurseur ? { chargerCurseur: o.chargerCurseur } : {}),
@@ -615,35 +617,35 @@ describe('séance : le sujet de bout en bout', () => {
     }
   });
 
-  it('des fiches villes:, fleuves: et departements: au journal (lues dès le socle commun des J4, J5 et J6) : ni comptées, ni posées, ni teintées tant que leur domaine n’est pas jouable', async () => {
-    const qid = (id: string) => `Q${id.charCodeAt(0)}${id.charCodeAt(1)}`;
+  it('des fiches montagnes:, fleuves: et departements: au journal (lues dès le socle commun des J4, J5 et J6) : ni comptées, ni posées, ni teintées tant que leur domaine n’est pas jouable', async () => {
+    const mont = (id: string) => `m${id.toLowerCase()}`;
     const fleuve = (id: string) => `f${id.toLowerCase()}`;
     const insee = (id: string) => String(id.charCodeAt(0) + id.charCodeAt(2));
-    // Les voisins (lot 2 du J4), puis les habitants (lot 3), jouables, ont laissé leur place d'exemple aux villes.
-    const { m2, seul, copies } = await journalMixte([{ domaine: 'villes', ent: qid }, { domaine: 'fleuves', ent: fleuve }, { domaine: 'departements', ent: insee }]);
+    // Les villes (lot 4b du J4), jouables, ont laissé leur place d'exemple aux montagnes.
+    const { m2, seul, copies } = await journalMixte([{ domaine: 'montagnes', ent: mont }, { domaine: 'fleuves', ent: fleuve }, { domaine: 'departements', ent: insee }]);
     // Lues : dans l'état, intactes.
     const notees = copies.filter((e) => e.note !== null);
     expect(notees.length).toBeGreaterThan(0);
     expect(notees.every((e) => m2.memoire.etat().has(e.fiche))).toBe(true);
     // Comptées comme sans elles.
     for (const d of [{ sorte: 'revision' as const }, { sorte: 'apprendre' as const, sujet: 'pays', serie: serie('tous') }]) expect(m2.seances.comptes(d)).toEqual(seul.seances.comptes(d));
-    for (const sujet of ['villes', 'fleuves', 'departements']) {
+    for (const sujet of ['montagnes', 'fleuves', 'departements']) {
       expect(m2.seances.comptes({ sorte: 'apprendre', sujet, serie: serie('tous') })).toEqual({ aRevoir: 0, nouveaux: 0 });
       expect(m2.seances.ouvrir({ sorte: 'apprendre', sujet, serie: serie('tous') })).toEqual({ refus: S.rien, reviser: 0 });
     }
     // Posées : aucune de leurs fiches en Révision du jour.
     const { questions } = jouer(m2.seances.ouvrir({ sorte: 'revision' }) as PiloteSeance);
     expect(questions.length).toBeGreaterThan(0);
-    expect(questions.some((q) => ['villes', 'fleuves', 'departements'].includes((q as { domaine?: string }).domaine ?? ''))).toBe(false);
+    expect(questions.some((q) => ['montagnes', 'fleuves', 'departements'].includes((q as { domaine?: string }).domaine ?? ''))).toBe(false);
     expect(questions.every((q) => q.terrain === 'monde')).toBe(true);
     await m2.memoire.ecrire([]);
     const ecrits = (await m2.depot.tous()).filter((e) => e.ts > T0 + JOUR_MS / 2);
     expect(ecrits.length).toBe(questions.length);
-    expect(ecrits.some((e) => /^(villes|fleuves|departements):/.test(e.fiche))).toBe(false);
+    expect(ecrits.some((e) => /^(montagnes|fleuves|departements):/.test(e.fiche))).toBe(false);
     // Teintées : ni le choix du sujet de la carte de la mémoire ni ses teintes ne les prennent.
     const carte = carteMemoire(m2.memoire, () => true);
-    expect(carte.sujets('monde').some((d) => ['villes', 'fleuves'].includes(d))).toBe(false);
-    expect([...(carte.teintes('monde') ?? new Map()).keys()].some((id) => /^(Q\d|f[a-z]|\d)/.test(id))).toBe(false);
+    expect(carte.sujets('monde').some((d) => ['montagnes', 'fleuves'].includes(d))).toBe(false);
+    expect([...(carte.teintes('monde') ?? new Map()).keys()].some((id) => /^([mf][a-z]|\d)/.test(id))).toBe(false);
     // Sur les terrains du J6 : aucun sujet, aucune teinte.
     for (const t of ['departements', 'regions'] as const) {
       expect(carte.sujets(t)).toEqual([]);
@@ -1493,6 +1495,72 @@ describe('séance : le sujet Océans et mers (lot 3b)', () => {
     const qs = jouer(m.seances.ouvrir({ sorte: 'revision' }) as PiloteSeance).questions as { domaine?: string }[];
     expect(qs.some((q) => q.domaine === 'mers')).toBe(false);
     expect(m.seances.comptes()?.aRevoir).toBe(2);
+  });
+});
+
+// Le sujet Villes (J4, lot 4b ; étude § 4.4 et § 7.5) : ses grappes par pays et par voisinage, les points posés sur le
+// monde avant la séance, des fiches villes: seulement, sans prérequis (D602), le bilan par leurs noms.
+describe('séance : le sujet Villes (J4, lot 4b)', () => {
+  beforeEach(() => installerDom());
+  afterEach(() => vi.unstubAllGlobals());
+  const villes = lireVilles(JSON.parse(readFileSync('public/geo/villes.json', 'utf8')), JSON.parse(readFileSync('public/geo/villes.fr.json', 'utf8')));
+  const APPRENDRE = { sorte: 'apprendre' as const, sujet: 'villes', serie: { id: 'Europe', terrain: 'monde' as const, ids: villes.filter((v) => v.continent === 'Europe').map((v) => v.id), n: 85 } };
+  const avecVilles = async () => {
+    const d: DonneesCarte = { ...monde, villes: [] };
+    const chargeur = vi.fn(async () => void (d.villes = villes));
+    return { chargeur, m: await monter(undefined, { monde: d, chargerVilles: chargeur }) };
+  };
+
+  it('Apprendre : les villes lues et posées avant, puis une grappe de villes voisines ; villes: seulement, notées ; le bilan nomme la ville et la distance, aucun Qid', async () => {
+    const { chargeur, m } = await avecVilles();
+    expect(m.seances.besoins(APPRENDRE)).toEqual(['villes']);
+    expect(m.seances.ouvrir(APPRENDRE)).toEqual({ refus: textes.toucher.echec_sujet, reviser: 0 });
+    await m.seances.charger!(APPRENDRE);
+    expect(chargeur).toHaveBeenCalledTimes(1);
+    expect(m.seances.charger!(APPRENDRE)).toBeNull();
+    const p = m.seances.ouvrir(APPRENDRE) as PiloteSeance;
+    expect(p.conseil).toBeNull();
+    const grappe = grappesVilles(villes).find((g) => villes.find((v) => v.id === g.membres[0])!.continent === 'Europe')!;
+    const premiere = p.question()!;
+    expect(premiere.cadrer).not.toBeNull();
+    const rate = grappe.membres[1]!;
+    const { questions } = jouer(p, { rate });
+    expect(new Set(questions.map((q) => q.id))).toEqual(new Set(grappe.membres));
+    expect(questions.every((q) => (q as { domaine?: string }).domaine === 'villes' && (q.terrain ?? 'monde') === 'monde')).toBe(true);
+    await m.memoire.ecrire([]);
+    const evts = await m.depot.tous();
+    expect(evts).toHaveLength(questions.length);
+    expect(evts.every((e) => e.fiche.startsWith('villes:'))).toBe(true);
+    expect(evts.some((e) => e.note !== null)).toBe(true);
+    p.terminer();
+    const el = new El('div');
+    p.bilan(el as never, { continuer: vi.fn(), carte: vi.fn(), autre: vi.fn() });
+    const txt = el.innerText;
+    expect(txt).toContain('Apprendre · Europe');
+    expect(txt).toContain(villes.find((v) => v.id === rate)!.nom);
+    expect(txt).toMatch(/touché à 300\s?km/);
+    sansBrut(txt, IDS_VILLES);
+    expect((m.seances.ouvrir(APPRENDRE) as RefusSeance).refus).toBe(S.grappe_faite);
+  });
+
+  it('la Révision du jour n’ouvre jamais une grappe de villes, mais reprend les fiches apprises ; hors ligne, elle s’ouvre sans elles', async () => {
+    const { m } = await avecVilles();
+    await m.seances.charger!(APPRENDRE);
+    const vierge = jouer(m.seances.ouvrir({ sorte: 'revision' }) as PiloteSeance).questions as { domaine?: string }[];
+    expect(vierge.length).toBeGreaterThan(0);
+    expect(vierge.some((q) => q.domaine === 'villes')).toBe(false);
+    const noter = (x: Awaited<ReturnType<typeof monter>>) =>
+      x.memoire.ecrire([evenementReponse({ seance: null, appareil: x.memoire.appareil, horloge: () => ({ ts: T0 - 2 * JOUR_MS, tz: 240 }), nouvelId: () => x.memoire.nouvelId() }, 'villes:Q90:localiser', 'rappel', { correct: true, duree_ms: 1000 }, 3)]);
+    const { m: m2 } = await avecVilles();
+    await noter(m2);
+    expect(m2.seances.besoins({ sorte: 'revision' })).toContain('villes');
+    await m2.seances.charger!({ sorte: 'revision' });
+    const qs = jouer(m2.seances.ouvrir({ sorte: 'revision' }) as PiloteSeance).questions as { id: string; domaine?: string }[];
+    expect(qs.filter((q) => q.domaine === 'villes').map((q) => q.id)).toContain('Q90');
+    const m3 = await monter(undefined, { monde: { ...monde, villes: [] }, chargerVilles: () => Promise.reject(new Error('hors ligne')) });
+    await noter(m3);
+    await expect(m3.seances.charger!({ sorte: 'revision' })).resolves.toBeDefined();
+    expect((jouer(m3.seances.ouvrir({ sorte: 'revision' }) as PiloteSeance).questions as { domaine?: string }[]).some((q) => q.domaine === 'villes')).toBe(false);
   });
 });
 
