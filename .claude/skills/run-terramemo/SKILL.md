@@ -2077,11 +2077,12 @@ quoi il travaille.
 
 ```bash
 npm run admin -- --aide
-npm run admin -- tournee                    # à blanc : demandes, tombes, orphelins, reperes, effectifs, salles, relevé
+npm run admin -- tournee                    # à blanc : demandes, tombes, orphelins, pseudos, reperes, effectifs, salles, relevé
 npm run admin -- tournee --trimestrielle    # … et les comptes inactifs
 npm run admin -- demandes                   # puis, après lecture : demandes --appliquer --attendu <empreinte>
 npm run admin -- reperes                    # places complétées de cle et periode (sinon invisibles au 🏆)
 npm run admin -- effectifs                  # joueurs classés recomptés (après demandes appliquée)
+npm run admin -- pseudos                    # doublons de pseudo entre comptes, réservations (#9)
 npm run admin -- salles                     # parties en direct de plus d'un jour, laissées par une appli fermée
 npm run admin -- bareme                     # une fois (12/11), après les règles du barème 2 : voir « Commandes »
 npm run test:admin                          # tests aux émulateurs (8062, 8063 et 8064 libres), aussi en CI
@@ -2133,8 +2134,8 @@ Firebase les supprime 30 jours après leur création) :
   plus d'une heure après la demande n'est pas du compte supprimé : « à
   juger », gardée avec sa demande, jusqu'à `--uid U --avec-a-juger` (la
   retirer aussi) ou `--garder-a-juger` (la garder, retirer la demande).
-  **Lire le plan avant `--appliquer --attendu`** : le pseudo n'est pas réservé, et un
-  compte peut avoir pris celui d'un autre avant de se supprimer ;
+  **Lire le plan avant `--appliquer --attendu`** : un compte d'une appli d'avant la
+  réservation (#9) a pu porter le pseudo d'un autre avant de se supprimer ;
 - `abus <uid>` : ses lots et son profil, puis `updateUser(uid, {disabled:
   true})`. Le jeton déjà donné vaut encore une heure : relancer une heure
   après (il ne refait que ce qui reste) ;
@@ -2162,6 +2163,14 @@ Firebase les supprime 30 jours après leur création) :
   retirées), et pour les places d'une appli d'avant le compteur (APK, onglet
   pas rechargé) : la tournée le montre. Un +1 de l'appli entre la lecture et
   l'exécution arrête tout (`lastUpdateTime`) : relancer.
+- `pseudos` (#9) : les pseudos des profils qui se répètent d'un compte à
+  l'autre (majuscules ignorées). Le garde le compte qui l'a réservé, sinon
+  le plus ancien (création dans Auth) ; l'autre en choisit un nouveau à sa
+  prochaine ouverture. Le plan crée `pseudos/{clé}` et `reservations/{uid}`
+  de chaque compte qui n'en tient pas, et libère ceux des comptes partis
+  (absents d'Auth, pierre tombale, bloqués sans profil). À relancer après
+  `inactifs` et `abus` appliqués. Une réservation faite entre-temps par
+  l'appli arrête tout : relancer ;
 - `salles` (#9) : les parties en direct (Realtime Database, `salles/{code}`)
   créées il y a plus d'un jour, effacées avec les noms et réponses qu'elles
   portent (la politique promet 30 jours). Aux émulateurs, demande aussi
@@ -2183,7 +2192,7 @@ Firebase les supprime 30 jours après leur création) :
 
 **Tournée** :
 - **mensuelle** (la politique promet 30 jours au plus pour les demandes) :
-  `tournee` à blanc, lire, puis `demandes`, `tombes`, `orphelins`,
+  `tournee` à blanc, lire, puis `demandes`, `tombes`, `orphelins`, `pseudos`,
   `reperes`, `effectifs` (après `demandes`, qui retire des places) et `salles`, chacune
   `--appliquer --attendu <son empreinte>` (la tournée donne celle de chaque
   tâche, la même que la commande seule) ; **2 h après au moins, le même
@@ -2248,6 +2257,13 @@ même : **règles d'abord** (sans elles, la transaction de `publier` est
 refusée et le score part seul, sans compteur), puis Hosting, puis
 `npm run admin -- effectifs` (à blanc, puis `--appliquer --attendu`) pour
 remplir le compteur des places d'avant.
+
+Le pseudo unique par compte (#9, 26/12/2026) : **règles d'abord**, puis
+`npm run admin -- pseudos` (à blanc, puis `--appliquer --attendu`), qui
+réserve aux comptes existants dans l'ordre de leur création, **puis**
+Hosting : sinon un doublon va à qui ouvre le nouveau site le premier. Des
+règles d'avant refuseraient la transaction du profil (le pseudo et les
+records d'un compte ne partiraient plus).
 
 La recherche des places par pseudo (ticket #38) : `npx firebase deploy
 --only firestore` d'abord (règles et index `scores` (cle, periode) de

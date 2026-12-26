@@ -22,6 +22,9 @@
 //   les plus anciennes), des points de proximité (~1 000 par juste) ; plus
 //   `cle` et `periode`, recopiés du chemin (ticket #38), pour la requête de
 //   groupe de l'écran des classements (reperes les complète) ;
+// - pseudos/{clé} : `{uid, pseudo, depuis}` et reservations/{uid} : `{cle}`,
+//   le pseudo réservé par un compte (#9), écrits ensemble par l'appli
+//   (src/sync/profil.ts, ecrireProfil) ou ici (pseudos) ;
 // - effectifs/{toujours | sNNNN} : `{n: {épreuve: nombre}, epreuve, cle}`, les
 //   joueurs classés de chaque épreuve de la période, tenus par l'appli (+1 à
 //   chaque place créée) et recomptés ici (effectifs) ;
@@ -156,6 +159,11 @@ async function lireDocs(db, chemins) {
  * - `{type: 'effectifs', chemin, pre?, n, detail}` : le compteur des joueurs
  *   classés réécrit `{n}` (épreuve → nombre), s'il n'a pas changé depuis la
  *   lecture, ou créé s'il n'existait pas (et toujours pas) ;
+ * - `{type: 'reserver', uid, chemin, pseudo}` : pseudos/{clé} et
+ *   reservations/{uid} créés ensemble, si aucun des deux n'existe encore ;
+ * - `{type: 'liberer', uid, docs}` : ceux des deux qui existent supprimés
+ *   ensemble, s'ils n'ont pas changé depuis la lecture (docs : `{chemin,
+ *   pre}`) ;
  * - `{type: 'salle', chemin}` : effacer cette salle de Realtime Database.
  */
 export function decrire(a) {
@@ -176,6 +184,10 @@ export function decrire(a) {
       return `compléter la place ${a.chemin} de cle et periode`;
     case 'effectifs':
       return `${a.pre ? 'réécrire' : 'créer'} ${a.chemin} (${a.detail})`;
+    case 'reserver':
+      return `réserver « ${a.pseudo} » (${a.chemin}) au compte ${a.uid}`;
+    case 'liberer':
+      return `libérer ${a.docs.map((d) => d.chemin).join(' et ')} (${a.detail})`;
     case 'salle':
       return `effacer la salle ${a.chemin} (${a.detail})`;
     default:
@@ -186,6 +198,7 @@ export function decrire(a) {
 /** Une action telle que --json la rend (heures en ISO). */
 export function enJson(a) {
   const { pre, ...reste } = a;
+  if (reste.docs) reste.docs = reste.docs.map(enJson);
   return pre ? { ...reste, pre: pre.toDate().toISOString() } : reste;
 }
 
@@ -246,6 +259,26 @@ export async function executer({ auth, db, salles: base }, actions, fait = () =>
       } catch (e) {
         // Une place créée entre-temps par l'appli l'a fait bouger : le recompter.
         if (e.code === 9 || e.code === 6) throw new Error(`${a.chemin} a changé depuis la lecture : rien de ce qui suit n'est fait. Relancer.`);
+        throw e;
+      }
+    } else if (a.type === 'reserver') {
+      const b = db.batch();
+      b.create(db.doc(a.chemin), { uid: a.uid, pseudo: a.pseudo, depuis: FieldValue.serverTimestamp() });
+      b.create(db.doc(`reservations/${a.uid}`), { cle: a.chemin.slice('pseudos/'.length) });
+      try {
+        await b.commit();
+      } catch (e) {
+        // Réservé entre-temps par l'appli.
+        if (e.code === 6) throw new Error(`${a.chemin} ou reservations/${a.uid} existe depuis la lecture : rien de ce qui suit n'est fait. Relancer.`);
+        throw e;
+      }
+    } else if (a.type === 'liberer') {
+      const b = db.batch();
+      for (const d of a.docs) b.delete(db.doc(d.chemin), { lastUpdateTime: d.pre });
+      try {
+        await b.commit();
+      } catch (e) {
+        if (e.code === 9 || e.code === 5) throw new Error(`${a.docs[0].chemin} a changé depuis la lecture : rien de ce qui suit n'est fait. Relancer.`);
         throw e;
       }
     } else if (a.type === 'salle') {
@@ -607,6 +640,106 @@ export async function effectifs({ db, maintenant }) {
     notes.push(`effectifs/${periode} : ${d.exists ? `${des(ecarts.length, 'écart')}` : 'absent'} (${resume}).`);
     actions.push({ type: 'effectifs', chemin: ref.path, ...(d.exists ? { pre: d.updateTime } : {}), n, detail: ecarts.length ? ecarts.join(', ') : 'aucune place' });
   }
+  return { actions, notes };
+}
+
+/** Un pseudo de profil que l'appli saurait réserver (pseudoValide et reservable de src/, l'essentiel recopié). */
+const reservable = (p) =>
+  typeof p === 'string' &&
+  p.length >= 2 &&
+  p.length <= 20 &&
+  /^[^\p{Z}\p{Cc}\p{Cf}\p{Co}\p{Cs}]+( [^\p{Z}\p{Cc}\p{Cf}\p{Co}\p{Cs}]+)*$/u.test(p) &&
+  !cleImpossible(clePseudo(p)) &&
+  !/^guest-\d+$/i.test(p);
+
+/**
+ * Pseudo unique par compte (#9, décision « Multijoueur ») : les doublons des
+ * profils d'avant la réservation, majuscules ignorées, et qui garde chacun :
+ * le compte qui l'a déjà réservé, sinon le plus ancien (création dans Auth).
+ * Les autres en choisiront un autre à leur prochaine ouverture
+ * (src/sync/comptes.ts, passeProfil). Le plan réserve le pseudo de chaque
+ * compte qui n'en tient pas : appliqué entre les règles et le site, l'ordre
+ * est celui des comptes, pas de qui ouvre l'appli le premier. Il libère
+ * aussi ce que tient un compte absent d'Auth, supprimé (pierre tombale : une
+ * appli d'avant la réservation ne la libérait pas), ou bloqué sans profil
+ * (`abus`). Deux documents par compte, lus en entier, comme joueurs/.
+ */
+export async function pseudos({ auth, db }) {
+  const profils = await documents(db.collection('joueurs'), ['pseudo', 'supprime']);
+  const tenus = await documents(db.collection('pseudos'), ['uid', 'pseudo']);
+  const reserves = await documents(db.collection('reservations'), ['cle']);
+  const comptes = await comptesExistants(auth, [...new Set([...profils.map((d) => d.id), ...tenus.map((d) => d.get('uid')), ...reserves.map((d) => d.id)])]);
+  const parUid = new Map(profils.map((d) => [d.id, d]));
+  const actions = [];
+  const notes = [];
+
+  // Ce qui ne tient plus : le compte parti, ou un document sans son pendant.
+  const reservationDe = new Map(reserves.map((d) => [d.id, d]));
+  const pseudoDe = new Map(tenus.map((d) => [d.id, d]));
+  const aLiberer = new Map();
+  const liberer = (uid, d, detail) => {
+    if (!aLiberer.has(uid)) aLiberer.set(uid, { type: 'liberer', uid, docs: [], detail });
+    aLiberer.get(uid).docs.push({ chemin: d.ref.path, pre: d.updateTime });
+  };
+  const parti = (uid) => {
+    const c = comptes.get(uid);
+    if (!c) return "compte absent d'Auth";
+    if (parUid.get(uid)?.get('supprime') === true) return 'compte supprimé (pierre tombale)';
+    return c.disabled && !parUid.has(uid) ? 'compte bloqué, sans profil' : null;
+  };
+  for (const d of tenus) {
+    const uid = d.get('uid');
+    const raison = parti(uid) ?? (reservationDe.get(uid)?.get('cle') === d.id ? null : 'sans sa réservation');
+    if (raison) liberer(uid, d, raison);
+  }
+  for (const d of reserves) {
+    const raison = parti(d.id) ?? (pseudoDe.get(d.get('cle'))?.get('uid') === d.id ? null : 'sans son pseudo');
+    if (raison) liberer(d.id, d, raison);
+  }
+  actions.push(...aLiberer.values());
+  const libere = (uid) => aLiberer.has(uid);
+
+  // Les pseudos des profils, par clé ; le plus ancien compte d'abord.
+  const groupes = new Map();
+  let sans = 0;
+  let nonReservables = 0;
+  for (const d of profils) {
+    const compte = comptes.get(d.id);
+    if (!compte || d.get('supprime') === true) continue;
+    const pseudo = d.get('pseudo');
+    if (pseudo === undefined) sans++;
+    else if (!reservable(pseudo)) nonReservables++;
+    else {
+      const cle = clePseudo(pseudo);
+      if (!groupes.has(cle)) groupes.set(cle, []);
+      groupes.get(cle).push({ uid: d.id, pseudo, cree: new Date(compte.metadata.creationTime) });
+    }
+  }
+  let doublons = 0;
+  let deja = 0;
+  for (const [cle, g] of groupes) {
+    g.sort((a, b) => a.cree - b.cree || (a.uid < b.uid ? -1 : 1));
+    const tenu = pseudoDe.get(cle);
+    const uidTenu = tenu && !libere(tenu.get('uid')) ? tenu.get('uid') : null;
+    // Un compte qui tient déjà un autre pseudo (changé par une appli d'avant) : l'appli échangera, pas l'outil.
+    const garde = uidTenu ?? g.find((x) => !reservationDe.has(x.uid) || libere(x.uid))?.uid ?? null;
+    if (uidTenu) deja++;
+    else if (garde) {
+      const x = g.find((y) => y.uid === garde);
+      actions.push({ type: 'reserver', uid: x.uid, chemin: `pseudos/${cle}`, pseudo: x.pseudo });
+    }
+    const autres = g.filter((x) => x.uid !== garde);
+    if (garde && autres.length) {
+      doublons++;
+      const dit = (x) => `${x.uid} (« ${x.pseudo} », créé le ${iso(x.cree)})`;
+      const x = g.find((y) => y.uid === garde);
+      notes.push(`doublon « ${cle} » : gardé par ${x ? dit(x) : garde}${uidTenu ? ', qui l’a réservé' : ', le plus ancien'} ; à changer par ${autres.map(dit).join(', ')}.`);
+    }
+  }
+  notes.unshift(
+    `${des(profils.length, 'profil')} : ${des(groupes.size, 'pseudo')} (majuscules ignorées), dont ${des(doublons, 'doublon')} et ${nombre(deja)} déjà réservé${deja > 1 ? 's' : ''} ; ` +
+      `${des(sans, 'compte')} sans pseudo, ${nombre(nonReservables)} au pseudo non réservable (Guest-N, forme).`,
+  );
   return { actions, notes };
 }
 

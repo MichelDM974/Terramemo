@@ -63,6 +63,8 @@ type Action =
   | { type: 'convertir'; chemin: string; points: number; detail: string; pre?: string }
   | { type: 'reperer'; chemin: string; pre?: string }
   | { type: 'salle'; chemin: string; detail: string }
+  | { type: 'reserver'; uid: string; chemin: string; pseudo: string }
+  | { type: 'liberer'; uid: string; docs: { chemin: string; pre: string }[]; detail: string }
   | { type: 'effectifs'; chemin: string; n: Record<string, number>; detail: string; pre?: string };
 
 interface Rendu {
@@ -286,7 +288,7 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
       else if (a.type === 'doc') delete docs[a.chemin];
       else if (a.type === 'comptes') for (const u of a.uids) delete comptes[u];
       else if (a.type === 'bloquer') comptes[a.uid] = true;
-      else redatees.push(a.chemin);
+      else if ('chemin' in a) redatees.push(a.chemin);
     }
     return { docs, comptes, redatees };
   }
@@ -332,12 +334,12 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
   }
 
   const chemins = (actions: Action[]) =>
-    actions.flatMap((a) => (a.type === 'lots' ? a.chemins : a.type === 'doc' || a.type === 'dater' || a.type === 'convertir' ? [`${a.type}:${a.chemin}`] : a.type === 'comptes' ? a.uids.map((u) => `compte:${u}`) : a.type === 'bloquer' ? [`bloquer:${a.uid}`] : [`${a.type}:${a.chemin}`]));
+    actions.flatMap((a) => (a.type === 'lots' ? a.chemins : a.type === 'doc' || a.type === 'dater' || a.type === 'convertir' ? [`${a.type}:${a.chemin}`] : a.type === 'comptes' ? a.uids.map((u) => `compte:${u}`) : a.type === 'bloquer' ? [`bloquer:${a.uid}`] : a.type === 'liberer' ? a.docs.map((d) => `liberer:${d.chemin}`) : [`${a.type}:${a.chemin}`]));
 
   it('à blanc, aucune commande ne change rien, et chacune dit sur quoi elle travaille', async () => {
     await monde();
     const avant = await etat();
-    for (const args of [['inactifs'], ['tombes'], ['tombes', '--finir'], ['orphelins'], ['demandes'], ['demandes', '--uid', 'parti', '--avec-a-juger'], ['abus', 'abuseur'], ['releve'], ['tournee', '--trimestrielle'], ['bareme'], ['reperes'], ['effectifs'], ['salles']]) {
+    for (const args of [['inactifs'], ['tombes'], ['tombes', '--finir'], ['orphelins'], ['demandes'], ['demandes', '--uid', 'parti', '--avec-a-juger'], ['abus', 'abuseur'], ['releve'], ['tournee', '--trimestrielle'], ['bareme'], ['reperes'], ['effectifs'], ['salles'], ['pseudos']]) {
       const humain = await lancer(args);
       expect(humain.code, `${args.join(' ')} : ${humain.stderr}`).toBe(0);
       expect(humain.stdout).toContain(`Projet : ${PROJET}, aux émulateurs`);
@@ -692,6 +694,46 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
     await db.doc('effectifs/toujours').update({ [`n.${E}`]: 3 });
     const tard = JSON.parse((await lancer(['effectifs', '--appliquer', '--attendu', relu.taches[0]!.empreinte!, '--json'], env)).stdout) as Rendu;
     expect(tard.erreur).toContain('a changé');
+  }, 60_000);
+
+  it('pseudos : doublons (majuscules ignorées) gardés par le compte le plus ancien, ou par qui l’a réservé ; ceux des comptes partis libérés ; relancée, rien à faire', async () => {
+    const compte = async (uid: string, cree: string, pseudo: string | null) => {
+      await auth.importUsers([{ uid, email: `${uid}@x.fr`, metadata: { creationTime: cree, lastSignInTime: cree } as never, providerData: [{ uid: `${uid}@x.fr`, email: `${uid}@x.fr`, providerId: 'password' }] }]);
+      await db.doc(`joueurs/${uid}`).set({ v: 1, ...(pseudo === null ? {} : { pseudo }), maj: ts(T) });
+    };
+    const tenir = async (uid: string, cle: string) => {
+      await db.doc(`pseudos/${cle}`).set({ uid, pseudo: cle, depuis: ts(T) });
+      await db.doc(`reservations/${uid}`).set({ cle });
+    };
+    await compte('a-jeune', '2026-12-01T00:00:00Z', 'MICHEL');
+    await compte('z-vieux', '2026-11-11T00:00:00Z', 'Michel');
+    await compte('zoe1', '2026-11-11T00:00:00Z', 'Zoé');
+    await compte('zoe2', '2026-12-01T00:00:00Z', 'zoé');
+    await tenir('zoe2', 'zoé'); // déjà réservé : il le garde, même plus jeune
+    await compte('sans', '2026-12-01T00:00:00Z', null);
+    await compte('guest', '2026-12-01T00:00:00Z', 'Guest-1000');
+    await tenir('parti', 'fantôme'); // compte absent d'Auth
+    await compte('tombe', '2026-12-01T00:00:00Z', null);
+    await tombe('tombe', T);
+    await tenir('tombe', 'lia');
+
+    const blanc = JSON.parse((await lancer(['pseudos', '--json'])).stdout) as Rendu;
+    const { actions, notes } = blanc.taches[0]!;
+    expect(chemins(actions).sort()).toEqual(['liberer:pseudos/fantôme', 'liberer:pseudos/lia', 'liberer:reservations/parti', 'liberer:reservations/tombe', 'reserver:pseudos/michel']);
+    expect(notes[0]).toContain('2 doublons');
+    expect(notes.find((n) => n.includes('« michel »'))).toMatch(/gardé par z-vieux .*le plus ancien ; à changer par a-jeune/);
+    expect(notes.find((n) => n.includes('« zoé »'))).toMatch(/gardé par zoe2 .*réservé ; à changer par zoe1/);
+    expect((await db.doc('pseudos/michel').get()).exists).toBe(false);
+
+    const r = await appliquer(['pseudos']);
+    expect(r.stderr).toBe('');
+    expect(r.code).toBe(0);
+    expect((await db.doc('pseudos/michel').get()).data()).toMatchObject({ uid: 'z-vieux', pseudo: 'Michel' });
+    expect((await db.doc('reservations/z-vieux').get()).data()).toEqual({ cle: 'michel' });
+    expect((await db.collection('pseudos').listDocuments()).map((d) => d.id).sort()).toEqual(['michel', 'zoé']);
+    const encore = JSON.parse((await lancer(['pseudos', '--json'])).stdout) as Rendu;
+    expect(encore.taches[0]!.actions).toEqual([]);
+    expect(encore.taches[0]!.notes[0]).toContain('2 doublons');
   }, 60_000);
 
   it('inactifs : 2 ans sans jeton rafraîchi (pas la dernière connexion), invités exclus', async () => {
