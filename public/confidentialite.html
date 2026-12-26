@@ -72,6 +72,11 @@
             <td data-titre="Base">Le service que tu demandes (art. 6.1.b)</td>
           </tr>
           <tr>
+            <td>Avec un compte, si tu te sers des amis : ton pseudo, tes amis et la date, tes demandes envoyées et reçues, les comptes que tu as bloqués, le nombre de parties en direct où chacun a fini devant l'autre, et si Terramemo est ouvert sur un de tes appareils. Tes amis seuls voient que tu es en ligne ; un compte à qui tu demandes d'être ami voit ton pseudo ; ni un refus ni un blocage n'est annoncé à l'autre</td>
+            <td data-titre="Pourquoi">Retrouver tes amis, savoir qui est là pour jouer, votre bilan</td>
+            <td data-titre="Base">Le service que tu demandes (art. 6.1.b)</td>
+          </tr>
+          <tr>
             <td>Ton adresse IP et ton navigateur, vus par Google à chaque échange avec le service</td>
             <td data-titre="Pourquoi">Le fonctionnement et la sécurité du service</td>
             <td data-titre="Base">Intérêt légitime (art. 6.1.f)</td>
@@ -91,15 +96,15 @@
     <ul>
       <li>Google (Firebase) est le sous-traitant de Terramemo : il héberge le site
         (Firebase Hosting), les comptes (Firebase Authentication), les données en
-        ligne (Cloud Firestore) et les parties en direct (Firebase Realtime
-        Database), pour le compte de Terramemo.</li>
+        ligne (Cloud Firestore), les parties en direct et les amis (Firebase
+        Realtime Database), pour le compte de Terramemo.</li>
       <li>Firebase Authentication fonctionne depuis des centres de données aux
         États-Unis. Google adhère au cadre de protection des données UE–États-Unis
         (Data Privacy Framework), qui encadre ce transfert.</li>
       <li>Cloud Firestore (séances, profils, classement) est en Europe : emplacement
         eur3, en Belgique et aux Pays-Bas (une réplique témoin, sans copie complète,
         en Finlande).</li>
-      <li>Firebase Realtime Database (parties en direct) est en Europe : emplacement
+      <li>Firebase Realtime Database (parties en direct, amis) est en Europe : emplacement
         europe-west1, en Belgique.</li>
       <li>Le site est servi par le réseau de diffusion mondial de Firebase Hosting.</li>
       <li>Aucun autre destinataire : ni publicité, ni mesure d'audience.</li>
@@ -126,6 +131,13 @@
         d'un pseudo que tu quittes restent, et vont à qui le prend ensuite.</li>
       <li>Parties en direct : une partie est effacée quand son dernier joueur la
         quitte ; si l'appli a été fermée sans la quitter, sous 30 jours.</li>
+      <li>Amis, demandes, comptes bloqués et bilans : jusqu'à ce que l'un des deux
+        les retire, ou que tu supprimes ton compte. Retirer ou bloquer un ami
+        efface votre bilan. À la suppression, tout est effacé aussitôt, sauf ton
+        pseudo chez un compte qui t'avait bloqué, ou dont tu avais refusé la
+        demande : sous 30 jours.</li>
+      <li>En ligne : effacé dès que tu fermes Terramemo ou le quittes quelques
+        instants ; aucune heure de passage n'est gardée.</li>
       <li>Compte supprimé : son identifiant et la date sont gardés 30 jours au
         plus, pour que ses autres appareils n'écrivent plus rien ; la demande de
         retrait de ses places (le pseudo et la date), jusqu'à son traitement, sous
@@ -140,8 +152,8 @@
     <h2>5. Tes droits</h2>
     <ul>
       <li>Accès et portabilité : « Exporter mes données » (⚙ › Compte, sur le site)
-        te donne un fichier JSON avec ton journal, tes records, ton pseudo et le
-        profil de ton compte. L'appli Android ne l'a pas : connecte-toi au site
+        te donne un fichier JSON avec ton journal, tes records, ton pseudo, le
+        profil de ton compte et tes amis. L'appli Android ne l'a pas : connecte-toi au site
         avec le même compte, ou écris à l'adresse de contact.</li>
       <li>Rectification : ton pseudo se change dans ⚙ › Compte ; pour le reste,
         écris à l'adresse de contact.</li>
