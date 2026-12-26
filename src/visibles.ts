@@ -27,3 +27,9 @@ const SILHOUETTES_RELUES = true;
  */
 export const SILHOUETTES_VISIBLES: boolean =
   SILHOUETTES_RELUES || (import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('silhouettes'));
+
+/** Villes (lot 4b du J4) : cachées tant que le lot n'est pas complet (leur liste, elle, est validée depuis le 29/11/2026). */
+const VILLES_PRETES = false;
+
+/** Les villes se montrent-elles ? Prêtes ; ou `?villes` au serveur de développement, comme les silhouettes. */
+export const VILLES_VISIBLES: boolean = VILLES_PRETES || (import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('villes'));

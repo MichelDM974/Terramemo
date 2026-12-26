@@ -8,6 +8,7 @@ import type { CoucheLieu, LieuIndexe } from './lieux';
 import { zonesAllumees } from './mers';
 import { PASTILLE, pastilleLaPlusProche, rayonSurTrace, tailleEcranPx, type Pastille } from './pastilles';
 import type { Entite, Lieu, Mer, Transfo } from './types';
+import type { Ville } from './villes';
 
 export interface ContexteCarte {
   proj: GeoProjection;
@@ -26,6 +27,8 @@ export interface ContexteCarte {
    * la parcourt (pickMer) : une partie de pays n'en paie rien.
    */
   mers?: readonly Entite<Mer>[];
+  /** Les villes posées sur la carte (prendreVilles) : les cibles de noterPoint, et ce que désigne un toucher pour elles seules. */
+  villes?: readonly Ville[];
   /**
    * L'index commun des pays et des mers (lieux.ts), où noter cherche la cible
    * et sa couche ; absent : entites, puis mers.
@@ -332,7 +335,9 @@ export interface OptionsNoter {
  * s'arrête au bord est du Sahara occidental.
  */
 export function noter(ctx: ContexteCarte, cible: string, x: number, y: number, options: OptionsNoter = {}): Note {
-  if (couche(ctx, cible) === 'mers') return noterMer(ctx, cible, x, y, options);
+  const sorte = couche(ctx, cible);
+  if (sorte === 'mers') return noterMer(ctx, cible, x, y, options);
+  if (sorte === 'villes') return noterPoint(ctx, cible, x, y);
   const e = ctx.entites.find((en) => en.pays.id === cible);
   if (!e) throw new Error(`cible inconnue : ${cible}`);
   const ll = versLonLat(ctx.proj, ctx.t, x, y);
@@ -393,8 +398,38 @@ function couche(ctx: ContexteCarte, cible: string): CoucheLieu {
   if (li) return li.couche;
   if (ctx.entites.some((en) => en.pays.id === cible)) return 'pays';
   if (ctx.mers?.some((m) => m.pays.id === cible)) return 'mers';
+  if (ctx.villes?.some((v) => v.id === cible)) return 'villes';
   if (ID_MER.test(cible) && !ctx.mers?.length) throw new Error(`cible avant sa couche : ${cible} (chargerMers puis prendreMers)`);
   throw new Error(`cible inconnue : ${cible}`);
+}
+
+/** D610 : une ville est juste à cette distance du doigt au plus, si aucune autre ville de la liste n'en est plus près. */
+export const SEUIL_VILLE_KM = 100;
+
+/**
+ * Notation d'une ville (étude J4 § 4.2, D610, D611) : juste si elle est à
+ * SEUIL_VILLE_KM du doigt au plus et la plus proche de lui parmi celles de la
+ * carte (sinon toucher Amsterdam pour Rotterdam serait juste). La distance est
+ * géodésique, au point de la ville, rendue juste comme fausse ; `pick` est la
+ * ville la plus proche du doigt, jamais un pays ni une pastille. Hors du
+ * globe : faux, sans distance ni ville.
+ */
+export function noterPoint(ctx: ContexteCarte, cible: string, x: number, y: number): Note {
+  const villes = ctx.villes ?? [];
+  const c = villes.find((v) => v.id === cible);
+  if (!c) throw new Error(`ville inconnue : ${cible}`);
+  const ll = versLonLat(ctx.proj, ctx.t, x, y);
+  if (!ll) return { juste: false, via: null, distance_km: null, admis: null, lonlat: null, pick: null };
+  const km = (v: Ville) => geoDistance(ll, v.point) * RAYON_TERRE_KM;
+  const distance_km = km(c);
+  // La cible d'abord : à distance égale, elle gagne.
+  let [proche, d] = [c, distance_km];
+  for (const v of villes) {
+    const dv = km(v);
+    if (dv < d) [proche, d] = [v, dv];
+  }
+  const juste = proche === c && distance_km <= SEUIL_VILLE_KM;
+  return { juste, via: juste ? 'trace' : null, distance_km, admis: null, lonlat: ll, pick: { id: proche.id, via: 'trace', distance_px: 0 } };
 }
 
 /**

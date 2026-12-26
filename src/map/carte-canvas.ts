@@ -31,7 +31,8 @@ import type { DonneesCarte } from './donnees';
 import { ancre, image, MARGE_PX, minuscule, passeCoupure, preparer, SEUIL_PX, TAILLE_MIN_PX, tracerOvale, tracerPartie, visible, type ImageTrace, type Partie } from './dessin';
 import { anneauPrincipal, RAYON_TERRE_KM, recentrerBande, versEcran, type Emprise } from './geo';
 import { SuiviPointeurs } from './geste';
-import { contourZone, indexLieux, type LieuIndexe } from './lieux';
+import { contourPrincipal, contourZone, indexLieux, tailleCadree, type LieuIndexe } from './lieux';
+import { villesVues, type Ville } from './villes';
 import { placerNoms, repere, tracerLignes, type Boite, type LigneRepere } from './lignes';
 import { CoucheEtiquettes, type EtiquetteCarte } from './etiquettes';
 import { CoucheNoms } from './noms-lignes';
@@ -108,6 +109,8 @@ export interface EtatImage {
   proj: GeoProjection;
   enMouvement: boolean;
   pastilles: readonly Pastille[];
+  /** Les villes à dessiner en points, dans l'ordre (villesVues) ; absentes : aucune. */
+  villes?: readonly Ville[];
   marques: ReadonlyMap<string, ReadonlySet<string>>;
   /** Autour du point de la zone `id`, ou de `point` s'il est donné (anneauEn). */
   anneaux: readonly AnneauCarte[];
@@ -460,6 +463,8 @@ export class CarteCanvas implements CarteAffichee {
   /** cacherPastilles(true) : aucune pastille (carte de la mémoire « Mers »). */
   private sansPastilles = false;
   private marques = new Map<string, Set<string>>();
+  /** montrerVilles(true) : un point par ville (carte de la mémoire « Villes »). */
+  private toutesVilles = false;
   private anneaux: AnneauCarte[] = [];
   /**
    * Carte de la mémoire (teinter) : le seau de chaque zone teintée, et le même
@@ -733,7 +738,7 @@ export class CarteCanvas implements CarteAffichee {
   /** La couche marine y est (mers, lieux) une fois posée (prendreMers) : seule une cible marine la parcourt. */
   contexte(): ContexteCarte {
     const d = this.o.donnees;
-    return { proj: this.proj, t: this.transfo, entites: d.entites, pastilles: this.pastilles, acceptes: acceptesDe(d), mers: d.mers, lieux: this.lieux };
+    return { proj: this.proj, t: this.transfo, entites: d.entites, pastilles: this.pastilles, acceptes: acceptesDe(d), mers: d.mers, villes: d.villes, lieux: this.lieux };
   }
 
   contexteFinal(): ContexteCarte {
@@ -793,7 +798,7 @@ export class CarteCanvas implements CarteAffichee {
     const li = this.lieux.get(id);
     const z = li && contourZone(li, this.o.donnees.mers.map((m) => m.pays), (this.arriveeVol ?? this.v).r);
     if (!li || !z) return;
-    const { centre, fin } = viserZone(this.c, z.point, z.contour, tailleEcranPx(li.lieu, this.c.s, 1), r.part, Math.min(r.zoom_max, ZOOM_MAX), hVisible);
+    const { centre, fin } = viserZone(this.c, z.point, z.contour, tailleCadree(li, this.c.s, 1), r.part, Math.min(r.zoom_max, ZOOM_MAX), hVisible);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return this.poserProgramme(fin, true);
     // La carte part de la vue du monde (la décision) : zoomée (la question d'avant, un geste), elle y est posée, à sa
     // rotation, plutôt que de tasser en r.centrer_ms un recul du zoom 40 au zoom 1 et un demi-tour du globe.
@@ -881,8 +886,8 @@ export class CarteCanvas implements CarteAffichee {
       const r = (this.arriveeVol ?? this.v).r;
       return e ? viserEmprise(this.c, recentrerBande(e, r), kMax, hVisible) : null;
     }
-    const anneau = entier ? anneauPrincipal(li.forme, li.lieu.point) : null;
-    return viserVue(this.c, li.lieu.point, tailleEcranPx(li.lieu, this.c.s, 1), kMax, hVisible, anneau, entier);
+    const anneau = entier && li.couche !== 'villes' ? contourPrincipal(li) : null;
+    return viserVue(this.c, li.lieu.point, tailleCadree(li, this.c.s, 1), kMax, hVisible, anneau, entier);
   }
 
   /**
@@ -947,7 +952,7 @@ export class CarteCanvas implements CarteAffichee {
     const valides = new Map<string, number>();
     for (const [id, s] of t ?? []) {
       const n = seau(s);
-      if (n !== null && (this.indices.has(id) || mers?.indices.has(id))) valides.set(id, n);
+      if (n !== null && (this.lieux.has(id) || mers?.indices.has(id))) valides.set(id, n);
     }
     const avant = this.teintes;
     if ((avant?.size ?? 0) === valides.size && [...valides].every(([id, n]) => avant?.get(id) === n)) return;
@@ -956,7 +961,7 @@ export class CarteCanvas implements CarteAffichee {
     for (const [id, n] of valides) {
       const i = this.indices.get(id);
       if (i !== undefined) (seaux ??= new Int8Array(this.o.donnees.entites.length).fill(-1))[i] = n;
-      else if (mers) (seauxMers ??= new Int8Array(mers.zones.length).fill(-1))[mers.indices.get(id) as number] = n;
+      else if (mers?.indices.has(id)) (seauxMers ??= new Int8Array(mers.zones.length).fill(-1))[mers.indices.get(id) as number] = n;
     }
     [this.teintes, this.seaux, this.seauxMers] = [valides.size ? valides : null, seaux, seauxMers];
     this.versionTeintes++;
@@ -968,12 +973,35 @@ export class CarteCanvas implements CarteAffichee {
     if (!this.o.donnees.mers.length) this.o.donnees.mers = c.mers;
     this.couche = c;
     this.mers = calquesMers(c);
-    this.lieux = indexLieux({ entites: this.o.donnees.entites, mers: c.mers });
+    this.lieux = indexLieux({ ...this.o.donnees, mers: c.mers });
     this.peintreActif?.prendreMers?.(c);
     // Les teintes déjà demandées : leurs zones marines, écartées sans la couche, comptent maintenant.
     this.teinter(this.teintesDemandees);
     this.signature = '';
     this.demander();
+  }
+
+  prendreVilles(v: readonly Ville[]): void {
+    if (this.o.donnees.villes) return;
+    this.o.donnees.villes = v;
+    this.lieux = indexLieux(this.o.donnees);
+    // Les teintes déjà demandées : leurs villes, écartées avant, comptent maintenant.
+    this.teinter(this.teintesDemandees);
+    this.demander();
+  }
+
+  montrerVilles(oui: boolean): void {
+    if (oui === this.toutesVilles) return;
+    this.toutesVilles = oui;
+    this.demander();
+  }
+
+  get nbVilles(): number {
+    return this.villesVues().length;
+  }
+
+  private villesVues(): Ville[] {
+    return villesVues(this.o.donnees.villes ?? [], this.toutesVilles, this.teintes, this.marques);
   }
 
   /** Un changement : la couche du dessus seule redessinée (Canvas 2D ; la signature de la carte ne change pas), ou une image du peintre. */
@@ -1694,6 +1722,7 @@ export class CarteCanvas implements CarteAffichee {
       proj: this.proj,
       enMouvement: this.enMouvement,
       pastilles: this.pastilles,
+      villes: this.villesVues(),
       marques: this.marques,
       anneaux: this.anneaux,
       teintes: this.teintes,
@@ -1715,15 +1744,13 @@ export class CarteCanvas implements CarteAffichee {
     const coul = this.couleurs;
     ctx.lineWidth = 1;
     ctx.strokeStyle = coul.bord;
-    for (const p of this.pastilles) {
-      if (!p.visible) continue;
-      const r = p.rayon_px;
-      const [x, y] = versEcran(t, p.bx, p.by);
-      if (x < -r || y < -r || x > c.l + r || y > c.h + r) continue;
+    const disque = (id: string, bx: number, by: number, r: number) => {
+      const [x, y] = versEcran(t, bx, by);
+      if (x < -r || y < -r || x > c.l + r || y > c.h + r) return;
       // La pastille d'un micro-État : la teinte de son pays, puis sa marque par-dessus.
-      const s = this.teintes?.get(p.id);
+      const s = this.teintes?.get(id);
       let couleur = (s !== undefined && coul.memoire[s]) || coul.pastille;
-      const classes = this.marques.get(p.id);
+      const classes = this.marques.get(id);
       for (const cl of classes ?? []) couleur = coul.marques[cl] ?? couleur;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, TOUR);
@@ -1736,6 +1763,11 @@ export class CarteCanvas implements CarteAffichee {
         ctx.lineWidth = 1;
         ctx.strokeStyle = coul.bord;
       } else ctx.stroke();
+    };
+    for (const p of this.pastilles) if (p.visible) disque(p.id, p.bx, p.by, p.rayon_px);
+    for (const v of this.villesVues()) {
+      const b = this.proj(v.point);
+      if (b) disque(v.id, b[0], b[1], PASTILLE.rayon_visible_px);
     }
     for (const a of this.anneaux) {
       const ll = pointAnneau(a, this.o.donnees.entites);

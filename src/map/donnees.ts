@@ -4,6 +4,7 @@ import type { Position } from 'geojson';
 import { feature, mesh } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import type { Contestee, Entite, Forme, Lieu, Mer, Pays } from './types';
+import type { Ville } from './villes';
 
 /** Données d'une carte : le monde (défaut Pays) ou un terrain local (Lieu, donnees-terrain.ts). */
 export interface DonneesCarte<L extends Lieu = Pays> {
@@ -15,6 +16,8 @@ export interface DonneesCarte<L extends Lieu = Pays> {
    * Jamais dans entites (étude J2, § 4.2).
    */
   mers: Entite<Mer>[];
+  /** Les villes (villes.ts), posées de même à la demande (CarteAffichee.prendreVilles) ; absentes avant. */
+  villes?: readonly Ville[];
   /** Zones de la couche contestees (hachurées par-dessus, jamais touchées). */
   contestees: { info: Contestee | undefined; forme: Forme }[];
   noms: Record<string, string>;

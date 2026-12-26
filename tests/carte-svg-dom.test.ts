@@ -12,6 +12,7 @@ import { anneauPrincipal, centreEmprise, contourEmprise, contourPlan, empriseEcr
 import type { ContexteCarte } from '../src/map/pick';
 import type { Entite } from '../src/map/types';
 import { cadrageNommer } from '../src/vues/nommer';
+import { lireVilles } from '../src/map/villes';
 
 // Carte (le rendu SVG, g par défaut, et css) sur un faux DOM : des éléments
 // qui retiennent leurs attributs, d3-zoom et d3-transition tels quels, leur
@@ -992,5 +993,29 @@ describe('Carte (SVG) : montrerZone, le zoom lent sur la zone (décision « Zone
     c.montrerZone('FRA', HV, REGLAGE);
     expect(part(boite(c, 'FRA'))).toBeCloseTo(1 / 3, 2);
     expect(c.contexteFinal().t).toEqual(c.contexte().t);
+  });
+});
+
+describe('Carte (SVG) : les points des villes (J4, lot 4b)', () => {
+  const villes = lireVilles(lire('villes.json'), lire('villes.fr.json'));
+  const tous = (e: FauxElement): FauxElement[] => e.enfants.flatMap((x) => [x, ...tous(x)]);
+  const points = (hote: FauxElement) => tous(hote).filter((e) => e.classList.contains('pastille') && /^Q\d/.test(e.getAttribute('data-id') ?? ''));
+
+  it('aucun point sans marque ; la ville marquée seule ; carte de la mémoire : toutes, teintées, une jamais vue neutre', () => {
+    const { c, hote } = carte();
+    c.prendreVilles(villes);
+    expect(points(hote)).toEqual([]);
+    c.marquer('Q456', 'juste');
+    expect(points(hote).map((p) => [p.getAttribute('data-id'), p.classList.contains('juste')])).toEqual([['Q456', true]]);
+    c.effacerMarques();
+    expect(c.nbVilles).toBe(0);
+    c.montrerVilles(true);
+    c.teinter(new Map([['Q90', 0]]));
+    expect(c.nbVilles).toBe(200);
+    const de = (q: string) => points(hote).find((p) => p.getAttribute('data-id') === q)!;
+    expect(de('Q90').className).toBe('pastille s0');
+    expect(de('Q456').className).toBe('pastille');
+    c.montrerVilles(false);
+    expect(points(hote)).toEqual([]);
   });
 });

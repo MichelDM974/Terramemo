@@ -9,6 +9,7 @@ import { textes } from '../src/vues/textes';
 import { ancre, image, MARGE_PX, preparer, tracerOvale } from '../src/map/dessin';
 import { versEcran } from '../src/map/geo';
 import { PASTILLE } from '../src/map/pastilles';
+import type { Ville } from '../src/map/villes';
 import { assembler, type DonneesCarte } from '../src/map/donnees';
 import {
   deballer,
@@ -1242,6 +1243,20 @@ describe('PeintreWebGL.dessiner (faux WebGL2)', () => {
     expect(couleur(0)).toEqual(pm(couleursEssai.memoire[2]));
     expect(couleur(1)).toEqual(pm(couleursEssai.marques.faux));
     expect(couleur(3)).toEqual(pm(couleursEssai.pastille));
+  });
+
+  it('les points des villes (J4, lot 4b) : un disque chacun, sa teinte, neutre jamais vue, sa marque par-dessus', () => {
+    const { p, f } = peintre();
+    const e = etat(10, 1, new Map([['Q456', new Set(['juste'])]]), 45, new Map([['Q90', 3]]));
+    const ville = (id: string, point: [number, number]) => ({ id, point }) as unknown as Ville;
+    p.dessiner({ ...e, villes: [ville('Q60', [-74, 40.7]), ville('Q90', [2.35, 48.86]), ville('Q456', [4.83, 45.77])] });
+    const dessin = f.dessins.find((d) => d.mode === f.constante('TRIANGLE_STRIP'));
+    const vert = traduireGlsl(VERTEX_DISQUES);
+    const couleur = (k: number) => f.attributs(dessin?.vao as object, vert, 0, k).aCouleur;
+    const pm = (c: Rvba | undefined) => premultipliee(c as Rvba).map(Math.fround);
+    expect(couleur(0)).toEqual(pm(couleursEssai.pastille));
+    expect(couleur(1)).toEqual(pm(couleursEssai.memoire[3]));
+    expect(couleur(2)).toEqual(pm(couleursEssai.marques.juste));
   });
 
   it('carte de la mémoire « Mers » (pastilles cachées, CarteCanvas.cacherPastilles : l’état sans pastilles) : aucun disque ; l’anneau seul reste (#27)', () => {

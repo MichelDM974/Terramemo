@@ -1204,16 +1204,19 @@ export class PeintreWebGL implements Peintre {
       this.disques.set([x, y, rayon, demi, ...premult(couleur)], n * PAR_DISQUE);
       n++;
     };
-    for (const p of e.pastilles) {
-      if (!p.visible) continue;
-      const r = p.rayon_px;
-      const [x, y] = versEcran(t, p.bx, p.by);
-      if (x < -r || y < -r || x > c.l + r || y > c.h + r) continue;
-      const classes = e.marques.get(p.id);
+    const disque = (id: string, bx: number, by: number, r: number) => {
+      const [x, y] = versEcran(t, bx, by);
+      if (x < -r || y < -r || x > c.l + r || y > c.h + r) return;
+      const classes = e.marques.get(id);
       // La pastille d'un micro-État : la teinte de son pays, sa marque par-dessus.
-      ajouter(x, y, r, 0, this.couleurDe(p.id, e, coul.pastille));
+      ajouter(x, y, r, 0, this.couleurDe(id, e, coul.pastille));
       // La pastille fausse : un anneau de TRAIT_FAUX_PX couleur du texte sur son bord, comme le Canvas.
       if (classes?.has('faux')) ajouter(x, y, r, TRAIT_FAUX_PX / 2, coul.texte);
+    };
+    for (const p of e.pastilles) if (p.visible) disque(p.id, p.bx, p.by, p.rayon_px);
+    for (const v of e.villes ?? []) {
+      const b = e.proj(v.point);
+      if (b) disque(v.id, b[0], b[1], PASTILLE.rayon_visible_px);
     }
     for (const a of e.anneaux) {
       const ll = pointAnneau(a, this.donnees.entites);

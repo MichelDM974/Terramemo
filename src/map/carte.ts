@@ -14,7 +14,8 @@ import { noter, pick, type ContexteCarte, type Note, type OptionsNoter, type Res
 import { creerProjection, garderVue } from './projection';
 import { fabriqueLignes, fabriqueTraces, UNITE } from './traces';
 import { SuiviPointeurs } from './geste';
-import { contourZone, indexLieux, type LieuIndexe } from './lieux';
+import { contourPrincipal, contourZone, indexLieux, tailleCadree, type LieuIndexe } from './lieux';
+import { villesVues, type Ville } from './villes';
 import { coordonnees, placerNoms, repere, type Boite, type LigneRepere } from './lignes';
 import { CoucheEtiquettes, type EtiquetteCarte } from './etiquettes';
 import { CoucheNoms } from './noms-lignes';
@@ -188,6 +189,15 @@ export interface CarteAffichee {
    */
   prendreMers(c: CoucheMers): void;
   /**
+   * Les villes chargées (villes.ts) : dans donnees.villes et l'index commun, qu'ecran, montrer, montrerZone, etiqueter,
+   * teinter et noter lisent comme pour une zone. Une ville marquée se dessine en point ; les autres, rien. Une fois.
+   */
+  prendreVilles(v: readonly Ville[]): void;
+  /** Carte de la mémoire « Villes » : oui, chaque ville a son point, de la teinte de son seau, neutre jamais vue. Non (le défaut) : les seules marquées. */
+  montrerVilles(oui: boolean): void;
+  /** Points de villes dessinés en ce moment (pilote : aucun pendant une question). */
+  readonly nbVilles: number;
+  /**
    * Carte de la mémoire « Mers » (choix de l'utilisateur du 12/11) : oui,
    * aucune pastille, ni dessinée ni comptée par pick, noter et ecran (un
    * micro-État ne se touche que par son tracé) ; hote.dataset.pastilles et
@@ -276,6 +286,10 @@ export class Carte implements CarteAffichee {
   private vue!: SVGGElement;
   private motif!: SVGPatternElement;
   private couchePastilles!: SVGGElement;
+  /** Les points des villes (majVilles) ; toutesVilles : ceux de la carte de la mémoire. */
+  private coucheVilles: SVGGElement | null = null;
+  private cerclesVilles: SVGCircleElement[] = [];
+  private toutesVilles = false;
   private coucheMarques!: SVGGElement;
   /**
    * Contours des zones fausses, par-dessus tous les tracés et les hachures
@@ -457,6 +471,7 @@ export class Carte implements CarteAffichee {
     });
     this.coucheMarques = el('g', { class: 'couche-marques' });
     this.couchePastilles = el('g', { class: 'couche-pastilles' });
+    this.coucheVilles = el('g', { class: 'couche-villes' });
     this.coucheContours = el('g', { class: 'couche-contours' });
     this.coucheLignes = el('g', { class: 'couche-lignes' });
     this.coucheAllumees = el('g', { class: 'couche-allumees' });
@@ -466,7 +481,7 @@ export class Carte implements CarteAffichee {
     echelle.append(pays, this.coucheLignes, this.coucheAllumees, hachures, this.coucheContours);
     this.tracerLignes();
     for (const [id, classes] of this.marques) if (classes.has('faux')) this.contourFaux(id); // après un redimensionnement
-    this.vue.append(echelle, this.coucheMarques, this.couchePastilles);
+    this.vue.append(echelle, this.coucheMarques, this.couchePastilles, this.coucheVilles);
     this.majHachures(1);
     this.svg.append(defs, this.vue);
     if (!this.enveloppe.isConnected) this.hote.prepend(this.enveloppe);
@@ -477,6 +492,7 @@ export class Carte implements CarteAffichee {
     this.t = { ...vise };
     this.poser(this.t);
     this.majPastilles();
+    this.majVilles();
     this.majNoms();
     const t2 = performance.now();
     this.observateur.observe(this.hote);
@@ -498,7 +514,7 @@ export class Carte implements CarteAffichee {
   /** La couche marine y est (mers, lieux) une fois posée (prendreMers) : seule une cible marine la parcourt. */
   contexte(): ContexteCarte {
     const d = this.o.donnees;
-    return { proj: this.proj, t: this.t, entites: d.entites, pastilles: this.pastilles, acceptes: acceptesDe(d), mers: d.mers, lieux: this.lieux };
+    return { proj: this.proj, t: this.t, entites: d.entites, pastilles: this.pastilles, acceptes: acceptesDe(d), mers: d.mers, villes: d.villes, lieux: this.lieux };
   }
 
   contexteFinal(): ContexteCarte {
@@ -558,7 +574,7 @@ export class Carte implements CarteAffichee {
     const h = Math.max(1, Math.min(hVisible, this.taille.h));
     // Carte plane : une zone à cheval sur son bord (la mer de Béring) cadrée sur sa plus large partie (contourPlan).
     const boite = empriseEcran(contourPlan(z.contour, m), (ll) => this.proj(ll) as [number, number] | null);
-    const { centre, fin } = viserPart([b[0], b[1]], boite, tailleEcranPx(li.lieu, this.proj.scale(), 1), this.taille.l, h, r.part, Math.min(r.zoom_max, this.cadre.zoomMax));
+    const { centre, fin } = viserPart([b[0], b[1]], boite, tailleCadree(li, this.proj.scale(), 1), this.taille.l, h, r.part, Math.min(r.zoom_max, this.cadre.zoomMax));
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return this.zoomer(fin);
     // La carte part de la vue du monde (la décision) : zoomée, elle y est posée, plutôt que de tasser en r.centrer_ms
     // un recul du zoom 40 au zoom 1 (le centrage, de base, ne dépend pas de la vue du moment).
@@ -670,8 +686,8 @@ export class Carte implements CarteAffichee {
     }
     const b = li && this.proj(li.lieu.point);
     if (!li || !b) return null;
-    const boite = entier ? empriseEcran(anneauPrincipal(li.forme, li.lieu.point), (ll) => this.proj(ll) as [number, number] | null) : null;
-    return viser([b[0], b[1]], tailleEcranPx(li.lieu, this.proj.scale(), 1), this.taille.l, Math.max(1, Math.min(h, this.taille.h)), kMax, boite);
+    const boite = entier ? empriseEcran(contourPrincipal(li), (ll) => this.proj(ll) as [number, number] | null) : null;
+    return viser([b[0], b[1]], tailleCadree(li, this.proj.scale(), 1), this.taille.l, Math.max(1, Math.min(h, this.taille.h)), kMax, boite);
   }
 
   /** Pose une transformation (sans geste : non comptée dans les mesures). */
@@ -687,6 +703,7 @@ export class Carte implements CarteAffichee {
     this.chemins.get(id)?.classList.add(classe);
     this.cerclesPastilles.get(id)?.classList.add(classe);
     for (const z of this.allumees(id)) this.cheminsMers.get(z)?.classList.add(classe);
+    if (this.lieux.get(id)?.couche === 'villes') this.majVilles();
     if (classe === 'faux') this.contourFaux(id);
     this.majAllumees();
   }
@@ -701,7 +718,7 @@ export class Carte implements CarteAffichee {
     if (!this.o.donnees.mers.length) this.o.donnees.mers = c.mers;
     this.couche = c;
     this.zonesMers = c.mers.map((e) => e.pays);
-    this.lieux = indexLieux({ entites: this.o.donnees.entites, mers: c.mers });
+    this.lieux = indexLieux({ ...this.o.donnees, mers: c.mers });
     if (!this.echelle || !this.proj) return; // tracées par rendre()
     const cadre = this.cadre;
     const creer = (l1: number, h1: number) => cadre.projection(l1, h1);
@@ -746,6 +763,38 @@ export class Carte implements CarteAffichee {
     return [mers, this.coucheContoursMers];
   }
 
+  prendreVilles(v: readonly Ville[]): void {
+    if (this.o.donnees.villes) return;
+    this.o.donnees.villes = v;
+    this.lieux = indexLieux(this.o.donnees);
+    this.majVilles();
+  }
+
+  montrerVilles(oui: boolean): void {
+    if (oui === this.toutesVilles) return;
+    this.toutesVilles = oui;
+    this.majVilles();
+  }
+
+  get nbVilles(): number {
+    return this.cerclesVilles.length;
+  }
+
+  /** Les points des villes à montrer (villesVues), refaits à chaque changement : quelques-uns, ou les 200 de la carte de la mémoire. */
+  private majVilles(): void {
+    const g = this.coucheVilles;
+    if (!g) return; // avant le premier rendre()
+    const r = PASTILLE.rayon_visible_px / this.applique.k;
+    this.cerclesVilles = villesVues(this.o.donnees.villes ?? [], this.toutesVilles, this.teintes, this.marques).flatMap((v) => {
+        const b = this.proj(v.point);
+        const classes = ['pastille', this.teintes.get(v.id) ?? '', ...(this.marques.get(v.id) ?? [])].filter(Boolean).join(' ');
+        return b ? [el('circle', { class: classes, 'data-id': v.id, cx: b[0], cy: b[1], r })] : [];
+      },
+    );
+    g.replaceChildren();
+    g.append(...this.cerclesVilles);
+  }
+
   cacherPastilles(oui: boolean): void {
     if (oui === this.sansPastilles) return;
     this.sansPastilles = oui;
@@ -776,6 +825,7 @@ export class Carte implements CarteAffichee {
         if (vers) elt?.classList.add(vers);
       }
     }
+    this.majVilles();
   }
 
   /** Le contour de la zone fausse, sur sa couche (coucheContours, ou coucheContoursMers pour une mer) ; une fois par zone. */
@@ -803,6 +853,7 @@ export class Carte implements CarteAffichee {
       for (const z of this.allumees(id)) this.cheminsMers.get(z)?.classList.remove(...classes);
     }
     this.marques.clear();
+    this.majVilles();
     for (const c of [...this.contours.values(), ...this.contoursMers.values()]) c.remove();
     this.contours.clear();
     this.contoursMers.clear();
@@ -1020,6 +1071,7 @@ export class Carte implements CarteAffichee {
   /** Rayons des disques constants à l'écran, chacun au sien (pastilles.ts : un micro-État enclavé grandit au zoom). */
   private poserRayons(k: number): void {
     for (const p of this.pastilles) this.cerclesPastilles.get(p.id)?.setAttribute('r', String(p.rayon_px / k));
+    for (const c of this.cerclesVilles) c.setAttribute('r', String(PASTILLE.rayon_visible_px / k));
   }
 
   /** Recalcule l'ensemble des pastilles pour le zoom courant (fin de geste). */

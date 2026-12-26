@@ -17,6 +17,7 @@ import { bornerY, ecartLon, placer, regionVisible, type Cadre, type VueGlobe } f
 import type { ContexteCarte } from '../src/map/pick';
 import type { Entite } from '../src/map/types';
 import { cadrageNommer } from '../src/vues/nommer';
+import { lireVilles } from '../src/map/villes';
 
 // CarteCanvas elle-même (pas seulement vue.ts et dessin.ts) sur un faux DOM :
 // un hôte, un Canvas 2D qui note ce qu'on lui demande, requestAnimationFrame
@@ -1635,5 +1636,48 @@ describe('CarteCanvas : montrerZone, le zoom lent sur la zone (décision « Zone
         else expect(part(b)).toBeGreaterThan(1 / 3);
       }
     });
+  });
+});
+
+describe('CarteCanvas : les points des villes (J4, lot 4b)', () => {
+  const villes = lireVilles(lire('villes.json'), lire('villes.fr.json'));
+  const avecVilles = () => {
+    const c = carte({ donnees: { ...donnees, villes: undefined } });
+    c.cacherPastilles(true);
+    c.prendreVilles(villes);
+    return c;
+  };
+  /** Les disques remplis (chacun juste avant son bord), du dessous au-dessus. */
+  const disques = () => ctxDessus.remplis.filter((r) => r.chemin === 'courant').map((r) => r.style);
+
+  it('aucun point pendant une question ; la ville marquée seule', () => {
+    const c = avecVilles();
+    image(0);
+    expect(disques()).toEqual([]);
+    c.marquer('Q456', 'faux');
+    image(16);
+    expect(disques()).toEqual(['#f0686b']);
+    expect(c.nbVilles).toBe(1);
+  });
+
+  it('carte de la mémoire : les 200, une ville jamais vue neutre, distincte d’une ville faible, sans teinter les terres', () => {
+    const c = avecVilles();
+    c.montrerVilles(true);
+    c.teinter(new Map([['Q90', 0], ['Q456', 4]]));
+    image(0);
+    expect(c.nbVilles).toBe(200);
+    expect(c.nbTeintes).toBe(2);
+    // Au zoom 1, tout le monde est à l'écran : les jamais vues d'abord, les teintées par-dessus.
+    expect(disques().slice(-2)).toEqual(['#854408', '#f8c20d']);
+    expect(new Set(disques().slice(0, -2))).toEqual(new Set(['#8e939d']));
+  });
+
+  it('montrerZone et ecran lisent une ville comme une zone : sa région autour, pas le zoom maximal', () => {
+    const c = avecVilles();
+    expect(c.ecran('Q456')).not.toBeNull();
+    c.montrerZone('Q456', HV, { centrer_ms: 500, zoomer_ms: 1500, part: 1 / 3, zoom_max: 40 });
+    const { t } = c.contexteFinal();
+    expect(t.k).toBeGreaterThan(5);
+    expect(t.k).toBeLessThan(40);
   });
 });
