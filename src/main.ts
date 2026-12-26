@@ -11,7 +11,7 @@ import { chargerMers } from './map/mers';
 import { chargerDrapeauxTerritoires, chargerFichesCommunes, chargerFichesMers, chargerFichesMonde } from './fiches/chargeur';
 import type { Note, OptionsNoter, ResultatPick } from './map/pick';
 import { estNomProjection } from './map/projection';
-import { RelaisWebGL, type EtatRelais } from './map/relais-webgl';
+import type { EtatRelais, RelaisWebGL } from './map/relais-webgl';
 import { teintesDemo } from './map/teintes';
 import type { NomProjection, NomTerrain, Rendu, Transfo } from './map/types';
 import { REUNION, TERRAINS_LOCAUX } from './map/terrain';
@@ -619,25 +619,36 @@ function legerAuRepli(): void {
   carteCanvas?.prendreLeger(leger);
 }
 
-// Rendu webgl : le Worker du maillage démarre tout de suite (son script se charge avec les données).
-const relais =
+// Rendu webgl (au choix dans ⚙) : son code et le maillage (35 ko) sont un morceau à part, que le rendu par
+// défaut ne télécharge jamais ; demandé avec les données, il démarre aussitôt le Worker du maillage. Morceau
+// non chargé (hors ligne) : la carte reste en Canvas 2D, comme pour tout repli.
+let relais: RelaisWebGL | null = null;
+const relaisCharge: Promise<void> | null =
   rendu === 'webgl'
-    ? new RelaisWebGL({
-        antialias: params.get('aa') !== '0',
-        logicielAccepte: params.get('logiciel') === '1',
-        lireCache: params.get('maillage') !== '0',
-        surEtat: (e) => {
-          hote.dataset.relais = e.etape;
-          if (e.gpu) hote.dataset.gpu = e.gpu;
-          if (e.etape === 'repli') {
-            hote.dataset.repli = 'webgl';
-            legerAuRepli();
-          }
-          contexteMesures.rendu = e.etape === 'webgl' ? 'webgl' : 'canvas';
-        },
+    ? import('./map/relais-webgl').then(({ RelaisWebGL }) => {
+        relais = new RelaisWebGL({
+          antialias: params.get('aa') !== '0',
+          logicielAccepte: params.get('logiciel') === '1',
+          lireCache: params.get('maillage') !== '0',
+          surEtat: (e) => {
+            hote.dataset.relais = e.etape;
+            if (e.gpu) hote.dataset.gpu = e.gpu;
+            if (e.etape === 'repli') {
+              hote.dataset.repli = 'webgl';
+              legerAuRepli();
+            }
+            contexteMesures.rendu = e.etape === 'webgl' ? 'webgl' : 'canvas';
+          },
+        });
+        relais.preparer();
+      }).catch((e: unknown) => {
+        console.warn('Rendu webgl : morceau non chargé, la carte reste en canvas :', e);
+        hote.dataset.relais = 'repli';
+        hote.dataset.repli = 'webgl';
+        legerAuRepli();
       })
     : null;
-if (relais) hote.dataset.relais = 'attente';
+if (relaisCharge) hote.dataset.relais = 'attente';
 
 /**
  * La mémoire de l'appareil (journal du J1a, src/journal/memoire.ts) : lue et
@@ -696,9 +707,9 @@ const memoire = ouvrirMemoire({
 
 async function demarrer(): Promise<void> {
   const chargement = chargerDonnees();
-  // Les fichiers sont demandés : contexte WebGL et shaders pendant que le réseau répond (relais-webgl.ts).
-  relais?.preparer();
+  // Le contexte WebGL et les shaders se préparent pendant que le réseau répond (relais-webgl.ts).
   const { donnees, chrono, textes } = await chargement;
+  await relaisCharge;
   relais?.envoyer(textes);
   // Les touchers des deux cartes (monde, île) vont à la vue active : seule la carte visible en reçoit.
   const surToucher = (x: number, y: number, ev: PointerEvent) => nav.active()?.toucher?.(x, y, ev);

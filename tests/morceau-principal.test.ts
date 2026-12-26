@@ -64,6 +64,11 @@ describe('le morceau principal', () => {
     expect(readFileSync('src/fiches/chargeur.ts', 'utf8')).toMatch(/import\('\.\.\/exercices\/grandeurs'\)/);
   });
 
+  it('ne porte pas le rendu webgl ni son maillage (earcut) : au choix dans ⚙, un morceau que le rendu par défaut ne télécharge pas (main.ts)', () => {
+    const webgl = ['src/map/relais-webgl.ts', 'src/map/carte-webgl.ts', 'src/map/maillage.ts', 'src/map/maillage-mers.ts'];
+    expect(webgl.filter((f) => vus.has(f))).toEqual([]);
+  });
+
   it('ne porte pas les textes des erreurs des comptes : seul src/sync/erreurs.ts les lit, dans les morceaux des comptes', () => {
     expect(['src/sync/erreurs.ts', 'src/vues/textes-erreurs.ts', 'src/vues/textes-erreurs.fr.json'].filter((f) => vus.has(f))).toEqual([]);
   });
