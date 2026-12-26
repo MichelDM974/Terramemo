@@ -164,7 +164,9 @@ async function lireDocs(db, chemins) {
  * - `{type: 'liberer', uid, docs}` : ceux des deux qui existent supprimés
  *   ensemble, s'ils n'ont pas changé depuis la lecture (docs : `{chemin,
  *   pre}`) ;
- * - `{type: 'salle', chemin}` : effacer cette salle de Realtime Database.
+ * - `{type: 'salle', chemin}` : effacer cette salle de Realtime Database ;
+ * - `{type: 'amis', uid, chemins}` : effacer ensemble ces chemins de Realtime
+ *   Database (amis, demandes, blocages, bilans, nom et présence d'un compte parti).
  */
 export function decrire(a) {
   switch (a.type) {
@@ -188,6 +190,8 @@ export function decrire(a) {
       return `réserver « ${a.pseudo} » (${a.chemin}) au compte ${a.uid}`;
     case 'liberer':
       return `libérer ${a.docs.map((d) => d.chemin).join(' et ')} (${a.detail})`;
+    case 'amis':
+      return `effacer des amis ce qui reste du compte ${a.uid} (${a.detail} : ${a.chemins.join(', ')})`;
     case 'salle':
       return `effacer la salle ${a.chemin} (${a.detail})`;
     default:
@@ -283,6 +287,8 @@ export async function executer({ auth, db, salles: base }, actions, fait = () =>
       }
     } else if (a.type === 'salle') {
       await dansDelai((await base()).ref(a.chemin).remove());
+    } else if (a.type === 'amis') {
+      await dansDelai((await base()).ref().update(Object.fromEntries(a.chemins.map((c) => [c, null]))));
     } else {
       throw new Error(`action inconnue : ${a.type}`);
     }
@@ -741,6 +747,49 @@ export async function pseudos({ auth, db }) {
       `${des(sans, 'compte')} sans pseudo, ${nombre(nonReservables)} au pseudo non réservable (Guest-N, forme).`,
   );
   return { actions, notes };
+}
+
+/** Les nœuds des amis (#9, database.rules.json) à une personne par ligne, puis ceux à deux. */
+const AMIS_UN = ['noms', 'presence'];
+const AMIS_DEUX = ['amis', 'demandes', 'envoyees', 'blocages', 'bilans'];
+
+/**
+ * Amis (#9, lot 4) : ce que laisse dans Realtime Database un compte absent
+ * d'Auth, supprimé (pierre tombale : une appli d'avant les amis ne les
+ * effaçait pas) ou bloqué sans profil (`abus`). L'appli efface tout à la
+ * suppression, sauf ce que ce compte ne peut pas voir : chez les autres, son
+ * pseudo parmi les bloqués, ou dans une demande qu'il avait refusée. Les
+ * cinq listes sont lues en entier ; un compte bien là n'est jamais touché.
+ */
+export async function amis({ auth, db, salles: base }) {
+  const rtdb = await base();
+  if (!rtdb) return { actions: [], notes: ["Pas d'émulateur Realtime Database (FIREBASE_DATABASE_EMULATOR_HOST) : amis non lus."] };
+  /** uid → les chemins qui le portent. */
+  const chemins = new Map();
+  const porter = (uid, c) => chemins.set(uid, [...(chemins.get(uid) ?? []), c]);
+  for (const n of AMIS_UN) for (const uid of Object.keys((await dansDelai(rtdb.ref(n).once('value'))).val() ?? {})) porter(uid, `${n}/${uid}`);
+  for (const n of AMIS_DEUX) {
+    for (const [x, l] of Object.entries((await dansDelai(rtdb.ref(n).once('value'))).val() ?? {})) {
+      for (const y of Object.keys(l)) for (const uid of new Set([x, y])) porter(uid, `${n}/${x}/${y}`);
+    }
+  }
+  // Une clé qui n'est l'uid de personne (client modifié) : lettres et chiffres seulement (règles), absente d'Auth, donc effacée.
+  const uids = [...chemins.keys()].sort();
+  const comptes = await comptesExistants(auth, uids);
+  const profils = await lireDocs(db, uids.map((u) => `joueurs/${u}`));
+  const actions = [];
+  // Un chemin à deux comptes partis ne s'efface qu'une fois.
+  const pris = new Set();
+  for (const [i, uid] of uids.entries()) {
+    const c = comptes.get(uid);
+    const p = profils[i];
+    const raison = !c ? "compte absent d'Auth" : p.exists && p.get('supprime') === true ? 'compte supprimé (pierre tombale)' : c.disabled && !p.exists ? 'compte bloqué, sans profil' : null;
+    const siens = chemins.get(uid).filter((x) => !pris.has(x));
+    if (!raison || !siens.length) continue;
+    for (const x of siens) pris.add(x);
+    actions.push({ type: 'amis', uid, chemins: siens, detail: raison });
+  }
+  return { actions, notes: [`${des(uids.length, 'compte')} dans les amis, dont ${nombre(actions.length)} à effacer.`] };
 }
 
 /** Uid abusif : ses lots et son profil, puis le compte bloqué (updateUser disabled). */

@@ -32,8 +32,9 @@ Commandes :
                         effectifs/{période} réécrit s'il s'en écarte (places retirées, appli d'avant le compteur) ;
                         après demandes appliquée
   salles                parties en direct de plus d'un jour, laissées par une appli fermée sans quitter : effacées
+  amis                  amis, demandes, blocages, bilans, nom et présence laissés par un compte parti : effacés
   tournee [--trimestrielle]
-                        à blanc seulement : demandes, tombes, orphelins, reperes, effectifs, salles, relevé (et
+                        à blanc seulement : demandes, tombes, orphelins, reperes, effectifs, salles, amis, relevé (et
                         inactifs si --trimestrielle)
   pseudos               doublons de pseudo entre comptes (majuscules ignorées) : le compte le plus ancien le garde ;
                         réserve le pseudo de chaque compte qui n'en tient pas, libère ceux des comptes partis
@@ -46,7 +47,7 @@ Options : --appliquer --attendu E (exécuter le plan relu à blanc, d'empreinte 
 Cible : les émulateurs si FIRESTORE_EMULATOR_HOST et FIREBASE_AUTH_EMULATOR_HOST sont posés, sinon le
 vrai projet terramemo-geo, par la clé de ~/Sauvegardes/terramemo/admin/ (ou TERRAMEMO_CLE_ADMIN).`;
 
-const COMMANDES = ['inactifs', 'tombes', 'orphelins', 'demandes', 'abus', 'releve', 'tournee', 'bareme', 'reperes', 'effectifs', 'salles', 'pseudos'];
+const COMMANDES = ['inactifs', 'tombes', 'orphelins', 'demandes', 'abus', 'releve', 'tournee', 'bareme', 'reperes', 'effectifs', 'salles', 'amis', 'pseudos'];
 const DRAPEAUX = { '--appliquer': 'appliquer', '--json': 'json', '--finir': 'finir', '--avec-a-juger': 'avecAJuger', '--garder-a-juger': 'garderAJuger', '--trimestrielle': 'trimestrielle', '--taille': 'taille', '--aide': 'aide', '-h': 'aide', '--help': 'aide' };
 const AVEC_VALEUR = { '--uid': 'uid', '--n': 'n', '--max-lectures': 'maxLectures', '--attendu': 'attendu' };
 
@@ -142,7 +143,7 @@ export async function principal(argv = process.argv.slice(2), env = process.env,
   const ctx = { ...sdk, maintenant };
   const aFaire =
     commande === 'tournee'
-      ? ['demandes', 'tombes', 'orphelins', ...(options.trimestrielle ? ['inactifs'] : []), 'pseudos', 'reperes', 'effectifs', 'salles', 'releve']
+      ? ['demandes', 'tombes', 'orphelins', ...(options.trimestrielle ? ['inactifs'] : []), 'pseudos', 'reperes', 'effectifs', 'salles', 'amis', 'releve']
       : [commande];
   const rendu = { projet: c.projet, emulateurs: c.emulateurs, applique: !!options.appliquer, maintenant: maintenant.toISOString(), taches: [] };
   let code = 0;

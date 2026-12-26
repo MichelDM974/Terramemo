@@ -63,6 +63,7 @@ type Action =
   | { type: 'convertir'; chemin: string; points: number; detail: string; pre?: string }
   | { type: 'reperer'; chemin: string; pre?: string }
   | { type: 'salle'; chemin: string; detail: string }
+  | { type: 'amis'; uid: string; chemins: string[]; detail: string }
   | { type: 'reserver'; uid: string; chemin: string; pseudo: string }
   | { type: 'liberer'; uid: string; docs: { chemin: string; pre: string }[]; detail: string }
   | { type: 'effectifs'; chemin: string; n: Record<string, number>; detail: string; pre?: string };
@@ -334,12 +335,12 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
   }
 
   const chemins = (actions: Action[]) =>
-    actions.flatMap((a) => (a.type === 'lots' ? a.chemins : a.type === 'doc' || a.type === 'dater' || a.type === 'convertir' ? [`${a.type}:${a.chemin}`] : a.type === 'comptes' ? a.uids.map((u) => `compte:${u}`) : a.type === 'bloquer' ? [`bloquer:${a.uid}`] : a.type === 'liberer' ? a.docs.map((d) => `liberer:${d.chemin}`) : [`${a.type}:${a.chemin}`]));
+    actions.flatMap((a) => (a.type === 'lots' || a.type === 'amis' ? a.chemins : a.type === 'doc' || a.type === 'dater' || a.type === 'convertir' ? [`${a.type}:${a.chemin}`] : a.type === 'comptes' ? a.uids.map((u) => `compte:${u}`) : a.type === 'bloquer' ? [`bloquer:${a.uid}`] : a.type === 'liberer' ? a.docs.map((d) => `liberer:${d.chemin}`) : [`${a.type}:${a.chemin}`]));
 
   it('à blanc, aucune commande ne change rien, et chacune dit sur quoi elle travaille', async () => {
     await monde();
     const avant = await etat();
-    for (const args of [['inactifs'], ['tombes'], ['tombes', '--finir'], ['orphelins'], ['demandes'], ['demandes', '--uid', 'parti', '--avec-a-juger'], ['abus', 'abuseur'], ['releve'], ['tournee', '--trimestrielle'], ['bareme'], ['reperes'], ['effectifs'], ['salles'], ['pseudos']]) {
+    for (const args of [['inactifs'], ['tombes'], ['tombes', '--finir'], ['orphelins'], ['demandes'], ['demandes', '--uid', 'parti', '--avec-a-juger'], ['abus', 'abuseur'], ['releve'], ['tournee', '--trimestrielle'], ['bareme'], ['reperes'], ['effectifs'], ['salles'], ['amis'], ['pseudos']]) {
       const humain = await lancer(args);
       expect(humain.code, `${args.join(' ')} : ${humain.stderr}`).toBe(0);
       expect(humain.stdout).toContain(`Projet : ${PROJET}, aux émulateurs`);
@@ -774,6 +775,33 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
     expect(plan.slice(3).sort()).toEqual(['compte:vieux', 'compte:vieuxg']);
     expect(Object.keys(e.comptes).sort()).toEqual(['fidele', 'invite']);
     expect(e.docs['joueurs/fidele']).toBeDefined();
+  }, 60_000);
+
+  it.skipIf(!hoteDirect)('amis : ce que laisse un compte parti ou supprimé, chez lui et chez les autres ; un compte présent garde tout', async () => {
+    await monde();
+    const base = getDatabaseWithUrl(URL_BASE, app);
+    const existant = 'presente';
+    await auth.createUser({ uid: existant, email: 'presente@x.fr', password: 'motdepasse' });
+    const noeuds = ['noms', 'presence', 'amis', 'demandes', 'envoyees', 'blocages', 'bilans'];
+    for (const n of noeuds) await base.ref(n).remove();
+    await base.ref().update({
+      [`noms/${existant}`]: 'Presente',
+      'noms/plusla': 'Parti',
+      'presence/plusla/c1': true,
+      [`amis/${existant}/plusla`]: 1,
+      [`amis/plusla/${existant}`]: 1,
+      [`blocages/${existant}/plusla`]: 'Parti',
+      'demandes/plusla/plusla2': 1,
+      [`bilans/${existant}/plusla`]: { a: 1, b: 0, fin: 1, salle: 'ABCDEFGH' },
+    });
+    const blanc = JSON.parse((await lancer(['amis', '--json'])).stdout) as Rendu;
+    expect(blanc.taches[0]!.actions).toMatchObject([{ type: 'amis', uid: 'plusla' }]);
+    expect((await base.ref('noms/plusla').get()).val()).toBe('Parti');
+    const fait = await lancer(['amis', '--appliquer', '--attendu', blanc.taches[0]!.empreinte!]);
+    expect(fait.code, fait.stderr).toBe(0);
+    const reste = await Promise.all(noeuds.map(async (n) => (await base.ref(n).get()).val() as unknown));
+    expect(reste).toEqual([{ [existant]: 'Presente' }, null, null, null, null, null, null]);
+    expect((JSON.parse((await lancer(['amis', '--json'])).stdout) as Rendu).taches[0]!.actions).toEqual([]);
   }, 60_000);
 
   it.skipIf(!hoteDirect)('salles : celles de plus d’un jour effacées, une partie récente gardée, plus rien à faire ensuite', async () => {
