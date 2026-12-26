@@ -13,6 +13,7 @@ import { classement, joue, joueursTries, lireCode, phase, presents, reponseDe, t
 import { attendreImages } from '../map/drapeaux';
 import type { Note } from '../map/pick';
 import { DIFFICULTES, type Difficulte, type Question } from '../quiz/types';
+import { partager as partagerLien, peutPartager } from '../partage';
 import { dansApk } from '../retour-android';
 import { SITE } from '../site';
 import { depuisAncre, nomDifficulte, nomSujet } from './arbre';
@@ -290,10 +291,9 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
           );
       });
       const boutonsLien: HTMLElement[] = [copier];
-      if (typeof navigator.share === 'function') {
+      if (peutPartager()) {
         const partager = creer('button', { type: 'button', id: 'direct-partager' }, T.partager);
-        // Le partage refermé sans envoi lève aussi : rien à dire.
-        partager.addEventListener('click', () => void navigator.share({ title: 'Terramemo', text: T.message, url: lien }).catch(() => undefined));
+        partager.addEventListener('click', () => partagerLien({ title: 'Terramemo', text: T.message, url: lien }));
         boutonsLien.unshift(partager);
       }
       const liste = creer('ul', { class: 'direct-joueurs' });

@@ -287,7 +287,7 @@ describe('l’arbre (pur)', () => {
 
 // --- La vue ----------------------------------------------------------------
 
-function monter(o: { charger?: () => Promise<unknown>; revision?: OptionsJouer['revision']; quiz?: OptionsJouer['quiz']; arbre?: typeof arbre } = {}) {
+function monter(o: { charger?: () => Promise<unknown>; revision?: OptionsJouer['revision']; quiz?: OptionsJouer['quiz']; collerDefi?: OptionsJouer['collerDefi']; arbre?: typeof arbre } = {}) {
   const zone = new El('main');
   const monde = { nom: 'monde', jouables: [] };
   const ile = { nom: 'reunion', jouables: ['97411', '97415'] };
@@ -312,6 +312,7 @@ function monter(o: { charger?: () => Promise<unknown>; revision?: OptionsJouer['
     canoniser: vi.fn<OptionsJouer['canoniser']>(),
     ...(o.revision ? { revision: o.revision } : {}),
     ...(o.quiz ? { quiz: o.quiz } : {}),
+    ...(o.collerDefi ? { collerDefi: o.collerDefi } : {}),
   };
   const v = vueJouer(ctx, o.arbre ?? arbre, opts);
   const panneau = zone.querySelector('#jouer-panneau')!;
@@ -330,6 +331,17 @@ describe('la vue Jouer', () => {
     installerStockage();
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('« Coller un lien de défi » : seulement quand main.ts le demande (l’APK)', () => {
+    const sans = monter();
+    sans.ouvrir();
+    expect(sans.panneau.querySelector('#jouer-coller')).toBeNull();
+    const collerDefi = vi.fn();
+    const j = monter({ collerDefi });
+    j.ouvrir();
+    j.panneau.querySelector('#jouer-coller')!.click();
+    expect(collerDefi).toHaveBeenCalledTimes(1);
+  });
 
   it('Jouer : son titre, « × », les deux branches ; pas de Rejouer sur un appareil neuf, pas de ligne d’aide', () => {
     const j = monter();

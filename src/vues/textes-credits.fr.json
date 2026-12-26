@@ -169,7 +169,8 @@
     {
       "paquets": [
         "@capacitor/core",
-        "@capacitor/app"
+        "@capacitor/app",
+        "@capacitor/share"
       ],
       "detail": "Appli Android : pont avec le téléphone, bouton retour",
       "licence": "MIT",

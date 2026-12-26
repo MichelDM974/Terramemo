@@ -166,6 +166,8 @@ export interface OptionsJouer {
   revision?: RevisionJouer;
   /** Une partie en direct (#9) ; sans elle, pas de bouton. */
   direct?(): void;
+  /** « Coller un lien de défi » (#9, D908 a) : dans l'APK seulement, le site ouvrant les liens lui-même. */
+  collerDefi?(): void;
   /** Le quiz général ; sans lui, ses difficultés ne lancent rien. */
   quiz?: QuizJouer;
 }
@@ -348,6 +350,8 @@ export function vueJouer(ctx: ContexteVue, arbre: Arbre, o: OptionsJouer): VueJo
     if (n.type === 'racine') {
       const direct = o.direct && bouton({ 'data-racine': 'direct', class: 'jouer-tuile jouer-branche jouer-large' }, textes.direct.nom, textes.direct.detail, '', '', icone('direct'));
       direct?.addEventListener('click', () => o.direct?.());
+      const coller = o.collerDefi && creer('button', { type: 'button', class: 'secondary', id: 'jouer-coller' }, textes.defi.coller);
+      coller?.addEventListener('click', () => o.collerDefi?.());
       return [
         grille([
           // Le quiz en tête, pleine largeur (étude J2 § 7.1) ; Entraînement et Classé dessous, inchangés (le pilote compte data-branche).
@@ -355,6 +359,7 @@ export function vueJouer(ctx: ContexteVue, arbre: Arbre, o: OptionsJouer): VueJo
           ...BRANCHES.map((br) => choisir(bouton({ 'data-branche': br, class: 'jouer-tuile jouer-branche' }, nomBranche(br), J.branches[br].detail, '', '', icone(br)), br)),
           ...(direct ? [direct] : []),
         ]),
+        ...(coller ? [creer('div', { class: 'essai-actions' }, coller)] : []),
       ];
     }
     if (n.type === 'quiz') {

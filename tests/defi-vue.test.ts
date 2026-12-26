@@ -137,6 +137,21 @@ describe('ouvrir un lien de défi', () => {
     expect(defiGarde(localStorage, defi())!.lignes.map((l) => l.nom)).toEqual(['Michel', 'Cléo', 'Bob', '']);
   });
 
+  it('« Coller un lien de défi » : le message entier convient, le reste est refusé sur place', () => {
+    const p = ouvrir('#defi');
+    const envoyer = (x: string) => {
+      (p.el('#defi-lien') as unknown as HTMLInputElement).value = x;
+      p.el('#defi-panneau').querySelector('form')!.emettre('submit', { preventDefault() {} });
+      return p.el('#defi-coller-avis').textContent;
+    };
+    const lien = lienDefi(defi(), undefined, true);
+    expect(envoyer('https://terramemo-geo.web.app/')).toBe(T.coller_rien);
+    expect(envoyer(lien.slice(0, 60))).toBe(T.abime);
+    expect(location.hash).toBe('#defi');
+    envoyer(`Je te défie sur Terramemo ! Chrono : 9/12. À toi : ${lien}\nà ce soir`);
+    expect(lireDefi(location.hash)).toEqual(defi());
+  });
+
   it('refuse un lien coupé, une version inconnue, et des questions différentes', async () => {
     expect(ouvrir('#defi/1.chr').el('#defi-refus').textContent).toBe(T.abime);
     expect(ouvrir(`#${ecrireDefi(defi())}`.replace('/1.', '/9.')).el('#defi-refus').textContent).toBe(T.version);

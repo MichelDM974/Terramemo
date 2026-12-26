@@ -901,7 +901,7 @@ async function demarrer(): Promise<void> {
       quiz.lancer(d);
     },
   };
-  jouer = vueJouer(ctx, arbre, { lancer, fermer: versCarte, pousser: nav.pousser, remonter: nav.remonter, canoniser: nav.canoniser, revision, quiz: quizJouer, direct: () => nav.pousser('direct') });
+  jouer = vueJouer(ctx, arbre, { lancer, fermer: versCarte, pousser: nav.pousser, remonter: nav.remonter, canoniser: nav.canoniser, revision, quiz: quizJouer, direct: () => nav.pousser('direct'), ...(dansApk() ? { collerDefi: () => nav.pousser('defi') } : {}) });
   vues.set('carte', explorer);
   vues.set('jouer', jouer);
   vues.set('toucher', essai);

@@ -7,6 +7,10 @@
 // graine du lien (PartieDefi). Elle n'écrit ni record ni classement ; seul le
 // premier essai de l'appareil compte, dès sa première question montrée et même
 // abandonné (choix de l'utilisateur du 26/12/2026).
+//
+// Dans l'APK, un lien touché dans une messagerie va au navigateur (D908 a) :
+// « Coller un lien de défi » de Jouer ouvre #defi sans rien derrière, un champ
+// où coller le lien ou tout le message reçu.
 import type { ScoreEpreuve } from '../epreuve/bareme';
 import { difficulteQuiz, estPseudoInvite, modeEpreuve, sujetEpreuve, type ModeEpreuve } from '../epreuve/chrono';
 import { classer, defiGarde, ecrireDefi, empreinte, garderDefi, lignesAEnvoyer, lireDefi, lireNom, NOM_MAX, placer, scoreDe, unir, type Defi, type LigneDefi } from '../epreuve/defi';
@@ -14,6 +18,7 @@ import { ordonner, type PartieDefi } from '../epreuve/graine';
 import { graine as hasardDe } from '../quiz/hasard';
 import { tirerPartie } from '../quiz/tirage';
 import type { Difficulte, Question } from '../quiz/types';
+import { partager, peutPartager } from '../partage';
 import { dansApk } from '../retour-android';
 import { SITE } from '../site';
 import type { Terrain } from '../terrains';
@@ -70,6 +75,9 @@ export function annonceDefi(ancre: string): string | null {
   return remplir(T.annonce, { nom: l.nom, epreuve: titreEpreuve(d.epreuve), score: scoreCourt(d.epreuve, scoreDe(d.epreuve, l)) });
 }
 
+/** L'ancre d'un défi dans un texte collé (le lien seul, ou tout le message reçu) ; null sans lien de défi. */
+export const ancreCollee = (texte: string): string | null => /#defi\/\S+/.exec(texte)?.[0] ?? null;
+
 const ligneDe = (s: ScoreEpreuve, nom: string): LigneDefi => ({ nom, justes: s.justes, temps_ms: Math.round(s.temps_ms) });
 
 /** Les scores rangés, `moi` signalé (celui de l'appareil, s'il a joué). */
@@ -120,7 +128,7 @@ function blocEnvoi(d: Defi, score: LigneDefi, renvoi: boolean, envoye: (moi: Lig
     envoye(moi);
     return lienDefi({ ...d, lignes: lignesAEnvoyer(d.epreuve, d.lignes, moi) });
   };
-  const partage = typeof navigator.share === 'function';
+  const partage = peutPartager();
   const copier = creer('button', { type: 'button', class: partage ? 'secondary defi-copier' : 'defi-copier' }, T.copier);
   copier.addEventListener('click', () => {
     const lien = preparer();
@@ -138,8 +146,7 @@ function blocEnvoi(d: Defi, score: LigneDefi, renvoi: boolean, envoye: (moi: Lig
     envoyer.addEventListener('click', () => {
       const url = preparer();
       const text = remplir(renvoi ? T.message_renvoi : T.message, { epreuve: titreEpreuve(d.epreuve), score: scoreLong(d.epreuve, scoreDe(d.epreuve, score)) });
-      // Le partage refermé sans envoi lève aussi : rien à dire.
-      if (url) void navigator.share({ title: 'Terramemo', text, url }).catch(() => undefined);
+      if (url) partager({ title: 'Terramemo', text, url });
     });
     boutons.unshift(envoyer);
   }
@@ -252,8 +259,24 @@ export function vueDefi(ctx: ContexteVue, o: OptionsDefi): Vue {
     montrer(creer('h2', {}, T.scores), creer('p', { id: 'defi-refus', role: 'status' }, message), creer('div', { class: 'essai-actions' }, autre));
   }
 
+  /** Le champ de « Coller un lien de défi » (#defi seul). */
+  function montrerColler(): void {
+    const champ = creer('input', { type: 'text', id: 'defi-lien', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: T.coller_champ, 'aria-label': T.coller_champ });
+    const avis = creer('p', { class: 'hint direct-avis', id: 'defi-coller-avis', role: 'status' });
+    const form = creer('form', { class: 'direct-rejoindre' }, champ, creer('button', { type: 'submit', id: 'defi-ouvrir' }, T.coller_ouvrir));
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const ancre = ancreCollee(champ.value);
+      if (!ancre) return void (avis.textContent = T.coller_rien);
+      if (lireDefi(ancre) === 'abime') return void (avis.textContent = T.abime);
+      location.hash = ancre;
+    });
+    montrer(creer('h2', {}, T.coller), creer('p', { class: 'hint' }, T.coller_aide), form, avis);
+  }
+
   function suivreAdresse(): void {
     const j = ++jeton;
+    if (/^#defi\/?$/.test(location.hash)) return montrerColler();
     const lu = lireDefi(location.hash);
     if (lu === 'abime') return montrerRefus(T.abime);
     if (lu === 'version') return montrerRefus(dansApk() ? T.version_apk : T.version);
@@ -301,7 +324,7 @@ export function vueDefi(ctx: ContexteVue, o: OptionsDefi): Vue {
   }
   // Un autre lien de défi ouvert dans le même onglet : la vue ne change pas, l'adresse si.
   window.addEventListener('hashchange', () => {
-    if (active && location.hash.startsWith('#defi/')) suivreAdresse();
+    if (active && /^#defi(\/|$)/.test(location.hash)) suivreAdresse();
   });
 
   return {

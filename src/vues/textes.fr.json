@@ -763,7 +763,8 @@
     "echec": "Le défi ne se charge pas (hors ligne ?).",
     "reessayer": "Réessayer",
     "retour": "Retour",
-    "defier": "Défier un proche"
+    "defier": "Défier un proche",
+    "coller": "Coller un lien de défi"
   },
   "direct": {
     "nom": "En direct",

@@ -1487,7 +1487,8 @@ body[data-vue="amis"] .panneau-mesures { display: none; }
 /* Défi par lien (#9) : le bouton du bilan, l'envoi, les scores comparés (.direct-podium). */
 .defi-place, .defi-envoi { margin: 12px 0; }
 .defi-place > button { padding: 6px 12px; font-size: 0.85rem; }
-.defi-envoi button, .defi-bilan button, #defi-relever { min-height: 44px; }
+.defi-envoi button, .defi-bilan button, #defi-relever, #defi-ouvrir, #jouer-coller { min-height: 44px; }
+#jouer-coller { margin-top: 10px; }
 .defi-place .hint, .defi-envoi .hint { margin: 6px 0 0; }
 .defi-envoi .direct-champ span { color: var(--muted); font-size: 0.82rem; }
 .defi-verdict { margin: 12px 0 4px; font-weight: 600; }

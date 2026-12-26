@@ -1489,7 +1489,10 @@ dans `terramemo.defis`), vue `src/vues/defi.ts` (`#defi/…`). La partie se joue
 dans `chrono.ts` et `quiz.ts` avec un `PartieDefi` : ni record ni classement, et
 l'essai compte dès la première question, même abandonné. Rien ne va en ligne.
 Changer un tirage (données, `tirage.ts`, `generateurs.ts`) change l'empreinte :
-les liens déjà envoyés sont refusés, « une autre version ».
+les liens déjà envoyés sont refusés, « une autre version ». Dans l'APK
+seulement, « Coller un lien de défi » (bas de Jouer) ouvre `#defi` : un champ qui
+prend le lien ou tout le message. « Envoyer » (défi, salle en direct) passe par
+`src/partage.ts` : Web Share sur le site, `@capacitor/share` dans l'APK.
 
 ```bash
 python3 .claude/skills/run-terramemo/outils/defi.py   # deux chromium, vite sur 8070, sans émulateur (~25 s)
