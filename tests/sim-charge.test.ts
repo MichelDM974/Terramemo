@@ -17,24 +17,27 @@
 //   introductions, puis la grappe de pays) : pas blocs() de
 //   src/vues/seance.ts, donc ni les communes (bloc 3) ni la reprise d'une
 //   grappe entamée (bloc 2 : Apprendre les finit ici d'une traite) ;
-// - les mers sont mêlées aux domaines du monde par anticipation (posables
-//   au lot 3b seulement : aujourd'hui, la séance ne les prend pas) ;
 // - une révision juste avec la probabilité de rappel de FSRS ce jour-là
 //   (Good, sinon Again) ; une grappe apprise et une fiche nommer introduite
 //   notées Good par hypothèse (comme le script d'origine) : les Again, et
 //   leurs reprises, sont sous-estimés ;
 // - temps : 6 s par question (estimé) ; une grappe compte deux questions par
 //   entité (QCM puis rappel), un Again une reprise de plus.
-// Grappes : celles des pays (195) pour pays, capitales (D37 c : séries et
-// tailles des pays) et drapeaux ; mers : 50 en 9 grappes (étude § 6.1 :
-// Océans 5, Atlantique 6-6-5, Arctique 5-5, Pacifique 5-5, Indien 8).
+// Grappes : celles de l'appli (src/vues/seance.ts, infoDomaine), sur les
+// données servies : pays pour capitales, drapeaux, habitants et superficies ;
+// pays sans les 39 sans voisin (voisins) et sans les 29 micro-États
+// (silhouettes) ; mers, villes et communes, les leurs.
+// À dix domaines (S607, lot 5 du J4), les communes, hors du monde, ne sont
+// pas mêlées à la Révision du jour : Apprendre les prend, comme les autres.
 import { readFileSync } from 'node:fs';
 import { fsrs } from 'ts-fsrs';
 import { describe, expect, it } from 'vitest';
-import type { Pays } from '../src/map/types';
-import type { Domaine } from '../src/srs/fiches';
+import { assemblerInfos } from '../src/map/mers';
+import type { Lieu, Pays } from '../src/map/types';
+import { lireVilles } from '../src/map/villes';
+import { aSilhouette, aVoisins, DOMAINES_JOUABLES, type Domaine } from '../src/srs/fiches';
 import { dateDuJour, PARAMS_FSRS, planificateur } from '../src/srs/fsrs';
-import { grappesPays, type Grappe } from '../src/srs/grappes';
+import { grappesCommunes, grappesMers, grappesPays, grappesVilles, type Grappe } from '../src/srs/grappes';
 import { MS_JOUR } from '../src/srs/jour';
 import type { Evenement } from '../src/srs/journal';
 import type { Note } from '../src/srs/note';
@@ -68,15 +71,8 @@ function graine(s: number): () => number {
   };
 }
 
-/** Grappes factices des mers : ids m0…m49, dans l'ordre de l'étude. */
-function grappesMers(): Grappe[] {
-  const tailles = [5, 6, 6, 5, 5, 5, 5, 5, 8];
-  let k = 0;
-  return tailles.map((n, i) => ({ id: `mers ${i}`, continent: 'mers', groupes: ['mers'], membres: Array.from({ length: n }, () => `m${k++}`), superficie_km2: 0 }));
-}
-
-/** `apprendrePays` : après la Révision du jour, le joueur lance aussi Apprendre sous Pays (qui ne regarde que les révisions des pays). */
-function simuler(sujets: readonly Sujet[], jours: number, apprendrePays = false): { parJour: Jour[]; fin: Partial<Record<Domaine, number>> } {
+/** `apprendrePays` : après la Révision du jour, le joueur lance aussi Apprendre sous Pays (qui ne regarde que les révisions des pays) ; `aTour` : Apprendre dans un seul des autres sujets par jour, l'un après l'autre. */
+function simuler(sujets: readonly Sujet[], jours: number, apprendrePays = false, aTour = false): { parJour: Jour[]; fin: Partial<Record<Domaine, number>> } {
   const etat = new Map<string, EtatFiche>();
   const p = planificateur();
   const f = fsrs({ ...PARAMS_FSRS });
@@ -107,12 +103,12 @@ function simuler(sujets: readonly Sujet[], jours: number, apprendrePays = false)
       return b.revisions.length + b.introductions.length + (b.nouveautes?.ids.length ?? 0) > 0;
     };
     // La Révision du jour, séance après séance (« Continuer ») : les domaines du monde mêlés, puis la grappe de pays.
-    while (jouer(programme(etat, j, pays.grappes, 'pays', pays.grappes, { domaines }))) {
+    while (jouer(programme(etat, j, pays.grappes, 'pays', pays.grappes, { domaines: domaines.filter((d) => d !== 'communes') }))) {
       /* séance suivante */
     }
     // Apprendre dans chaque autre sujet : ses révisions et introductions restantes, puis sa grappe.
-    for (const x of sujets) {
-      if (x === pays && !apprendrePays) continue;
+    const autres = sujets.filter((x) => x !== pays || apprendrePays);
+    for (const x of aTour ? [autres[k % autres.length]!] : autres) {
       const pret = pretSelon(etat, j, x.domaine);
       while (jouer(programme(etat, j, x.grappes, x.domaine, x.grappes, pret ? { pret } : {}))) {
         /* séance suivante */
@@ -140,26 +136,43 @@ function rapport(nom: string, r: ReturnType<typeof simuler>): string {
   return lignes.join('\n');
 }
 
-describe.skipIf(!process.env.SIM_CHARGE)('S40 : charge de la mémoire à plusieurs sujets (outil, lancé à la main)', () => {
-  it('pays seul, puis pays, capitales, drapeaux et mers', () => {
+describe.skipIf(!process.env.SIM_CHARGE)('S40 et S607 : charge de la mémoire à plusieurs sujets (outil, lancé à la main)', () => {
+  it('pays seul, puis les quatre sujets du J2, puis les dix du J4', () => {
     const jours = Number(process.env.SIM_JOURS ?? 90);
-    const gp = grappesPays(JSON.parse(readFileSync('public/geo/pays.json', 'utf8')) as Pays[]);
+    const lire = <T>(f: string): T => JSON.parse(readFileSync(`public/geo/${f}`, 'utf8')) as T;
+    const pays = lire<Pays[]>('pays.json');
+    const gp = grappesPays(pays);
+    const gm = grappesMers(assemblerInfos({ mers: readFileSync('public/geo/mers.json', 'utf8'), fr: readFileSync('public/geo/mers.fr.json', 'utf8') }).zones);
     const n = gp.reduce((k, g) => k + g.membres.length, 0);
     const seul = simuler([{ domaine: 'pays', grappes: gp }], jours);
     const sujets: Sujet[] = [
       { domaine: 'pays', grappes: gp },
       { domaine: 'capitales', grappes: gp },
       { domaine: 'drapeaux', grappes: gp },
-      { domaine: 'mers', grappes: grappesMers() },
+      { domaine: 'mers', grappes: gm },
     ];
     const quatre = simuler(sujets, jours);
     const quatreEtPays = simuler(sujets, jours, true);
+    const grappesDe: Partial<Record<Domaine, Grappe[]>> = {
+      silhouettes: grappesPays(pays.filter((p) => aSilhouette(p.id))),
+      voisins: gp.map((g) => ({ ...g, membres: g.membres.filter(aVoisins) })).filter((g) => g.membres.length),
+      villes: grappesVilles(lireVilles(lire('villes.json'), lire('villes.fr.json'))),
+      mers: gm,
+      communes: grappesCommunes(lire<Lieu[]>('reunion/communes.json')),
+    };
+    const dix: Sujet[] = DOMAINES_JOUABLES.map((d) => ({ domaine: d, grappes: grappesDe[d] ?? gp }));
+    expect(dix).toHaveLength(10);
+    const aDix = simuler(dix, jours);
+    // Le joueur qui ne fait que la Révision du jour et Apprendre dans un seul autre sujet par jour, à tour de rôle.
+    const tour = simuler(dix, jours, false, true);
     console.log(
       [
         `Plafonds : ${INTRODUCTIONS_PAR_JOUR} introductions par jour (communes), ${REVISIONS_PAR_JOUR} révisions par jour, ${REVISIONS_PAR_SEANCE} par séance, règle du reliquat ; ${SECONDES_PAR_QUESTION} s par question ; ${jours} jours.`,
         rapport(`Pays seul (${n})`, seul),
         rapport(`Quatre sujets (pays:${n}, capitales:${n}, drapeaux:${n}, mers:50)`, quatre),
         rapport('Quatre sujets, et Apprendre sous Pays chaque jour aussi', quatreEtPays),
+        rapport(`Dix sujets (${dix.map((s) => `${s.domaine}:${s.grappes.reduce((k, g) => k + g.membres.length, 0)}`).join(', ')}), Apprendre dans chacun chaque jour`, aDix),
+        rapport('Dix sujets, Apprendre dans un seul par jour, à tour de rôle', tour),
       ].join('\n\n'),
     );
     expect(seul.parJour.length).toBe(jours);
