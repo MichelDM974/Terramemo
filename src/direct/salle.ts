@@ -15,9 +15,10 @@ import type { Choix } from './choix';
 
 export const VERSION_SALLE = 1;
 export const JOUEURS_MAX = 8;
-/** Compte à rebours avant la première question, puis entre deux questions. */
+/** Compte à rebours avant la première question. */
 export const DEPART_MS = 3500;
-export const ENTRE_MS = 700;
+/** Entre deux questions : le temps que la carte revienne au monde (DUREE_TOUT_MS, 900 ms au plus) et une marge de réseau. */
+export const ENTRE_MS = 1100;
 /** La correction reste ce temps à l'écran avant la question suivante. */
 export const CORRECTION_MS = 4000;
 /** Après le délai d'une question, le temps laissé à une réponse encore en route. */

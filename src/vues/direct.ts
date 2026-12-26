@@ -429,6 +429,9 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
     compte.textContent = remplir(T.compte, { i: tour.i + 1, n: questions.length });
     const ph = phase(s, c.maintenant());
     if (ph === 'decompte') {
+      // La vue du monde avant l'ouverture : une carte qui bouge encore ignore un toucher rapide, ou le prend pour le
+      // pays d'à côté, le temps déjà compté.
+      if (questions[tour.i]!.forme === 'toucher') t.carte.vueEntiere();
       clearTimeout(ouverture);
       ouverture = window.setTimeout(rendre, Math.max(0, tour.debut - c.maintenant()));
       if (tour.i === 0 && !rebours) {

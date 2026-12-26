@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHOIX_DEFAUT } from '../src/direct/choix';
 import { ErreurSalle, type Connexion, type OptionsConnexion } from '../src/direct/reseau';
-import type { Reponse, Salle } from '../src/direct/salle';
+import { ENTRE_MS, type Reponse, type Salle } from '../src/direct/salle';
+import { DUREE_TOUT_MS } from '../src/map/carte';
 import type { Pays } from '../src/map/types';
 import type { Question } from '../src/quiz/types';
 import { El, installerDom, installerStockage } from './dom-factice';
@@ -54,7 +55,7 @@ function monter(hash: string, depart: Partial<Salle> = {}, refus?: ErreurSalle) 
     quitter: vi.fn(async () => {}),
   } satisfies Connexion;
   const zone = new El('main');
-  const carte = { cacherPastilles() {}, etiqueter() {}, effacerMarques() {}, marquer() {}, anneau() {}, anneauEn() {}, zoomer() {}, vueEntiere() {}, masquer: vi.fn(), projection: { scale: () => 1 }, transfo: { k: 1 } };
+  const carte = { cacherPastilles() {}, etiqueter() {}, effacerMarques() {}, marquer() {}, anneau() {}, anneauEn() {}, zoomer() {}, vueEntiere: vi.fn(), masquer: vi.fn(), projection: { scale: () => 1 }, transfo: { k: 1 } };
   const donnees = { noms: NOMS, entites: pays.map((p) => ({ pays: p })) };
   const monde = { nom: 'monde', carte, donnees, jouables: LIEUX, credit: null };
   const ctx = { carte, donnees, terrains: { monde, actif: 'monde', montrer: vi.fn(), deja: () => null }, mesures: {}, zone, finDePartie: vi.fn() };
@@ -165,6 +166,16 @@ describe('une partie', () => {
     vi.advanceTimersByTime(3_000);
     expect(p.el('#barre-direct .essai-consigne').dataset.cible).toBe(QUESTIONS[0]!.cible);
     expect(p.el('#barre-direct .nommer-grille').hidden).toBe(false);
+  });
+
+  it('avant une question au toucher, la carte revient au monde pendant la pause, pas à l’ouverture (un toucher rapide serait ignoré)', async () => {
+    const p = await enPartie();
+    const questions = QUESTIONS.map((q, i): Question => (i === 1 ? { ...q, forme: 'toucher', choix: undefined } : q));
+    p.recevoir({ questions: JSON.stringify(questions) });
+    expect(p.carte.vueEntiere).not.toHaveBeenCalled(); // la première est à 4 choix
+    p.recevoir({ tour: { i: 1, debut: Date.now() + ENTRE_MS } });
+    expect(p.carte.vueEntiere).toHaveBeenCalled();
+    expect(ENTRE_MS).toBeGreaterThan(DUREE_TOUT_MS.max);
   });
 
   it('la réponse part une seule fois, sans dire si elle est juste ; la correction commune la dit', async () => {

@@ -50,7 +50,7 @@ def repondre(page, q, juste):
     if q["forme"] == "qcm":
         page.js(f"[...document.querySelectorAll('#barre-direct .nommer-choix')].find(b => (b.dataset.id === {json.dumps(q['cible'])}) === {json.dumps(juste)}).click()")
     elif juste:
-        page.pause(400)  # la carte revient du zoom de la question d'avant : le point bougerait sous le doigt
+        # Sans attendre : la carte est déjà revenue au monde à l'ouverture (sinon le toucher est ignoré, ou pris pour le voisin).
         o = d.position(page, q["cible"])
         page.toucher(o["x"], o["y"])
     else:
