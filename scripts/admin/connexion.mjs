@@ -16,6 +16,8 @@ import { dirname, join, resolve } from 'node:path';
 
 /** Le vrai projet, le seul que la clé puisse viser. */
 export const PROJET_REEL = 'terramemo-geo';
+/** La base des parties en direct (#9) : la même adresse que src/direct/reseau.ts, URL_BASE (tests/admin.test.ts les compare). */
+export const URL_DIRECT = 'https://terramemo-geo-default-rtdb.europe-west1.firebasedatabase.app';
 /** Le projet des émulateurs, sans GCLOUD_PROJECT (celui de npm run test:admin). */
 export const PROJET_EMULATEURS = 'demo-terramemo';
 /** Le dossier de la clé (décision « Confidentialité et ouverture des comptes »). */
@@ -40,6 +42,9 @@ export function cible(env = process.env) {
       `${fs ? 'FIRESTORE_EMULATOR_HOST' : 'FIREBASE_AUTH_EMULATOR_HOST'} est posé sans ${fs ? 'FIREBASE_AUTH_EMULATOR_HOST' : 'FIRESTORE_EMULATOR_HOST'} : ` +
         "l'une des deux bases serait le vrai projet. Poser les deux (émulateurs) ou aucune (vrai projet).",
     );
+  }
+  if (env.FIREBASE_DATABASE_EMULATOR_HOST) {
+    throw new ErreurUsage('FIREBASE_DATABASE_EMULATOR_HOST est posé seul : les salles seraient celles de l’émulateur et le reste le vrai projet. Poser les trois, ou aucune.');
   }
   if (env.CI) throw new ErreurUsage("Pas de vrai projet en CI : l'outil se lance à la main, sur le PC (§ 7.5).");
   if (env.TERRAMEMO_MAINTENANT) throw new ErreurUsage('TERRAMEMO_MAINTENANT ne vaut qu’aux émulateurs (tests).');
@@ -126,7 +131,9 @@ function verifierProcessus(c) {
   }
 }
 
-/** Ouvre le SDK Admin sur la cible : `{auth, db}`. Chargé ici seulement, pour qu'une erreur d'usage n'attende pas le SDK. */
+/** Ouvre le SDK Admin sur la cible : `{auth, db, salles}`, `salles()` rendant la base des parties en direct
+ *  (null aux émulateurs sans celui de Realtime Database), ouverte à la demande : elle tient une connexion.
+ *  Chargé ici seulement, pour qu'une erreur d'usage n'attende pas le SDK. */
 export async function ouvrir(c) {
   verifierProcessus(c);
   // Pas de recherche du serveur de métadonnées de Google Cloud (PC, pas GCE) :
@@ -138,5 +145,10 @@ export async function ouvrir(c) {
   const app = c.emulateurs
     ? initializeApp({ projectId: c.projet }, 'terramemo-admin')
     : initializeApp({ credential: cert(lireCle(c.cle)), projectId: c.projet }, 'terramemo-admin');
-  return { app, auth: getAuth(app), db: getFirestore(app) };
+  const salles = async () => {
+    if (c.emulateurs && !process.env.FIREBASE_DATABASE_EMULATOR_HOST) return null;
+    const { getDatabaseWithUrl } = await import('firebase-admin/database');
+    return getDatabaseWithUrl(URL_DIRECT, app);
+  };
+  return { app, auth: getAuth(app), db: getFirestore(app), salles };
 }

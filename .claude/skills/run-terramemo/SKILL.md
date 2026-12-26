@@ -1440,6 +1440,22 @@ d'émulateur vidée par `curl -X DELETE
 Java 21+ requis (celui du PC suffit). L'émulateur écrit
 `firestore-debug.log` dans le dossier courant (ignoré par git).
 
+**Partie en direct (#9)** : `src/direct/` (choix, état de la salle en
+fonctions pures, réseau) et `src/vues/direct.ts`, à la demande (`#direct`,
+`#direct/CODE` = le lien de partie, sans écran de connexion). Base :
+Realtime Database (`database.rules.json`, `URL_BASE` dans `reseau.ts`),
+pas de serveur : l'hôte tire les questions et fait avancer ; parti en
+pleine partie, le plus ancien présent prend la relève.
+
+```bash
+npm run test:direct        # règles et réseau, sur l'émulateur Realtime Database (8064 libre), aussi en CI
+npx firebase emulators:start --only auth,database --project terramemo-geo   # Auth 8063, base 8064, en arrière-plan
+python3 .claude/skills/run-terramemo/outils/direct.py     # deux chromium jouent une partie entière (~70 s) ; options dans sa docstring
+```
+
+Règles en ligne : `npx firebase deploy --only database`, **avant** le site
+quand la vue en dépend.
+
 **Comptes (J1b, lot 1)** : `src/sync/comptes.ts` (création, lien de
 l'anonyme, connexion, oubli, mot de passe, session perdue), vue
 `src/vues/compte.ts` chargée à la demande (⚙ › Compte, `#compte`), visible
@@ -2061,13 +2077,14 @@ quoi il travaille.
 
 ```bash
 npm run admin -- --aide
-npm run admin -- tournee                    # à blanc : demandes, tombes, orphelins, reperes, effectifs, relevé
+npm run admin -- tournee                    # à blanc : demandes, tombes, orphelins, reperes, effectifs, salles, relevé
 npm run admin -- tournee --trimestrielle    # … et les comptes inactifs
 npm run admin -- demandes                   # puis, après lecture : demandes --appliquer --attendu <empreinte>
 npm run admin -- reperes                    # places complétées de cle et periode (sinon invisibles au 🏆)
 npm run admin -- effectifs                  # joueurs classés recomptés (après demandes appliquée)
+npm run admin -- salles                     # parties en direct de plus d'un jour, laissées par une appli fermée
 npm run admin -- bareme                     # une fois (12/11), après les règles du barème 2 : voir « Commandes »
-npm run test:admin                          # tests aux émulateurs (8062 et 8063 libres), aussi en CI
+npm run test:admin                          # tests aux émulateurs (8062, 8063 et 8064 libres), aussi en CI
 ```
 
 **Cible** : avec `FIRESTORE_EMULATOR_HOST` et `FIREBASE_AUTH_EMULATOR_HOST`
@@ -2145,6 +2162,10 @@ Firebase les supprime 30 jours après leur création) :
   retirées), et pour les places d'une appli d'avant le compteur (APK, onglet
   pas rechargé) : la tournée le montre. Un +1 de l'appli entre la lecture et
   l'exécution arrête tout (`lastUpdateTime`) : relancer.
+- `salles` (#9) : les parties en direct (Realtime Database, `salles/{code}`)
+  créées il y a plus d'un jour, effacées avec les noms et réponses qu'elles
+  portent (la politique promet 30 jours). Aux émulateurs, demande aussi
+  `FIREBASE_DATABASE_EMULATOR_HOST` (sinon elle le dit et ne lit rien) ;
 - `bareme` (une fois, décision « Barème et classements » du 12/11/2026,
   #30 ; pas dans la tournée) : chaque place du barème 1 (`bareme` 1 ou
   absent : ~1 000 points par juste) des classements de **toujours** et de
@@ -2163,7 +2184,7 @@ Firebase les supprime 30 jours après leur création) :
 **Tournée** :
 - **mensuelle** (la politique promet 30 jours au plus pour les demandes) :
   `tournee` à blanc, lire, puis `demandes`, `tombes`, `orphelins`,
-  `reperes` et `effectifs` (après `demandes`, qui retire des places), chacune
+  `reperes`, `effectifs` (après `demandes`, qui retire des places) et `salles`, chacune
   `--appliquer --attendu <son empreinte>` (la tournée donne celle de chaque
   tâche, la même que la commande seule) ; **2 h après au moins, le même
   jour**, `tombes` encore (à blanc, puis `--appliquer --attendu`) : il

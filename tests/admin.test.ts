@@ -20,12 +20,15 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
+import { getDatabaseWithUrl } from 'firebase-admin/database';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { URL_BASE } from '../src/direct/reseau';
 import { periodeSemaine as periodeDeLAppli } from '../src/epreuve/chrono';
 
 const hoteAuth = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const hoteFs = process.env.FIRESTORE_EMULATOR_HOST;
+const hoteDirect = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
 const PROJET = 'demo-terramemo';
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
 const OUTIL = join(RACINE, 'scripts', 'admin', 'outil.mjs');
@@ -59,6 +62,7 @@ type Action =
   | { type: 'dater'; chemin: string }
   | { type: 'convertir'; chemin: string; points: number; detail: string; pre?: string }
   | { type: 'reperer'; chemin: string; pre?: string }
+  | { type: 'salle'; chemin: string; detail: string }
   | { type: 'effectifs'; chemin: string; n: Record<string, number>; detail: string; pre?: string };
 
 interface Rendu {
@@ -71,7 +75,10 @@ interface Rendu {
 
 describe('outil du propriétaire : cible', () => {
   it('refuse un seul émulateur, la CI, une clé absente, une clé du dépôt, une clé d’un autre projet', async () => {
-    const sans = { FIRESTORE_EMULATOR_HOST: undefined, FIREBASE_AUTH_EMULATOR_HOST: undefined, CI: undefined };
+    const sans = { FIRESTORE_EMULATOR_HOST: undefined, FIREBASE_AUTH_EMULATOR_HOST: undefined, FIREBASE_DATABASE_EMULATOR_HOST: undefined, CI: undefined };
+    const seulDirect = await lancer(['salles'], { ...sans, FIREBASE_DATABASE_EMULATOR_HOST: '127.0.0.1:1' });
+    expect(seulDirect.code).toBe(2);
+    expect(seulDirect.stderr).toContain('FIREBASE_DATABASE_EMULATOR_HOST est posé seul');
     const seul = await lancer(['releve'], { ...sans, FIRESTORE_EMULATOR_HOST: '127.0.0.1:1' });
     expect(seul.code).toBe(2);
     expect(seul.stderr).toContain('sans FIREBASE_AUTH_EMULATOR_HOST');
@@ -149,6 +156,13 @@ describe('outil du propriétaire : le SDK suit la cible', () => {
         else process.env[k] = garde[k];
       }
     }
+  });
+});
+
+describe('outil du propriétaire : salles, sans émulateurs', () => {
+  it('la base des parties en direct est celle de l’appli', async () => {
+    const { URL_DIRECT } = await module<{ URL_DIRECT: string }>('connexion.mjs');
+    expect(URL_DIRECT).toBe(URL_BASE);
   });
 });
 
@@ -323,7 +337,7 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
   it('à blanc, aucune commande ne change rien, et chacune dit sur quoi elle travaille', async () => {
     await monde();
     const avant = await etat();
-    for (const args of [['inactifs'], ['tombes'], ['tombes', '--finir'], ['orphelins'], ['demandes'], ['demandes', '--uid', 'parti', '--avec-a-juger'], ['abus', 'abuseur'], ['releve'], ['tournee', '--trimestrielle'], ['bareme'], ['reperes'], ['effectifs']]) {
+    for (const args of [['inactifs'], ['tombes'], ['tombes', '--finir'], ['orphelins'], ['demandes'], ['demandes', '--uid', 'parti', '--avec-a-juger'], ['abus', 'abuseur'], ['releve'], ['tournee', '--trimestrielle'], ['bareme'], ['reperes'], ['effectifs'], ['salles']]) {
       const humain = await lancer(args);
       expect(humain.code, `${args.join(' ')} : ${humain.stderr}`).toBe(0);
       expect(humain.stdout).toContain(`Projet : ${PROJET}, aux émulateurs`);
@@ -719,4 +733,19 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
     expect(Object.keys(e.comptes).sort()).toEqual(['fidele', 'invite']);
     expect(e.docs['joueurs/fidele']).toBeDefined();
   }, 60_000);
+
+  it.skipIf(!hoteDirect)('salles : celles de plus d’un jour effacées, une partie récente gardée, plus rien à faire ensuite', async () => {
+    const base = getDatabaseWithUrl(URL_BASE, app);
+    const salle = (cree: number) => ({ v: 1, cree, hote: 'a', etat: 'salon', choix: { sujet: 'tout', zone: 'tous', difficulte: 'facile', n: 10 }, joueurs: { a: { nom: 'Ana', arrive: cree, la: false } } });
+    await base.ref('salles').set({ VIEVXABC: salle(T - 2 * JOUR), RECENTEA: salle(T - HEURE) });
+    const blanc = JSON.parse((await lancer(['salles', '--json'])).stdout) as Rendu;
+    expect(blanc.taches[0]!.actions).toMatchObject([{ type: 'salle', chemin: 'salles/VIEVXABC' }]);
+    expect(Object.keys((await base.ref('salles').get()).val() as object).sort()).toEqual(['RECENTEA', 'VIEVXABC']);
+    const fait = await lancer(['salles', '--appliquer', '--attendu', blanc.taches[0]!.empreinte!]);
+    expect(fait.code, fait.stderr).toBe(0);
+    expect(Object.keys((await base.ref('salles').get()).val() as object)).toEqual(['RECENTEA']);
+    const encore = JSON.parse((await lancer(['salles', '--json'])).stdout) as Rendu;
+    expect(encore.taches[0]!.actions).toEqual([]);
+    await base.ref('salles').remove();
+  }, 30_000);
 });

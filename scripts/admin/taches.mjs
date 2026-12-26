@@ -24,7 +24,10 @@
 //   groupe de l'écran des classements (reperes les complète) ;
 // - effectifs/{toujours | sNNNN} : `{n: {épreuve: nombre}, epreuve, cle}`, les
 //   joueurs classés de chaque épreuve de la période, tenus par l'appli (+1 à
-//   chaque place créée) et recomptés ici (effectifs).
+//   chaque place créée) et recomptés ici (effectifs) ;
+// - Realtime Database, salles/{code} : une partie en direct (#9), `cree` à
+//   l'heure du serveur (src/direct/salle.ts). Le dernier joueur qui la quitte
+//   l'efface ; une appli fermée sans quitter la laisse (salles).
 //
 // Aucune tâche ne touche aux invités anonymes (sans fournisseur) : Firebase
 // les supprime 30 jours après leur création (Identity Platform, § 4.4).
@@ -152,7 +155,8 @@ async function lireDocs(db, chemins) {
  *   son chemin, si elle n'a pas changé depuis la lecture ;
  * - `{type: 'effectifs', chemin, pre?, n, detail}` : le compteur des joueurs
  *   classés réécrit `{n}` (épreuve → nombre), s'il n'a pas changé depuis la
- *   lecture, ou créé s'il n'existait pas (et toujours pas).
+ *   lecture, ou créé s'il n'existait pas (et toujours pas) ;
+ * - `{type: 'salle', chemin}` : effacer cette salle de Realtime Database.
  */
 export function decrire(a) {
   switch (a.type) {
@@ -172,6 +176,8 @@ export function decrire(a) {
       return `compléter la place ${a.chemin} de cle et periode`;
     case 'effectifs':
       return `${a.pre ? 'réécrire' : 'créer'} ${a.chemin} (${a.detail})`;
+    case 'salle':
+      return `effacer la salle ${a.chemin} (${a.detail})`;
     default:
       throw new Error(`action inconnue : ${a.type}`);
   }
@@ -184,7 +190,7 @@ export function enJson(a) {
 }
 
 /** Exécute un plan dans l'ordre ; `fait(a)` après chaque action. Lève à la première erreur : le reste n'est pas fait. */
-export async function executer({ auth, db }, actions, fait = () => {}) {
+export async function executer({ auth, db, salles: base }, actions, fait = () => {}) {
   for (const a of actions) {
     if (a.type === 'lots') {
       for (const lot of morceaux(a.chemins, PAR_ECRITURE)) {
@@ -242,6 +248,8 @@ export async function executer({ auth, db }, actions, fait = () => {}) {
         if (e.code === 9 || e.code === 6) throw new Error(`${a.chemin} a changé depuis la lecture : rien de ce qui suit n'est fait. Relancer.`);
         throw e;
       }
+    } else if (a.type === 'salle') {
+      await dansDelai((await base()).ref(a.chemin).remove());
     } else {
       throw new Error(`action inconnue : ${a.type}`);
     }
@@ -250,6 +258,31 @@ export async function executer({ auth, db }, actions, fait = () => {}) {
 }
 
 // --- Tâches ----------------------------------------------------------------
+
+/** Realtime Database attend sans fin une base injoignable : une erreur au bout de 20 s. */
+function dansDelai(p) {
+  let m;
+  const trop = new Promise((_, non) => (m = setTimeout(() => non(new Error('la base des parties en direct ne répond pas (20 s).')), 20_000)));
+  return Promise.race([p, trop]).finally(() => clearTimeout(m));
+}
+
+/**
+ * Parties en direct (#9) créées il y a plus d'un jour : effacées, avec les
+ * noms et les réponses qu'elles portent (la politique promet 30 jours au
+ * plus). Une partie dure quelques minutes ; les règles laissent d'ailleurs
+ * quiconque a le code effacer une salle de cet âge.
+ */
+export async function salles({ salles: base, maintenant }) {
+  const rtdb = await base();
+  if (!rtdb) return { actions: [], notes: ["Pas d'émulateur Realtime Database (FIREBASE_DATABASE_EMULATOR_HOST) : salles non lues."] };
+  const lues = await dansDelai(rtdb.ref('salles').orderByChild('cree').endAt(maintenant.getTime() - JOUR_MS).once('value'));
+  const actions = [];
+  lues.forEach((s) => {
+    const n = s.child('joueurs').numChildren();
+    actions.push({ type: 'salle', chemin: `salles/${s.key}`, detail: `du ${iso(new Date(s.child('cree').val()))}, ${des(n, 'joueur')}` });
+  });
+  return { actions, notes: [`${des(actions.length, 'salle')} de plus d'un jour.`] };
+}
 
 /**
  * Comptes sans activité depuis 2 ans : `metadata.lastRefreshTime` (dernier

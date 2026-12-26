@@ -5,6 +5,7 @@
 // page dans l'appli, sur un DOM factice.
 import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { URL_BASE } from '../src/direct/reseau';
 import { adapterLiens, contenuDePage, SITE, URL_CONFIDENTIALITE, vueConfidentialite } from '../src/vues/confidentialite';
 import { REUNION } from '../src/map/terrain';
 import { vueCredits } from '../src/vues/credits';
@@ -34,7 +35,7 @@ describe('pages statiques (public/)', () => {
     expect(sansCommentaires(html).match(/<main\b/g)).toHaveLength(1);
     expect(html).toMatch(/<title>Terramemo — [^<]+<\/title>/);
     // Une date de version par page : la politique a changé à l'ouverture des comptes (11/11), la page de suppression non.
-    expect(html).toContain(`<p class="version">Version du ${{ confidentialite: '15/11/2026', suppression: '07/11/2026' }[nom]}</p>`);
+    expect(html).toContain(`<p class="version">Version du ${{ confidentialite: '26/12/2026', suppression: '07/11/2026' }[nom]}</p>`);
     expect(nom).toBeTruthy();
   });
 
@@ -58,6 +59,10 @@ describe('pages statiques (public/)', () => {
     const firebase = JSON.parse(readFileSync('firebase.json', 'utf8')) as { firestore: { location: string } };
     expect(firebase.firestore.location).toBe('eur3');
     expect(t).toContain('eur3, en Belgique et aux Pays-Bas');
+    // Les parties en direct (#9) : l'emplacement est dans l'adresse de la base.
+    expect(URL_BASE).toContain('.europe-west1.');
+    expect(t).toContain('europe-west1, en Belgique');
+    expect(t).toContain('une partie est effacée quand son dernier joueur la quitte');
     expect(t).toContain('Firebase Authentication fonctionne depuis des centres de données aux États-Unis');
     expect(t).toContain('Data Privacy Framework');
     expect(t).toContain('quelques semaines pour Firebase Authentication, quelques mois pour Firebase Hosting');
