@@ -9,6 +9,7 @@ android/.gradle/
 coverage/
 __pycache__/
 firestore-debug.log
+database-debug.log
 
 # Les WebP des photos des fiches (#34, D59) : hors de git, copiés sous
 # ~/Sauvegardes/terramemo/photos/ par npm run photos:traiter, remis en place par

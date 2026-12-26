@@ -33,6 +33,8 @@ jobs:
       - run: npm run test:regles
       # Comptes e-mail sur l'émulateur Auth (tests/comptes.test.ts, J1b lot 1).
       - run: npm run test:comptes
+      # Parties en direct sur l'émulateur Realtime Database (tests/direct-regles.test.ts et direct-reseau.test.ts, #9) : règles, salle à deux, relève de l'hôte.
+      - run: npm run test:direct
       # Critère de #3 : deux appareils, l'un hors ligne, au même état (tests/synchro-emulateurs.test.ts, J1b lot 4).
       - run: npm run test:synchro
       # Outil du propriétaire sur les émulateurs (tests/admin.test.ts, J1b lot 5b) : à blanc, plan exact, pseudos voisins, idempotence.

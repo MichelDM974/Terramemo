@@ -1,0 +1,78 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "salles": {
+      "$code": {
+        // Qui a le code lit la salle ; personne n'énumère les salles.
+        ".read": "auth != null",
+        // Créer (soi-même hôte et joueur), ou effacer sa salle ; après un jour, quiconque a le code peut l'effacer.
+        ".write": "auth != null && ((!data.exists() && newData.child('hote').val() === auth.uid && newData.child('joueurs').child(auth.uid).exists()) || (data.exists() && !newData.exists() && (data.child('hote').val() === auth.uid || data.child('cree').val() < now - 86400000)))",
+        ".validate": "$code.matches(/^[A-HJKMNP-Z2-9]{8}$/) && newData.hasChildren(['v', 'cree', 'hote', 'etat', 'choix', 'joueurs'])",
+        "v": { ".validate": "newData.isNumber()" },
+        "cree": { ".validate": "newData.val() === now" },
+        "hote": {
+          // La relève : un joueur présent prend la place d'un hôte déconnecté.
+          ".write": "auth != null && data.exists() && newData.val() === auth.uid && data.parent().child('joueurs').child(auth.uid).child('la').val() === true && data.parent().child('joueurs').child(data.val()).child('la').val() !== true",
+          ".validate": "newData.isString() && newData.parent().child('joueurs').child(newData.val()).exists()"
+        },
+        "etat": {
+          ".write": "auth != null && data.exists() && newData.exists() && data.parent().child('hote').val() === auth.uid",
+          ".validate": "newData.val() === 'salon' || newData.val() === 'partie' || newData.val() === 'fini'"
+        },
+        "choix": {
+          ".write": "auth != null && data.exists() && newData.exists() && data.parent().child('hote').val() === auth.uid",
+          ".validate": "newData.hasChildren(['sujet', 'zone', 'difficulte', 'n'])",
+          "sujet": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "zone": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "difficulte": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "n": { ".validate": "newData.val() === 10 || newData.val() === 20" },
+          "$autre": { ".validate": false }
+        },
+        "questions": {
+          ".write": "auth != null && data.parent().child('hote').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length <= 12000"
+        },
+        "partants": {
+          ".write": "auth != null && data.parent().child('hote').val() === auth.uid",
+          "$uid": { ".validate": "newData.val() === true && newData.parent().parent().child('joueurs').child($uid).exists()" }
+        },
+        "tour": {
+          ".write": "auth != null && data.parent().child('hote').val() === auth.uid",
+          ".validate": "newData.hasChildren(['i', 'debut'])",
+          "i": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 20" },
+          "debut": { ".validate": "newData.isNumber() && newData.val() < now + 60000" },
+          "fin": { ".validate": "newData.isNumber() && newData.val() <= now + 1000" },
+          "$autre": { ".validate": false }
+        },
+        "reponses": {
+          // Une manche neuve : l'hôte efface les réponses de la précédente.
+          ".write": "auth != null && !newData.exists() && data.parent().child('hote').val() === auth.uid",
+          "$q": {
+            ".validate": "$q.matches(/^q1?[0-9]$/)",
+            "$uid": {
+              // Une seule réponse, la sienne, à la question en cours, avant sa correction.
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('salles').child($code).child('partants').child($uid).val() === true && $q === 'q' + root.child('salles').child($code).child('tour/i').val() && !root.child('salles').child($code).child('tour/fin').exists()",
+              ".validate": "newData.hasChildren(['juste', 'temps_ms'])",
+              "choisi": { ".validate": "newData.isString() && newData.val().length <= 40" },
+              "juste": { ".validate": "newData.isBoolean()" },
+              "temps_ms": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60000" },
+              "$autre": { ".validate": false }
+            }
+          }
+        },
+        "joueurs": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('salles').child($code).child('hote').exists()",
+            ".validate": "newData.hasChildren(['nom', 'arrive', 'la'])",
+            "nom": { ".validate": "newData.isString() && newData.val().matches(/^[^ ].*$/) && newData.val().length <= 20" },
+            "arrive": { ".validate": "newData.val() === now || newData.val() === data.val()" },
+            "la": { ".validate": "newData.isBoolean()" },
+            "$autre": { ".validate": false }
+          }
+        },
+        "$autre": { ".validate": false }
+      }
+    }
+  }
+}

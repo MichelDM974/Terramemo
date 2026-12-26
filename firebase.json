@@ -50,10 +50,12 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "database": { "rules": "database.rules.json" },
   "auth": { "providers": { "anonymous": true } },
   "emulators": {
     "firestore": { "port": 8062 },
     "auth": { "port": 8063 },
+    "database": { "port": 8064 },
     "ui": { "enabled": false },
     "singleProjectMode": true
   }

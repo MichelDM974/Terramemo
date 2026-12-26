@@ -32,8 +32,8 @@ export interface Joueur {
 }
 
 export interface Reponse {
-  /** Le lieu choisi ou touché ; null : rien (délai écoulé, ou touché à côté de tout). */
-  choisi: string | null;
+  /** Le lieu choisi ou touché ; null (absent une fois en base) : rien, délai écoulé ou touché à côté de tout. */
+  choisi?: string | null;
   juste: boolean;
   temps_ms: number;
 }
@@ -53,6 +53,8 @@ export interface Salle {
   /** Ceux qui étaient là au départ de la partie : un arrivant en cours attend la suivante. */
   partants?: Record<string, true>;
   tour?: Tour;
+  /** Les questions tirées par l'hôte (JSON, lireQuestions). */
+  questions?: string;
   /** Par question (`q0`, `q1`… : des clés 0, 1 deviendraient un tableau), puis par joueur. */
   reponses?: Record<string, Record<string, Reponse>>;
 }
