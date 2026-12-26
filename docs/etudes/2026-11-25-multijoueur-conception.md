@@ -25,6 +25,14 @@ deux joueurs comparent le score). Format à trancher : défi par lien (même
 série, scores comparés, chacun quand il veut) ou partie en direct. Fin : un
 défi joué de bout en bout entre deux appareils, site et APK. »
 
+> **Fait le 26/12/2026 (#9)** : lots M1 et M2, choix D900 à D912 (sauf D910 d :
+> la partie en direct existe). Écarts : le format du lien est celui du § 4.1, un
+> espace de série écrit « - » ; un essai abandonné ou une page fermée compte,
+> score acquis (choix de l'utilisateur) ; un lien qui revient s'ajoute aux scores
+> déjà connus de l'appareil ; « Guest-N » n'est pas proposé comme nom. Le morceau
+> principal n'est plus à l'étroit (§ 1.2 : 498 Ko ; 316 Ko le 26/12, Vite l'a
+> découpé). Reste le lot M3 (APK : « Coller un lien de défi »).
+
 ## Résumé
 
 Je propose le **défi par lien**, et d'abord sa forme la plus simple : **le

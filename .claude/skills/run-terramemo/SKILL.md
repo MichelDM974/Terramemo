@@ -1482,6 +1482,19 @@ base, pas l'écran de l'expéditeur. Règles déployées avant le site. Pilote :
 `outils/invitations.py`, mêmes émulateurs que `amis.py` (~2 min, dont l'attente
 de la relecture chaque minute).
 
+**Défi par lien (#9)** : `src/epreuve/graine.ts` (chaque épreuve classée tire
+une graine ; le seul module du défi au morceau principal, avec le bouton
+`src/vues/defier.ts`), `src/epreuve/defi.ts` (lien, empreinte, essais gardés
+dans `terramemo.defis`), vue `src/vues/defi.ts` (`#defi/…`). La partie se joue
+dans `chrono.ts` et `quiz.ts` avec un `PartieDefi` : ni record ni classement, et
+l'essai compte dès la première question, même abandonné. Rien ne va en ligne.
+Changer un tirage (données, `tirage.ts`, `generateurs.ts`) change l'empreinte :
+les liens déjà envoyés sont refusés, « une autre version ».
+
+```bash
+python3 .claude/skills/run-terramemo/outils/defi.py   # deux chromium, vite sur 8070, sans émulateur (~25 s)
+```
+
 Au tout premier passage, Vite recharge la page en préparant `firebase/database` :
 un échec à ce moment-là se relance.
 
