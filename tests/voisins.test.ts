@@ -243,7 +243,7 @@ describe('la question sur la carte (vues/voisins.ts)', () => {
     const r = pol.toucher();
     expect(r).toMatchObject({ fin: true, juste: false, classe: 'faux' });
     expect(r.texte).toBe(
-      `Faux : Pologne, pas un voisin de la Serbie · il manquait : Bosnie-Herzégovine, Bulgarie, Croatie, Hongrie, Macédoine du Nord, Monténégro, Roumanie · aussi : Albanie (par une zone contestée), Kosovo (paquet optionnel)`,
+      `Faux : Pologne, pas un voisin de la Serbie · il manquait : Bosnie-Herzégovine, Bulgarie, Croatie, Hongrie, Macédoine du Nord, Monténégro, Roumanie · aussi : Albanie (par une zone contestée), Kosovo (statut contesté)`,
     );
     // La faute en rouge, les manqués en vert et cernés (pas la couleur seule).
     expect(pol.marques).toContain('POL:faux');

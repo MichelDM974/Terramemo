@@ -16,7 +16,7 @@
 // (région aria-live de la vue) dit son nom et le compte (« Juste : Autriche · 3 sur 7 ») : la carte n'a pas
 // d'équivalent au clavier (§ 3.5). Une faute la finit ; « Voir », « Passer » et le temps écoulé aussi. Finie, les
 // voisins manqués sont montrés en vert et cernés, nommés dans la rétroaction, avec à part les voisins neutres
-// (« aussi : Kosovo (paquet optionnel) », avec le statut que dit la fiche d'un lieu).
+// (« aussi : Kosovo (statut contesté) » : le statut que dit la fiche d'un lieu, sauf « paquet optionnel », qui ne dit rien au joueur).
 //
 // Ce morceau n'importe rien du morceau principal, sinon des types : ce qu'il en emploie lui est donné à
 // l'installation (Outils), comme celui des silhouettes (un import de valeur faisait sortir des modules partagés dans
@@ -156,9 +156,13 @@ export function installer(o: Outils): ModuleVoisins {
     const parZone = v.parZone(id);
     const q = new QuestionVoisins(id, v.voisins(id), new Set([...autres, ...parZone]));
     const total = q.aTrouver.length;
-    const statutDe = (x: string) => d.entites.find((e) => e.pays.id === x)?.pays.statut ?? 'autre';
+    // « Paquet optionnel » est notre rangement, pas un statut : ici, le Kosovo est dit « statut contesté » (utilisateur, 26/12/2026).
+    const statutDe = (x: string): Statut => {
+      const s = d.entites.find((e) => e.pays.id === x)?.pays.statut ?? 'autre';
+      return s === 'optionnel' ? 'conteste' : s;
+    };
     const compte = () => remplir(T.compte, { n: q.trouves.length, total });
-    /** Les voisins neutres, cités à part à la fin : « · aussi : Albanie (par une zone contestée), Kosovo (paquet optionnel) ». */
+    /** Les voisins neutres, cités à part à la fin : « · aussi : Albanie (par une zone contestée), Kosovo (statut contesté) ». */
     const neutres = (x: string) => (parZone.includes(x) ? remplir(T.par_zone, { nom: nom(x) }) : o.statuts[statutDe(x)] ? remplir(T.statut, { nom: nom(x), statut: o.statuts[statutDe(x)] }) : nom(x));
     const aussi = () => (autres.length + parZone.length ? remplir(T.aussi, { noms: liste([...autres, ...parZone].map(neutres)) }) : '');
     const manque = () => (q.reste.length ? remplir(T.manque, { noms: liste(q.reste.map(nom)) }) : '');

@@ -2,12 +2,14 @@
 
 *Écrit à la main au lot 2 du J4 (ticket #6 ; étude `docs/etudes/2026-11-25-j4-conception.md`, § 3 ; D605, D606 ; S612). Rien ici ne change une fiche : les fiches `voisins:<pays>:…` sont celles des 156 pays qui ont au moins un voisin jouable, quoi que tu décides ci-dessous. Le sujet est donc livré visible, sans attendre cette relecture.*
 
-Dans « Touche les voisins de la Serbie », un voisin **neutre** ne compte ni pour ni contre : le toucher ne finit pas la question, et la rétroaction le cite à part à la fin (« aussi : Albanie (par une zone contestée), Kosovo (paquet optionnel) »). Deux sortes de neutres (D605 a, que tu as retenue) :
+Dans « Touche les voisins de la Serbie », un voisin **neutre** ne compte ni pour ni contre : le toucher ne finit pas la question, et la rétroaction le cite à part à la fin (« aussi : Albanie (par une zone contestée), Kosovo (statut contesté) »). Deux sortes de neutres (D605 a, que tu as retenue) :
 
 1. les voisins qui ne sont pas des pays jouables (territoires, entités contestées, paquet optionnel : le Kosovo pour la Serbie, Hong Kong et Macao pour la Chine, Gibraltar pour l'Espagne) : 28 liens, sur `pays.json` ;
 2. les voisins **par une zone admise** : si un toucher dans une zone contestée compte pour un pays (décision « Zones contestées et enclaves »), les pays que cette zone borde touchent ce pays.
 
-## Ce que tu as à trancher
+**Relu et tranché le 26/12/2026** : les 13 paires sont gardées, et le Kosovo se dit « Kosovo (statut contesté) » dans la correction des Voisins (la fiche du lieu garde « paquet optionnel »).
+
+## Ce que tu avais à trancher
 
 **Les voisins par une zone admise (S612).** L'étude en comptait 3, mesurés sur les entités seules ; calculés au lot 2 sur les formes de la carte (`monde.topo.json`), les zones hachurées en ajoutent 10. La règle appliquée telle quelle donne les 13 paires du tableau, neutres dans les deux sens. Elles te vont toutes, ou faut-il en retirer (elles deviendraient des fautes) ?
 
