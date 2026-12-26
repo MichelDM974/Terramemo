@@ -46,6 +46,7 @@ python3 .claude/skills/run-terramemo/driver.py seance             # la séance d
 python3 .claude/skills/run-terramemo/driver.py accueil            # l'écran de connexion de la première ouverture seul (ui_accueil), la carte d'abord
 python3 .claude/skills/run-terramemo/driver.py drapeaux           # le sujet Drapeaux seul (ui_drapeaux, aussi dans ui), profil neuf, l'écran de connexion passé en invité
 python3 .claude/skills/run-terramemo/driver.py silhouettes        # le sujet Silhouettes (J4, lot 1) seul, ouvert le 26/12/2026 ; Jouer à 360 px, puis --width (384 par défaut, 1280 : PC)
+python3 .claude/skills/run-terramemo/driver.py villes             # le sujet Villes (J4, lot 4b) seul, profil neuf ; --width (384 par défaut, 1280 : PC), --rendu
 python3 .claude/skills/run-terramemo/driver.py voisins            # le sujet Voisins (J4, lot 2) seul, profil neuf : Jouer à 360 px (grille des sujets ; neuf tuiles avec ?silhouettes au serveur de développement), puis --width (384 par défaut, 1280 : PC)
 python3 .claude/skills/run-terramemo/driver.py grandeurs          # Habitants et Superficies (J4, lot 3) seuls, profil neuf : Jouer et le curseur à 360 px, puis --width (384 par défaut, 1280 : PC) : Trouver, Reconnaître, Chypre, un Chrono, Apprendre, le journal
 python3 .claude/skills/run-terramemo/driver.py mers               # le sujet Océans et mers seul (ui_mers puis ses épreuves, ui_epreuves_mers, aussi dans ui), profil neuf, l'écran de connexion passé en invité
@@ -313,6 +314,17 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   seulement), `153` Chrono ; enfin les durées des dessins (S605,
   `performance.measure` « silhouette:… »). Captures du PC :
   `--width 1280 --out …-pc`.
+- Le sujet Villes (lot 4b du J4, #6, `ui_villes`, pas dans `ui` :
+  `driver.py villes`, profil neuf ; `--rendu css` et `webgl` : ses points
+  dans les trois rendus). Rien de `villes*` au premier affichage. `200` à
+  `202` à 360 px (Jouer : « 200 villes », « 29 villes » en Afrique), puis à
+  `--width` : `203` à `205` Trouver (Europe cadrée ; juste, « …, à … km » ;
+  une faute : la ville la plus proche du doigt, la distance, l'anneau),
+  `206` et `207` Reconnaître, `208` à `210` Apprendre (Océanie, journal en
+  `villes:` seulement), `211` Chrono, `212` à `214` la carte de la mémoire
+  (un point par ville, sans pastilles) et le coût de ses points par image
+  de zoom (`dessin().dessus_ms`, 0,2 ms mesurés le 26/12/2026, 4 au plus),
+  `215` la recherche « mumb » (Bombay). `DÉFAUT` si un Qid s'affiche.
 - Le sujet Voisins (lot 2 du J4, #6, `ui_voisins`, pas dans `ui` :
   `driver.py voisins`, profil neuf). `160` à `164` à 360 px : Jouer, les
   sujets en grille à deux colonnes (décision « Écran Jouer » du 28/11),

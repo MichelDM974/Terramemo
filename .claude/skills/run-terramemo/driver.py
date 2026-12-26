@@ -147,6 +147,9 @@ FICHIERS_GEO_QUIZ = ("notoriete.json", "drapeaux-proches.json")
 # d'un lieu (src/fiches/donnees.ts), jamais au premier affichage (étude fiche-lieu
 # § 6.1) ; rien sous /photos/ non plus (lot P2) ; smoke et ui_fiche le vérifient.
 # Lot F4 : celles des mers, au premier toucher en mer seulement, avec la couche légère.
+# Les villes (lot 4b du J4, #6) : lues au choix du sujet, à la première frappe de la recherche ou pour une séance qui en
+# a (src/map/villes.ts), jamais au premier affichage ; smoke le vérifie.
+FICHIERS_GEO_VILLES = ("villes.json", "villes.fr.json")
 FICHIERS_GEO_FICHES = ("fiches-monde.json", "fiches-monde.fr.json")
 FICHIERS_GEO_FICHES_MERS = ("fiches-mers.json", "fiches-mers.fr.json")
 # Lot F5 : celles des communes, sous /geo/reunion/, au premier toucher sur l'île seulement (rien de l'île au
@@ -1004,7 +1007,7 @@ def commande_smoke(args):
     mode = "développement" if serveur_de_dev(base) else "build (preview ou hébergé)"
     dire(f"  serveur : {mode}")
     manifeste = None
-    for nom in FICHIERS_GEO + tuple("reunion/" + n for n in FICHIERS_GEO_REUNION) + FICHIERS_GEO_CAPITALES + FICHIERS_GEO_DRAPEAUX + FICHIERS_GEO_MERS + FICHIERS_GEO_QUIZ + FICHIERS_GEO_FICHES:
+    for nom in FICHIERS_GEO + tuple("reunion/" + n for n in FICHIERS_GEO_REUNION) + FICHIERS_GEO_CAPITALES + FICHIERS_GEO_DRAPEAUX + FICHIERS_GEO_MERS + FICHIERS_GEO_VILLES + FICHIERS_GEO_QUIZ + FICHIERS_GEO_FICHES:
         code, _, corps = http(base + "geo/" + nom)
         try:
             lu = json.loads(corps)
@@ -1055,6 +1058,8 @@ def commande_smoke(args):
             verifier("rien des drapeaux au premier affichage", not drapeaux, ", ".join(drapeaux) or "aucune ressource /geo/drapeaux* après pret et repos")
             mers = p.js("performance.getEntriesByType('resource').map(r => r.name).filter(n => n.includes('/geo/mers'))")
             verifier("rien des mers au premier affichage", not mers, ", ".join(mers) or "aucune ressource /geo/mers* après pret et repos")
+            villes = p.js("performance.getEntriesByType('resource').map(r => r.name).filter(n => n.includes('/geo/villes'))")
+            verifier("rien des villes au premier affichage", not villes, ", ".join(villes) or "aucune ressource /geo/villes* après pret et repos")
             quiz = ressources_quiz(p)
             verifier("rien du quiz au premier affichage", not quiz, ", ".join(quiz) or "aucune ressource notoriete.json ni drapeaux-proches.json après pret et repos")
             fiches = ressources_fiches(p)
@@ -1252,19 +1257,19 @@ SERIES_PAYS = ["tous", "Africa", "North America", "South America", "Asia", "Euro
 # d'un sujet », 12/11 : ouverts dès leur livraison, sans date), dans l'ordre de D53 b (Communes en dernier).
 # Océans et mers depuis ses épreuves (lot 3b, partie B) ; Voisins depuis le lot 2 du J4 (décision « Ordre des sujets ») ;
 # Habitants et Superficies depuis le lot 3 du J4 ; Silhouettes (lot 1) depuis sa relecture, le 26/12/2026.
-SUJETS_CLASSE = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "habitants", "superficies", "mers", "communes"]
-NOMS_CLASSE = "Pays, Capitales, Drapeaux, Silhouettes, Voisins, Habitants, Superficies, Océans et mers, Communes"
+SUJETS_CLASSE = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "villes", "habitants", "superficies", "mers", "communes"]
+NOMS_CLASSE = "Pays, Capitales, Drapeaux, Silhouettes, Voisins, Villes, Habitants, Superficies, Océans et mers, Communes"
 # Les titres des sujets (h4) du 🏆 sous chaque mode, quand tous y ont des lignes (sans pseudo : toutes les épreuves).
-H4_CLASSEMENTS = ["Pays", "Capitales", "Drapeaux", "Silhouettes", "Voisins", "Habitants", "Superficies", "Océans et mers", "Communes"]
+H4_CLASSEMENTS = ["Pays", "Capitales", "Drapeaux", "Silhouettes", "Voisins", "Villes", "Habitants", "Superficies", "Océans et mers", "Communes"]
 
 
 # Les sujets d'Entraînement, dans l'ordre de D53 b (Communes en dernier), depuis le lot 3b du J2 (Océans et mers), le
 # lot 2 du J4 (Voisins) et son lot 3 (Habitants, Superficies).
-SUJETS_ENTRAINEMENT = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "habitants", "superficies", "mers", "communes"]
-NOMS_ENTRAINEMENT = "Pays, Capitales, Drapeaux, Silhouettes, Voisins, Habitants, Superficies, Océans et mers, Communes"
+SUJETS_ENTRAINEMENT = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "villes", "habitants", "superficies", "mers", "communes"]
+NOMS_ENTRAINEMENT = "Pays, Capitales, Drapeaux, Silhouettes, Voisins, Villes, Habitants, Superficies, Océans et mers, Communes"
 # Le choix du sujet de la carte de la mémoire du monde (D47 a), depuis le lot 3b ; les voisins depuis le lot 2 du J4, les
 # habitants et les superficies depuis son lot 3.
-SUJETS_MEMOIRE = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "habitants", "superficies", "mers"]
+SUJETS_MEMOIRE = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "villes", "habitants", "superficies", "mers"]
 
 
 def niveau_jouer(page):
@@ -2871,7 +2876,7 @@ def ui_drapeaux(p, capturer, defauts, base, parametres="", ecran=None, telephone
 
 # Les sujets d'Entraînement avec les silhouettes montrées (?silhouettes, serveur de développement) : près des
 # drapeaux (D601 a). Leur liste relue le 26/12/2026 (src/visibles.ts), Jouer les montre partout, au build aussi.
-SUJETS_SILHOUETTES = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "habitants", "superficies", "mers", "communes"]
+SUJETS_SILHOUETTES = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "villes", "habitants", "superficies", "mers", "communes"]
 ALT_SILHOUETTE = "Silhouette à reconnaître"  # textes.silhouettes.alt
 
 # Ce que montre la barre d'une question de silhouette : son dessin (le SVG, son nom pour les lecteurs d'écran, sa
@@ -3089,6 +3094,262 @@ def commande_silhouettes(args):
             faites.append(chemin)
 
         ui_silhouettes(p, capturer, defauts, base, rendu, ecran, telephone)
+        erreurs = p.erreurs + p.echecs
+    for e in erreurs:
+        dire(f"  erreur : {e}")
+    for d in defauts:
+        dire(f"  DÉFAUT : {d}")
+    dire(f"  {len(faites)} captures dans {out}")
+    return 1 if erreurs or defauts else 0
+
+
+# --- Le sujet Villes (lot 4b du J4, #6) ---------------------------------------
+
+
+def position_ville(p, ident, barre="#barre-essai"):
+    """Où toucher la ville `ident` : son point (ecran), s'il est à l'écran au-dessus de la barre et que noter() l'y dit juste."""
+    return p.js(f"""(() => {{
+      const c = window.terramemo.carte, r = c.rect(), q = c.ecran("{ident}");
+      const b = document.querySelector({json.dumps(barre)});
+      const bas = b && !b.hidden ? b.getBoundingClientRect().top : r.y + r.hauteur;
+      if (!q || q.x < r.x || q.x > r.x + r.largeur || q.y < r.y || q.y > bas) return null;
+      return c.noter("{ident}", q.x, q.y).juste ? q : null; }})()""")
+
+
+def toucher_ville(p, ident, barre="#barre-essai"):
+    """Touche la ville `ident` ; la carte cadrée sur elle d'abord (zoomerSur) si son point n'y est pas juste ou pas à l'écran."""
+    p.pause(PAUSE_AVANT_TOUCHER_MS)
+    pt = position_ville(p, ident, barre)
+    if not pt:
+        p.js(f'window.terramemo.carte.zoomerSur("{ident}")')
+        attendre_fin_vol(p)
+        pt = position_ville(p, ident, barre)
+    if not pt:
+        raise RuntimeError(f"pas de position pour la ville {ident}")
+    p.toucher(pt["x"], pt["y"])
+
+
+def choisir_memoire(p, sujet):
+    """Le sujet de la carte de la mémoire, par le choix de la légende."""
+    p.js(f"(() => {{ const s = document.getElementById('legende-sujet'); s.value = '{sujet}'; s.dispatchEvent(new Event('change')); }})()")
+    p.pause(600)
+
+
+# Le coût du dessus de la carte (pastilles, points des villes, anneaux) : 60 images de zoom, la durée de chacune
+# (CarteCanvas.dernier.dessus_ms et ms), et l'intervalle entre images.
+MESURE_DESSUS = """new Promise(ok => {
+  const c = window.terramemo.carte, t0 = c.transfo(), dessus = [], total = [], pas = []; let n = 0, avant = performance.now();
+  const r = c.rect(), cx = r.largeur / 2, cy = r.hauteur / 2;
+  const image = () => {
+    const t = performance.now(); pas.push(t - avant); avant = t;
+    const d = c.dessin(); if (d && n) { dessus.push(d.dessus_ms); total.push(d.ms); }
+    if (n++ >= 60) { c.zoomer(t0); const tri = a => [...a].sort((x, y) => x - y), m = a => tri(a)[a.length >> 1], x = a => Math.max(...a);
+      return ok({ dessus: m(dessus), dessus_max: x(dessus), total: m(total), total_max: x(total), pas: m(pas), pas_max: x(pas.slice(2)) }); }
+    const k = 1 + 3 * Math.sin(Math.PI * n / 60);
+    c.zoomer({ k, x: cx * (1 - k), y: cy * (1 - k) });
+    requestAnimationFrame(image);
+  };
+  requestAnimationFrame(image); })"""
+
+
+def ui_villes(p, capturer, defauts, base, parametres="", ecran=None, telephone=True):
+    """Captures 200 à 215 (lot 4b du J4, #6 ; étude 2026-11-25-j4-conception.md, § 4 ; D608 à D612, D622) : rien de
+    villes* au premier affichage ; Jouer à 360 px : Villes après Voisins, son icône, « 200 villes », « 29 villes » en
+    Afrique. Puis à la largeur demandée : Trouver sur l'Europe (juste, « …, à … » ; une faute dit la ville la plus
+    proche et la distance, l'anneau à la ville demandée) ; Reconnaître (quatre noms) ; Apprendre sur l'Océanie jusqu'au
+    bilan (journal en villes: seulement) ; Chrono, la première question ; la carte de la mémoire « Villes » (un point par
+    ville, sans pastilles) au monde et sur l'Europe, le coût de ses points comparé à la carte « Pays » ; la recherche
+    « Mumbai ». DÉFAUT à tout écart, à tout Qid affiché."""
+    ecran = ecran or TELEPHONE
+    p.goto("about:blank")
+    p.goto(base + "?mesures=0" + parametres + "#carte")
+    p.attendre_carte()
+    ressources = "performance.getEntriesByType('resource').map(r => r.name).filter(n => /\\/geo\\/villes/.test(n))"
+    if p.js(ressources):
+        defauts.append(f"villes* chargé au premier affichage : {p.js(ressources)}")
+    fiches_avant = collections.Counter(p.js(FICHES_JOURNAL) or [])
+    _, _, corps = http(base + "geo/villes.fr.json")
+    noms = json.loads(corps)["noms"]
+
+    def sans_qid(quoi, selecteur):
+        t = sans_insecables(texte(p, selecteur))
+        if re.search(r"\bQ\d+", t):
+            defauts.append(f"{quoi} : un Qid affiché ({t!r})")
+        return t
+
+    p.emuler(dict(TELEPHONE, largeur=360), tactile=True)
+    p.js('location.hash = "#jouer"')
+    attendre_visible(p, "#jouer-panneau")
+    cliquer(p, '#jouer-panneau [data-branche="entrainement"]')
+    sujets = p.js("[...document.querySelectorAll('#jouer-panneau [data-sujet]')].map(b => b.dataset.sujet)")
+    if sujets != SUJETS_ENTRAINEMENT:
+        defauts.append(f"Entraînement : sujets {sujets} au lieu de {SUJETS_ENTRAINEMENT}")
+    tuile = sans_insecables(texte(p, '#jouer-panneau [data-sujet="villes"]'))
+    if "200 villes" not in tuile:
+        defauts.append(f"la tuile Villes ne dit pas « 200 villes » ({tuile!r})")
+    panneau_jouer(p, defauts, "Entraînement à 360 px (Villes)")
+    capturer("200-villes-sujets-360")
+    cliquer(p, '#jouer-panneau [data-sujet="villes"]')
+    if "29 villes" not in sans_insecables(texte(p, '#jouer-panneau [data-serie="Africa"]')):
+        defauts.append("Villes › Afrique sans « 29 villes »")
+    panneau_jouer(p, defauts, "Villes, séries à 360 px")
+    capturer("201-villes-series-360")
+    cliquer(p, '#jouer-panneau [data-serie="Africa"]')
+    capturer("202-villes-exercices-360")
+    p.emuler(ecran, tactile=telephone)
+
+    # Trouver : juste (la distance dite), puis une faute (la ville la plus proche du doigt).
+    jouer_partie(p, "localiser", "Europe", "villes")
+    attendre_fin_vol(p)
+    k = p.js("window.terramemo.carte.transfo().k")
+    if k < 1.5:
+        defauts.append(f"Trouver (villes), Europe : pas cadré sur sa série (zoom {k:.2f})")
+    cible = p.js("document.querySelector('#barre-essai .essai-consigne').dataset.cible")
+    consigne = sans_qid("Trouver (villes)", "#barre-essai")
+    dire(f"  Trouver, question ({noms.get(cible)}) : {consigne!r}, zoom {k:.2f}")
+    capturer("203-villes-trouver")
+    toucher_ville(p, cible)
+    p.pause(400)
+    retro = sans_qid("Trouver (villes), juste", "#barre-essai .essai-retro")
+    dire(f"  Trouver, juste : {retro!r}")
+    if "Juste" not in retro or noms[cible] not in retro or "km" not in retro:
+        defauts.append(f"Trouver (villes) : la réponse juste ne dit pas la ville et la distance ({retro!r})")
+    capturer("204-villes-trouver-juste")
+    attendre_autre = time.monotonic() + 8
+    suivante = cible
+    while suivante == cible and time.monotonic() < attendre_autre:
+        if p.js("!!document.querySelector('#barre-essai .essai-continuer:not([hidden])')"):
+            continuer(p)
+        p.pause(300)
+        suivante = p.js("document.querySelector('#barre-essai .essai-consigne').dataset.cible")
+    attendre_fin_vol(p)
+    autre = next(q for q, n in noms.items() if n in ("Madrid", "Varsovie") and q != suivante)
+    pt = p.js(f'window.terramemo.carte.ecran("{autre}")')
+    p.pause(PAUSE_AVANT_TOUCHER_MS)
+    p.toucher(pt["x"], pt["y"])
+    p.pause(400)
+    retro = sans_qid("Trouver (villes), faux", "#barre-essai .essai-retro")
+    anneaux = p.js("window.terramemo.carte.anneaux()")
+    dire(f"  Trouver, faux ({noms[autre]} touché pour {noms[suivante]}) : {retro!r}, {anneaux} anneau(x)")
+    if "Faux" not in retro or "km" not in retro or not anneaux:
+        defauts.append(f"Trouver (villes) : une faute sans la distance ou sans anneau ({retro!r}, {anneaux})")
+    capturer("205-villes-trouver-faux")
+    cliquer_apres_pause(p, "#essai-terminer")
+    p.pause(300)
+
+    # Reconnaître : le point allumé, quatre noms ; une faute.
+    jouer_partie(p, "nommer", "Asia", "villes")
+    attendre_fin_vol(p)
+    cible = p.js("document.querySelector('#barre-nommer .essai-consigne').dataset.cible")
+    choix = p.js("[...document.querySelectorAll('#barre-nommer .nommer-choix')].map(b => [b.dataset.id, b.innerText.trim()])")
+    dire(f"  Reconnaître ({noms.get(cible)}) : {[c[1] for c in choix]}")
+    if len(choix) != 4 or cible not in [c[0] for c in choix]:
+        defauts.append(f"Reconnaître (villes) : choix {choix}")
+    sans_qid("Reconnaître (villes)", "#barre-nommer")
+    capturer("206-villes-reconnaitre")
+    faux = next(c[0] for c in choix if c[0] != cible)
+    cliquer_apres_pause(p, f'#barre-nommer .nommer-choix[data-id="{faux}"]')
+    p.pause(400)
+    sans_qid("Reconnaître (villes), faux", "#barre-nommer")
+    capturer("207-villes-reconnaitre-faux")
+    p.pause(1500)
+    cliquer_apres_pause(p, "#nommer-terminer")
+    p.pause(300)
+
+    # Apprendre sur l'Océanie jusqu'au bilan ; en SVG, dont la carte ne tourne pas, une grappe de part et d'autre de
+    # l'antiméridien (Wellington et Papeete) ne se cadre que sur le monde : l'Amérique du Sud.
+    jouer_jusqua(p, "apprendre", "South America" if re.search(r"rendu=(css|g)\b", parametres) else "Oceania", "villes")
+    cliquer_apres_pause(p, '#jouer-panneau [data-mode="apprendre"]')
+    p.pause(800)
+    if p.js("!!document.getElementById('seance-commencer')"):
+        defauts.append("Apprendre (villes) : un conseil de prérequis (D602 : aucun)")
+        cliquer_apres_pause(p, "#seance-commencer")
+    jouer_seance(p, capturer, defauts, "Apprendre Villes", captures={"qcm": "208-villes-apprendre-qcm", "rappel": "209-villes-apprendre-trouver"}, toucher=toucher_ville)
+    sans_qid("Apprendre (villes), bilan", "#essai-bilan")
+    capturer("210-villes-apprendre-bilan")
+    nouvelles = collections.Counter(p.js(FICHES_JOURNAL) or []) - fiches_avant
+    hors = [f for f in nouvelles.elements() if not f.startswith("villes:")]
+    dire(f"  journal : {sum(nouvelles.values())} événements, {len(hors)} hors villes:")
+    if hors or not nouvelles:
+        defauts.append(f"journal des parties de villes : {hors[:5]} hors villes: ({sum(nouvelles.values())} événements)")
+    cliquer_apres_pause(p, "#seance-carte")
+    p.pause(400)
+
+    jouer_partie(p, "chrono", "Africa", "villes")
+    attendre_fin_vol(p)
+    sans_qid("Chrono (villes)", "#barre-chrono")
+    capturer("211-villes-chrono")
+    p.js('location.hash = "#carte"')
+    p.pause(500)
+
+    # La carte de la mémoire : Pays (repère), puis Villes ; ses points, leur coût pendant un zoom.
+    webgl = p.js("document.querySelector('#carte').dataset.rendu") == "webgl"
+    canvas = p.js("!!window.terramemo.carte.dessin()") and not webgl
+    choisir_memoire(p, "pays")
+    p.js("window.terramemo.carte.zoomer({k: 1, x: 0, y: 0})")
+    if canvas:
+        p.js(MESURE_DESSUS)
+        avant = p.js(MESURE_DESSUS)
+    choisir_memoire(p, "villes")
+    if p.js("+document.querySelector('#carte').dataset.pastilles"):
+        defauts.append("carte de la mémoire « Villes » : les pastilles des micro-États restent")
+    legende = sans_insecables(texte(p, "#legende-memoire"))
+    dire(f"  carte de la mémoire (Villes) : {legende!r}")
+    if "/200 maîtrisées" not in legende:
+        defauts.append(f"légende de la mémoire des villes sans « n/200 maîtrisées » ({legende!r})")
+    capturer("212-villes-memoire-monde")
+    if canvas:
+        apres = p.js(MESURE_DESSUS)
+        dire("  coût du dessus pendant un zoom (ms) : " + " ; ".join(
+            f"{quoi} médiane {d['dessus']:.2f}, max {d['dessus_max']:.2f}, image entière {d['total']:.1f} (max {d['total_max']:.1f}), pas {d['pas']:.1f} (max {d['pas_max']:.1f})"
+            for quoi, d in (("Pays", avant), ("Villes", apres))))
+        if apres["dessus"] > 4:
+            defauts.append(f"les points des villes coûtent {apres['dessus']:.1f} ms par image (4 au plus)")
+    p.js('window.terramemo.carte.zoomerSur("DEU")')
+    attendre_fin_vol(p)
+    capturer("213-villes-memoire-europe")
+    p.js('window.terramemo.carte.zoomerSur("AUS")')
+    attendre_fin_vol(p)
+    capturer("214-villes-memoire-oceanie")
+    choisir_memoire(p, "pays")
+
+    # La recherche : un alias (Mumbai), la ligne « ville (Inde) », l'anneau à la ville.
+    p.js("(() => { const c = document.querySelector('.recherche input'); c.focus(); c.value = 'mumb'; c.dispatchEvent(new Event('input', {bubbles: true})); })()")
+    p.pause(900)
+    ligne = sans_insecables(texte(p, "#recherche-liste"))
+    dire(f"  recherche « mumb » : {ligne!r}")
+    if "Bombay" not in ligne or "ville (Inde)" not in ligne:
+        defauts.append(f"recherche « mumb » sans Bombay, ville (Inde) ({ligne!r})")
+    else:
+        p.js("document.querySelector('#recherche-liste [role=option]').click()")
+        attendre_fin_vol(p)
+        if not p.js("window.terramemo.carte.anneaux()"):
+            defauts.append("Bombay choisie dans la recherche : pas d'anneau à la ville")
+        capturer("215-villes-recherche")
+
+
+def commande_villes(args):
+    """ui_villes seul, sur un profil neuf : l'écran de connexion passé en invité (passer_accueil)."""
+    out = pathlib.Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    telephone = args.width < 700
+    ecran = dict(TELEPHONE, largeur=args.width) if telephone else dict(PC, largeur=args.width)
+    base = args.url.rstrip("/") + "/"
+    rendu = f"&rendu={args.rendu}" + ("&logiciel=1" if args.rendu == "webgl" else "") if args.rendu else ""
+    faites, defauts = [], []
+    with Session("local") as s:
+        s.couper_synchro(base)
+        s.passer_accueil(base)
+        p = s.page
+        p.emuler(ecran, tactile=telephone)
+
+        def capturer(nom):
+            chemin = out / f"{nom}.png"
+            p.pause(350)
+            p.capture(chemin)
+            faites.append(chemin)
+
+        ui_villes(p, capturer, defauts, base, rendu, ecran, telephone)
         erreurs = p.erreurs + p.echecs
     for e in erreurs:
         dire(f"  erreur : {e}")
@@ -8954,6 +9215,13 @@ def main():
     s.add_argument("--out", default="/tmp/terramemo-captures-silhouettes")
     s.add_argument("--rendu", choices=("g", "css", "canvas", "webgl"), help="rendu de la carte du monde")
 
+    s = sub.add_parser("villes", help="le sujet Villes (J4, lot 4b) seul, profil neuf : Jouer à 360 px, Trouver, Reconnaître, "
+                                      "Apprendre, Chrono, carte de la mémoire en points (et leur coût), recherche")
+    s.add_argument("--url", default=URL_DEFAUT)
+    s.add_argument("--width", type=int, default=TELEPHONE["largeur"], help="< 700 : téléphone (toucher), sinon PC")
+    s.add_argument("--out", default="/tmp/terramemo-captures-villes")
+    s.add_argument("--rendu", choices=("g", "css", "canvas", "webgl"), help="rendu de la carte du monde")
+
     s = sub.add_parser("voisins", help="le sujet Voisins (J4, lot 2) seul, profil neuf : Jouer à 360 px (la grille des sujets, "
                                        "avec ?silhouettes au serveur de développement), Trouver, Reconnaître, Apprendre, Chrono")
     s.add_argument("--url", default=URL_DEFAUT)
@@ -9068,7 +9336,7 @@ def main():
     global BINAIRE, GPU
     BINAIRE = getattr(args, "binaire", BINAIRE)
     GPU = getattr(args, "gpu", GPU)
-    commandes = {"serve": commande_serve, "smoke": commande_smoke, "ui": commande_ui, "seance": commande_seance, "accueil": commande_accueil, "drapeaux": commande_drapeaux, "silhouettes": commande_silhouettes, "voisins": commande_voisins, "grandeurs": commande_grandeurs, "mers": commande_mers, "fiche": commande_fiche, "quiz": commande_quiz, "lignes": commande_lignes, "synchro": commande_synchro,
+    commandes = {"serve": commande_serve, "smoke": commande_smoke, "ui": commande_ui, "seance": commande_seance, "accueil": commande_accueil, "drapeaux": commande_drapeaux, "silhouettes": commande_silhouettes, "villes": commande_villes, "voisins": commande_voisins, "grandeurs": commande_grandeurs, "mers": commande_mers, "fiche": commande_fiche, "quiz": commande_quiz, "lignes": commande_lignes, "synchro": commande_synchro,
                  "suppression": commande_suppression, "export": commande_export,
                  "mesurer": commande_mesurer, "resumer": commande_resumer, "apk": commande_apk,
                  "sauver_journal": commande_sauver_journal, "restaurer_journal": commande_restaurer_journal}
