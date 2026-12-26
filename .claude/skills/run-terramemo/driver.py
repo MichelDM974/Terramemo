@@ -1251,20 +1251,20 @@ SERIES_PAYS = ["tous", "Africa", "North America", "South America", "Asia", "Euro
 # Les sujets de Classé, ceux de EPREUVES_SUJETS (src/epreuve/chrono.ts ; décision « Ouverture des épreuves
 # d'un sujet », 12/11 : ouverts dès leur livraison, sans date), dans l'ordre de D53 b (Communes en dernier).
 # Océans et mers depuis ses épreuves (lot 3b, partie B) ; Voisins depuis le lot 2 du J4 (décision « Ordre des sujets ») ;
-# Habitants et Superficies depuis le lot 3 du J4.
-SUJETS_CLASSE = ["pays", "capitales", "drapeaux", "voisins", "habitants", "superficies", "mers", "communes"]
-NOMS_CLASSE = "Pays, Capitales, Drapeaux, Voisins, Habitants, Superficies, Océans et mers, Communes"
+# Habitants et Superficies depuis le lot 3 du J4 ; Silhouettes (lot 1) depuis sa relecture, le 26/12/2026.
+SUJETS_CLASSE = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "habitants", "superficies", "mers", "communes"]
+NOMS_CLASSE = "Pays, Capitales, Drapeaux, Silhouettes, Voisins, Habitants, Superficies, Océans et mers, Communes"
 # Les titres des sujets (h4) du 🏆 sous chaque mode, quand tous y ont des lignes (sans pseudo : toutes les épreuves).
-H4_CLASSEMENTS = ["Pays", "Capitales", "Drapeaux", "Voisins", "Habitants", "Superficies", "Océans et mers", "Communes"]
+H4_CLASSEMENTS = ["Pays", "Capitales", "Drapeaux", "Silhouettes", "Voisins", "Habitants", "Superficies", "Océans et mers", "Communes"]
 
 
 # Les sujets d'Entraînement, dans l'ordre de D53 b (Communes en dernier), depuis le lot 3b du J2 (Océans et mers), le
 # lot 2 du J4 (Voisins) et son lot 3 (Habitants, Superficies).
-SUJETS_ENTRAINEMENT = ["pays", "capitales", "drapeaux", "voisins", "habitants", "superficies", "mers", "communes"]
-NOMS_ENTRAINEMENT = "Pays, Capitales, Drapeaux, Voisins, Habitants, Superficies, Océans et mers, Communes"
+SUJETS_ENTRAINEMENT = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "habitants", "superficies", "mers", "communes"]
+NOMS_ENTRAINEMENT = "Pays, Capitales, Drapeaux, Silhouettes, Voisins, Habitants, Superficies, Océans et mers, Communes"
 # Le choix du sujet de la carte de la mémoire du monde (D47 a), depuis le lot 3b ; les voisins depuis le lot 2 du J4, les
 # habitants et les superficies depuis son lot 3.
-SUJETS_MEMOIRE = ["pays", "capitales", "drapeaux", "voisins", "habitants", "superficies", "mers"]
+SUJETS_MEMOIRE = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "habitants", "superficies", "mers"]
 
 
 def niveau_jouer(page):
@@ -2870,7 +2870,7 @@ def ui_drapeaux(p, capturer, defauts, base, parametres="", ecran=None, telephone
 # --- Le sujet Silhouettes (lot 1 du J4, #6), caché avant sa relecture ----------
 
 # Les sujets d'Entraînement avec les silhouettes montrées (?silhouettes, serveur de développement) : près des
-# drapeaux (D601 a). Tant que leur liste n'est pas relue (src/visibles.ts), Jouer garde SUJETS_ENTRAINEMENT.
+# drapeaux (D601 a). Leur liste relue le 26/12/2026 (src/visibles.ts), Jouer les montre partout, au build aussi.
 SUJETS_SILHOUETTES = ["pays", "capitales", "drapeaux", "silhouettes", "voisins", "habitants", "superficies", "mers", "communes"]
 ALT_SILHOUETTE = "Silhouette à reconnaître"  # textes.silhouettes.alt
 
@@ -2904,8 +2904,7 @@ def mesures_silhouettes(p):
 
 def ui_silhouettes(p, capturer, defauts, base, parametres="", ecran=None, telephone=True):
     """Captures 140 à 153 (lot 1 du J4, #6 ; étude 2026-11-25-j4-conception.md, § 6, § 7 ; D601, D618 à D623) :
-    le sujet Silhouettes, caché tant que sa liste n'est pas relue (src/visibles.ts), montré par ?silhouettes,
-    qui n'agit qu'au serveur de développement (sinon ÉCHEC : le sujet n'est pas dans Jouer). Rien de silhouettes*
+    le sujet Silhouettes, ouvert le 26/12/2026 (src/visibles.ts), au build comme au serveur de développement. Rien de silhouettes*
     au premier affichage ; Jouer à 360 px de large (S602) : Pays, Capitales, Drapeaux, Silhouettes, Océans et
     mers, Communes, l'icône du sujet, « 166 silhouettes », « 49 silhouettes » en Afrique, le « ? » des exercices
     visuels. Puis, à la largeur de l'écran demandé : Reconnaître sur l'Afrique (la silhouette dans la barre,
@@ -8947,8 +8946,8 @@ def main():
     s.add_argument("--out", default="/tmp/terramemo-captures")
     s.add_argument("--rendu", choices=("g", "css", "canvas", "webgl"), help="rendu de la carte du monde")
 
-    s = sub.add_parser("silhouettes", help="le sujet Silhouettes (J4, lot 1), caché avant sa relecture, montré par ?silhouettes "
-                                           "(serveur de développement seul) : Jouer à 360 px, Reconnaître, Trouver, Apprendre, Chrono, "
+    s = sub.add_parser("silhouettes", help="le sujet Silhouettes (J4, lot 1), ouvert le 26/12/2026 "
+                                           ": Jouer à 360 px, Reconnaître, Trouver, Apprendre, Chrono, "
                                            "durées des dessins (S605)")
     s.add_argument("--url", default=URL_DEFAUT)
     s.add_argument("--width", type=int, default=TELEPHONE["largeur"], help="< 700 : téléphone (toucher), sinon PC")

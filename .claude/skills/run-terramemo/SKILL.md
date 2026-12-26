@@ -45,7 +45,7 @@ python3 .claude/skills/run-terramemo/driver.py ui --rendu webgl   # carte du mon
 python3 .claude/skills/run-terramemo/driver.py seance             # la séance du J1a seule (ui_seance), sur un journal vide
 python3 .claude/skills/run-terramemo/driver.py accueil            # l'écran de connexion de la première ouverture seul (ui_accueil), la carte d'abord
 python3 .claude/skills/run-terramemo/driver.py drapeaux           # le sujet Drapeaux seul (ui_drapeaux, aussi dans ui), profil neuf, l'écran de connexion passé en invité
-python3 .claude/skills/run-terramemo/driver.py silhouettes        # le sujet Silhouettes (J4, lot 1) seul, caché avant sa relecture : montré par ?silhouettes, serveur de développement seul (serve) ; Jouer à 360 px, puis --width (384 par défaut, 1280 : PC)
+python3 .claude/skills/run-terramemo/driver.py silhouettes        # le sujet Silhouettes (J4, lot 1) seul, ouvert le 26/12/2026 ; Jouer à 360 px, puis --width (384 par défaut, 1280 : PC)
 python3 .claude/skills/run-terramemo/driver.py voisins            # le sujet Voisins (J4, lot 2) seul, profil neuf : Jouer à 360 px (grille des sujets ; neuf tuiles avec ?silhouettes au serveur de développement), puis --width (384 par défaut, 1280 : PC)
 python3 .claude/skills/run-terramemo/driver.py grandeurs          # Habitants et Superficies (J4, lot 3) seuls, profil neuf : Jouer et le curseur à 360 px, puis --width (384 par défaut, 1280 : PC) : Trouver, Reconnaître, Chypre, un Chrono, Apprendre, le journal
 python3 .claude/skills/run-terramemo/driver.py mers               # le sujet Océans et mers seul (ui_mers puis ses épreuves, ui_epreuves_mers, aussi dans ui), profil neuf, l'écran de connexion passé en invité
@@ -304,10 +304,8 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   Comme la Révision du jour d'après n'ouvre que la grappe de pays, sa
   grappe de capitales finie la laisse « À jour » pour `ui_seance`.
 - Le sujet Silhouettes (lot 1 du J4, #6, `ui_silhouettes`, pas dans `ui` :
-  `driver.py silhouettes`, profil neuf) : caché tant que sa liste n'est
-  pas relue (`src/visibles.ts`, `docs/relectures/silhouettes.md`), montré
-  par `?silhouettes` au serveur de développement seul (au build : ÉCHEC,
-  le sujet n'est pas dans Jouer). `140` à `142` à 360 px (Jouer : les six
+  `driver.py silhouettes`, profil neuf), ouvert le 26/12/2026
+  (`src/visibles.ts`, `docs/relectures/silhouettes.md`), au build aussi. `140` à `142` à 360 px (Jouer : les six
   sujets, « 166 silhouettes », « 49 silhouettes », le « ? »), puis à
   `--width` : `143` à `145` Reconnaître (le dessin, aucun zoom avant la
   réponse, une faute : les deux silhouettes nommées), `146` à `148`

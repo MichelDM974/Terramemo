@@ -74,18 +74,19 @@ describe('lectures à l’ouverture du 🏆 (ticket #38)', () => {
     expect(lectures).toBe(1);
   });
 
-  it('le général se lit dans les Chrono de tous les sujets, capitales, drapeaux, voisins, habitants, superficies et mers compris : 43 lectures par période', async () => {
-    expect(epreuvesDuGeneral()).toHaveLength(43);
+  it('le général se lit dans les Chrono de tous les sujets, capitales, drapeaux, silhouettes, voisins, habitants, superficies et mers compris : 50 lectures par période', async () => {
+    expect(epreuvesDuGeneral()).toHaveLength(50);
     lectures = 0;
     lus.length = 0;
     await placesDuPseudo('toujours', 'Michel');
-    expect(lectures).toBe(43);
+    expect(lectures).toBe(50);
     expect(lus).toEqual(epreuvesDuGeneral().map(col));
     expect(lus.filter((c) => /:(capitales|drapeaux):/.test(c))).toHaveLength(14);
     // Les mers (lot 3b) : une lecture de plus par période, leur Chrono ; les voisins, leurs 6.
     expect(lus.filter((c) => c.includes(':mers:'))).toEqual([col('chrono:mers:mers')]);
     expect(lus.filter((c) => c.includes(':voisins:'))).toHaveLength(6);
-    // Les habitants et les superficies (J4, lot 3) : leurs 7 chacun.
+    // Les silhouettes (J4, lot 1) : leurs 7 ; les habitants et les superficies (lot 3) : leurs 7 chacun.
+    expect(lus.filter((c) => c.includes(':silhouettes:'))).toHaveLength(7);
     expect(lus.filter((c) => /:(habitants|superficies):/.test(c))).toHaveLength(14);
   });
 

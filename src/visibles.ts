@@ -12,10 +12,9 @@
 /**
  * Silhouettes (lot 1 du J4, D618 à D621) : la liste des 166 pays, des 29
  * sans silhouette, des parties lointaines retirées et des formes proches
- * attend la relecture de l'utilisateur (docs/relectures/silhouettes.md).
- * true une fois validée.
+ * est validée par l'utilisateur le 26/12/2026 (docs/relectures/silhouettes.md).
  */
-const SILHOUETTES_RELUES = false;
+const SILHOUETTES_RELUES = true;
 
 /**
  * Les silhouettes se montrent-elles dans cette version ? Relues ; ou, en

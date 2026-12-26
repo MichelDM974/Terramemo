@@ -437,7 +437,7 @@ describe('records de la semaine et classement général', () => {
   it('ids avec le sujet : pays et communes gardent `localiser` (inchangés), les autres sujets leur nom (étude J2 § 3.2)', () => {
     expect(CLE_SUJET).toEqual({ pays: 'localiser', communes: 'localiser', capitales: 'capitales', drapeaux: 'drapeaux', mers: 'mers' });
     // Les sujets lus dès le socle commun des J4, J5 et J6 : leur nom ; aucune épreuve tant qu'ils ne sont pas dans EPREUVES_SUJETS.
-    for (const d of ['villes', 'silhouettes', 'fleuves', 'montagnes', 'deserts', 'detroits', 'departements', 'regions', 'prefectures', 'numeros'] as const) {
+    for (const d of ['villes', 'fleuves', 'montagnes', 'deserts', 'detroits', 'departements', 'regions', 'prefectures', 'numeros'] as const) {
       expect(cleSujet(d)).toBe(d);
       expect(idEpreuve('tous', 'chrono', d)).toBe(`chrono:${d}:tous`);
       expect(EPREUVES_SUJETS.some((p) => p.sujet === d)).toBe(false);
@@ -642,8 +642,11 @@ describe('catalogue des épreuves et ouverture des capitales, des drapeaux et de
   const jouables = new Set(pays.filter((p) => p.statut === 'jouable').map((p) => p.id));
   const posables = pays.filter((p) => jouables.has(p.id) && p.voisins.some((v) => jouables.has(v)));
   const tailleVoisins = (serie: string) => (serie === 'tous' ? posables.length : posables.filter((p) => p.continent === serie).length);
-  /** La taille attendue d'une série sous une clé de sujet : celle du catalogue, sauf pour les voisins. */
-  const tailleAttendue = (cle: string, serie: string) => (cle === 'voisins' ? tailleVoisins(serie) : tailleDe.get(serie));
+  /** Les séries des silhouettes (J4, lot 1), mesurées sur pays.json : les jouables sans les micro-États (D618 a). */
+  const dessinables = pays.filter((p) => jouables.has(p.id) && !p.micro);
+  const tailleSilhouettes = (serie: string) => (serie === 'tous' ? dessinables.length : dessinables.filter((p) => p.continent === serie).length);
+  /** La taille attendue d'une série sous une clé de sujet : celle du catalogue, sauf pour les voisins et les silhouettes. */
+  const tailleAttendue = (cle: string, serie: string) => (cle === 'voisins' ? tailleVoisins(serie) : cle === 'silhouettes' ? tailleSilhouettes(serie) : tailleDe.get(serie));
 
   it('EPREUVES_SUJETS : Pays, Capitales (les séries des pays, D37 c), Drapeaux (de même), Océans et mers (sa série unique, D44 a), puis Communes (D53 b) ; chaque sujet retrouvé par son id', () => {
     const SERIES_PAYS = SERIES_PAYS_ILE.slice(0, -1);
@@ -651,7 +654,8 @@ describe('catalogue des épreuves et ouverture des capitales, des drapeaux et de
       ...SERIES_PAYS.map((x) => `pays:${x}`),
       ...SERIES_PAYS.map((x) => `capitales:${x}`),
       ...SERIES_PAYS.map((x) => `drapeaux:${x}`),
-      // Les voisins (J4, lot 2), sans l'Océanie (une seule question) ; les silhouettes, cachées ici, viendraient avant.
+      // Les silhouettes (J4, lot 1), puis les voisins (lot 2), sans l'Océanie (une seule question).
+      ...SERIES_PAYS.map((x) => `silhouettes:${x}`),
       ...SERIES_PAYS.filter((x) => x !== 'Oceania').map((x) => `voisins:${x}`),
       // Les habitants et les superficies (J4, lot 3) : les séries des pays.
       ...SERIES_PAYS.map((x) => `habitants:${x}`),
@@ -680,7 +684,7 @@ describe('catalogue des épreuves et ouverture des capitales, des drapeaux et de
   });
 
   it('sujetOuvert, sans date (décision « Ouverture des épreuves d’un sujet », 12/11) : un sujet de EPREUVES_SUJETS, les mers comprises (lot 3b) ; pas le quiz', () => {
-    for (const su of ['pays', 'capitales', 'drapeaux', 'voisins', 'habitants', 'superficies', 'mers', 'communes']) expect(sujetOuvert(su)).toBe(true);
+    for (const su of ['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']) expect(sujetOuvert(su)).toBe(true);
     for (const su of ['quiz', 'xyz']) expect(sujetOuvert(su)).toBe(false);
   });
 
@@ -692,10 +696,10 @@ describe('catalogue des épreuves et ouverture des capitales, des drapeaux et de
     }
     expect(epreuvesClassees().filter(de('mers'))).toEqual(['chrono:mers:mers', 'sansfaute:mers:mers']);
     expect(epreuvesDuGeneral().filter(de('mers'))).toEqual(['chrono:mers:mers']);
-    // Les voisins : 6 séries (sans l'Océanie), 12 épreuves, 6 au général ; les habitants et les superficies, 14 et 7 chacun.
+    // Les voisins : 6 séries (sans l'Océanie), 12 épreuves, 6 au général ; les silhouettes, les habitants et les superficies, 14 et 7 chacun.
     expect(epreuvesClassees().filter(de('voisins'))).toHaveLength(12);
     expect(epreuvesDuGeneral().filter(de('voisins'))).toHaveLength(6);
-    for (const cle of ['habitants', 'superficies']) {
+    for (const cle of ['silhouettes', 'habitants', 'superficies']) {
       expect(epreuvesClassees().filter(de(cle))).toHaveLength(14);
       expect(epreuvesDuGeneral().filter(de(cle))).toHaveLength(7);
     }
@@ -703,6 +707,7 @@ describe('catalogue des épreuves et ouverture des capitales, des drapeaux et de
       ...SERIES_PAYS_ILE.slice(0, -1).map((x) => idEpreuve(x)),
       ...SERIES_PAYS_ILE.slice(0, -1).map((x) => idEpreuve(x, 'chrono', 'capitales')),
       ...SERIES_PAYS_ILE.slice(0, -1).map((x) => idEpreuve(x, 'chrono', 'drapeaux')),
+      ...SERIES_PAYS_ILE.slice(0, -1).map((x) => idEpreuve(x, 'chrono', 'silhouettes')),
       ...SERIES_PAYS_ILE.slice(0, -2).map((x) => idEpreuve(x, 'chrono', 'voisins')),
       ...SERIES_PAYS_ILE.slice(0, -1).map((x) => idEpreuve(x, 'chrono', 'habitants')),
       ...SERIES_PAYS_ILE.slice(0, -1).map((x) => idEpreuve(x, 'chrono', 'superficies')),
@@ -710,11 +715,11 @@ describe('catalogue des épreuves et ouverture des capitales, des drapeaux et de
       idEpreuve('reunion'),
     ]);
     // Et les 4 du quiz (lot 4b), en dernier.
-    expect(epreuvesClassees()).toHaveLength(2 * 43 + 4);
+    expect(epreuvesClassees()).toHaveLength(2 * 50 + 4);
     // Mode par mode, puis sujet par sujet (§ 8.3).
-    expect(epreuvesClassees().slice(0, 43)).toEqual(epreuvesDuGeneral());
-    expect(epreuvesClassees().slice(43, 86).every((e) => modeEpreuve(e) === 'sansfaute')).toBe(true);
-    expect(epreuvesClassees().slice(86).every((e) => modeEpreuve(e) === 'quiz')).toBe(true);
+    expect(epreuvesClassees().slice(0, 50)).toEqual(epreuvesDuGeneral());
+    expect(epreuvesClassees().slice(50, 100).every((e) => modeEpreuve(e) === 'sansfaute')).toBe(true);
+    expect(epreuvesClassees().slice(100).every((e) => modeEpreuve(e) === 'quiz')).toBe(true);
   });
 
   it('tailleEpreuve : les questions de la série (les 100 %), celles du catalogue et de tailles(cle) des règles ; null hors du catalogue', () => {
@@ -732,14 +737,13 @@ describe('catalogue des épreuves et ouverture des capitales, des drapeaux et de
       expect(tailleEpreuve(e), e).toBeNull();
   });
 
-  it('BORNE_GENERAL : la somme des tailles des Chrono du général (2 335 = 390 + 24 + 390 + 390 + 311 + 390 + 390 + 50), celle de chronoValide des règles', () => {
+  it('BORNE_GENERAL : la somme des tailles des Chrono du général (2 667 = 390 + 24 + 390 + 390 + 332 + 311 + 390 + 390 + 50), celle de chronoValide des règles', () => {
     const somme = epreuvesDuGeneral().reduce((n, e) => n + (tailleAttendue(e.split(':')[1]!, e.split(':')[2]!) ?? NaN), 0);
-    expect(somme).toBe(2335);
+    expect(somme).toBe(2667);
     // Et la somme des tailles du catalogue (tailleEpreuve), sujet par sujet.
     expect(epreuvesDuGeneral().reduce((n, e) => n + (tailleEpreuve(e) ?? NaN), 0)).toBe(BORNE_GENERAL);
     expect(BORNE_GENERAL).toBe(somme);
-    // Les règles acceptent d'avance les Chrono des silhouettes (166 + 166), cachées ici (src/visibles.ts) : tests/silhouettes.test.ts.
-    expect(regles).toContain(`n == 0 ? d.questions <= ${BORNE_GENERAL + 332} :`);
+    expect(regles).toContain(`n == 0 ? d.questions <= ${BORNE_GENERAL} :`);
   });
 
   it('les tailles des règles (tailles(cle)) : celles du catalogue, par clé ; les capitales (D37 c) et les drapeaux celles des pays, sans l’île ; les mers leur série unique de 50 (§ 8.2)', () => {
@@ -755,7 +759,8 @@ describe('catalogue des épreuves et ouverture des capitales, des drapeaux et de
     expect(habitants).toEqual(attendu(['habitants']));
     expect(superficies).toEqual(attendu(['superficies']));
     for (const c of [capitales, drapeaux, habitants, superficies]) expect(c).toEqual({ Africa: 54, Asia: 48, Europe: 44, 'North America': 23, Oceania: 14, 'South America': 12, tous: 195 });
-    // Les silhouettes, prêtes avant d'être ouvertes (cachées ici : EPREUVES_SUJETS ne les a pas ; tests/silhouettes.test.ts).
+    // Les silhouettes (lot 1) : les pays sans les 29 micro-États.
+    expect(silhouettes).toEqual(Object.fromEntries(EPREUVES_SUJETS.filter((p) => p.sujet === 'silhouettes').map((p) => [p.serie, tailleAttendue('silhouettes', p.serie)])));
     expect(silhouettes).toEqual({ Africa: 49, Asia: 45, Europe: 38, 'North America': 16, Oceania: 6, 'South America': 12, tous: 166 });
     // Les voisins (lot 2) : les pays qui ont un voisin jouable, sans l'Océanie.
     expect(voisins).toEqual(Object.fromEntries(EPREUVES_SUJETS.filter((p) => p.sujet === 'voisins').map((p) => [p.serie, tailleAttendue('voisins', p.serie)])));

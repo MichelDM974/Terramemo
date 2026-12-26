@@ -118,18 +118,18 @@ describe('écran des classements', () => {
     expect(groupes('#classements-mes')).toEqual(['Chrono', 'Sans faute']);
     expect(sujets('#classements-mes')).toEqual(['Pays', 'Communes', 'Pays']);
     // Un petit tableau (choix du 12/11) : Rang · Score · Temps, chaque case sa valeur et son détail dessous. Le score en
-    // part de justes, tronquée : le général à une décimale sur 2 335 (les voisins, les habitants et les superficies compris) ; Sans faute sur la taille de la série.
-    const mille = (2335).toLocaleString('fr-FR');
+    // part de justes, tronquée : le général à une décimale sur 2 667 (les silhouettes, les voisins, les habitants et les superficies compris) ; Sans faute sur la taille de la série.
+    const mille = (2667).toLocaleString('fr-FR');
     const cases = (e: string) =>
       racine.querySelectorAll(`#classements-mes .essai-serie[data-epreuve="${e}"] .place-case`).map((c) => [c.querySelector('b')!.textContent, c.querySelector('small')?.textContent ?? null]);
-    expect(cases('general')).toEqual([['2e', 'sur 3'], ['3,8\u00a0%', `91/${mille}`], ['4\u00a0min\u00a016', null]]);
+    expect(cases('general')).toEqual([['2e', 'sur 3'], ['3,4\u00a0%', `91/${mille}`], ['4\u00a0min\u00a016', null]]);
     expect(cases(AFR)).toEqual([['1er', 'sur 1'], ['57\u00a0%', '31/54'], ['3\u00a0min\u00a005', null]]);
     expect(cases(ILE)).toEqual([['2e', 'sur 3'], ['87\u00a0%', '21/24'], ['58\u00a0s', null]]);
     expect(cases(SF_EUR)).toEqual([['1er', 'sur 1'], ['38\u00a0%', '17/44'], ['1\u00a0min\u00a002', null]]);
     // Le général dit ses justes en entier au survol ; chaque ligne se lit d'une phrase.
     expect(racine.querySelector('#classements-mes .essai-serie[data-epreuve="general"] .place-score')!.title).toBe(`91 justes sur ${mille}`);
     const lu = (e: string) => racine.querySelector(`#classements-mes .essai-serie[data-epreuve="${e}"]`)!.getAttribute('aria-label');
-    expect(lu('general')).toBe(`Général : 2e sur 3, 91 justes sur ${mille} · 3,8\u00a0%, 4\u00a0min\u00a016`);
+    expect(lu('general')).toBe(`Général : 2e sur 3, 91 justes sur ${mille} · 3,4\u00a0%, 4\u00a0min\u00a016`);
     expect(lu(AFR)).toBe('Afrique : 1er sur 1, 31/54 · 57\u00a0%, 3\u00a0min\u00a005');
     // L'en-tête des colonnes, sur la ligne du titre de chaque mode qui a des places (visuel seul).
     const tetes = racine.querySelectorAll('#classements-mes .places-tete');
@@ -147,7 +147,7 @@ describe('écran des classements', () => {
     expect(p.querySelector('#classements-autres')!.hidden).toBe(false);
     expect(lignes('#classements-autres')).toEqual(EPREUVES_CLASSEES.filter((e) => ![AFR, ILE, SF_EUR].includes(e)));
     expect(groupes('#classements-autres')).toEqual(['Chrono', 'Sans faute', 'Quiz général']);
-    expect(sujets('#classements-autres')).toEqual(['Pays', 'Capitales', 'Drapeaux', 'Voisins', 'Habitants', 'Superficies', 'Océans et mers', 'Pays', 'Capitales', 'Drapeaux', 'Voisins', 'Habitants', 'Superficies', 'Océans et mers', 'Communes']);
+    expect(sujets('#classements-autres')).toEqual(['Pays', 'Capitales', 'Drapeaux', 'Silhouettes', 'Voisins', 'Habitants', 'Superficies', 'Océans et mers', 'Pays', 'Capitales', 'Drapeaux', 'Silhouettes', 'Voisins', 'Habitants', 'Superficies', 'Océans et mers', 'Communes']);
     expect(plus.textContent).toBe(T.masquer_epreuves);
     // Toutes lues : « pas encore classé », et plus aucun bouton pour les chercher (ticket #38).
     expect(racine.querySelector(`#classements-autres .essai-serie[data-epreuve="${idEpreuve('Asia')}"]`)!.innerText).toContain(T.pas_classe);
@@ -199,7 +199,7 @@ describe('écran des classements', () => {
   it('les épreuves des capitales, des drapeaux et des mers sous « Capitales », « Drapeaux » et « Océans et mers », entre Pays et Communes ; la ligne des mers nomme sa série (« Océans et mers ») ; le quiz en dernier, son groupe à lui', async () => {
     const p = ouvrir();
     await attendre();
-    const parMode = ['Pays', 'Capitales', 'Drapeaux', 'Voisins', 'Habitants', 'Superficies', 'Océans et mers', 'Communes'];
+    const parMode = ['Pays', 'Capitales', 'Drapeaux', 'Silhouettes', 'Voisins', 'Habitants', 'Superficies', 'Océans et mers', 'Communes'];
     // Le quiz n'a pas de sujet (h4) : ses difficultés sous « Quiz général ».
     expect(sujets('#classements-mes')).toEqual([...parMode, ...parMode]);
     expect(groupes('#classements-mes')).toEqual(['Chrono', 'Sans faute', 'Quiz général']);
