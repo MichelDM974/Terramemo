@@ -1456,6 +1456,24 @@ python3 .claude/skills/run-terramemo/outils/direct.py     # deux chromium jouent
 Règles en ligne : `npx firebase deploy --only database`, **avant** le site
 quand la vue en dépend.
 
+**Amis (#9, lot 4)** : `src/amis/` (`reseau.ts` les gestes, l'écoute et le
+bilan ; `suivi.ts` la présence ; `rest.ts` sans SDK : ouverture, suppression,
+export ; `service.ts` le compte), vue `src/vues/amis.ts` (`#amis`, 👥). Tout est
+sur Realtime Database, dont les règles ne savent pas lire Firestore : le pseudo
+d'une demande est confronté à `pseudos/` par l'appli (`verifie`). Une connexion
+par compte **qui a un ami** et au premier plan (100 sur Spark, parties
+comprises) ; les autres lisent leurs demandes par REST, à l'ouverture puis au
+retour au premier plan (5 min). `tenir()` (`src/direct/reseau.ts`) partage la
+connexion avec la partie en direct : le dernier qui lâche la coupe.
+
+```bash
+npx firebase emulators:start --only auth,firestore,database --project terramemo-geo   # en arrière-plan, avec vite sur 8070
+python3 .claude/skills/run-terramemo/outils/amis.py   # deux comptes : demande, présence, bilan, suppression (~15 s)
+```
+
+Au tout premier passage, Vite recharge la page en préparant `firebase/database` :
+un échec à ce moment-là se relance.
+
 **Comptes (J1b, lot 1)** : `src/sync/comptes.ts` (création, lien de
 l'anonyme, connexion, oubli, mot de passe, session perdue), vue
 `src/vues/compte.ts` chargée à la demande (⚙ › Compte, `#compte`), visible
@@ -2077,13 +2095,14 @@ quoi il travaille.
 
 ```bash
 npm run admin -- --aide
-npm run admin -- tournee                    # à blanc : demandes, tombes, orphelins, pseudos, reperes, effectifs, salles, relevé
+npm run admin -- tournee                    # à blanc : demandes, tombes, orphelins, pseudos, reperes, effectifs, salles, amis, relevé
 npm run admin -- tournee --trimestrielle    # … et les comptes inactifs
 npm run admin -- demandes                   # puis, après lecture : demandes --appliquer --attendu <empreinte>
 npm run admin -- reperes                    # places complétées de cle et periode (sinon invisibles au 🏆)
 npm run admin -- effectifs                  # joueurs classés recomptés (après demandes appliquée)
 npm run admin -- pseudos                    # doublons de pseudo entre comptes, réservations (#9)
 npm run admin -- salles                     # parties en direct de plus d'un jour, laissées par une appli fermée
+npm run admin -- amis                       # amis, blocages, bilans, présence laissés par un compte parti
 npm run admin -- bareme                     # une fois (12/11), après les règles du barème 2 : voir « Commandes »
 npm run test:admin                          # tests aux émulateurs (8062, 8063 et 8064 libres), aussi en CI
 ```
@@ -2175,6 +2194,11 @@ Firebase les supprime 30 jours après leur création) :
   créées il y a plus d'un jour, effacées avec les noms et réponses qu'elles
   portent (la politique promet 30 jours). Aux émulateurs, demande aussi
   `FIREBASE_DATABASE_EMULATOR_HOST` (sinon elle le dit et ne lit rien) ;
+- `amis` (#9) : ce que laisse dans Realtime Database un compte absent
+  d'Auth, à pierre tombale, ou bloqué sans profil : son pseudo chez qui l'a
+  bloqué ou refusé (l'appli ne peut pas l'effacer, la politique promet
+  30 jours), tout le reste si l'appli d'avant les amis l'a supprimé. Après
+  `tombes`, `inactifs` et `abus` ; mêmes émulateurs que `salles` ;
 - `bareme` (une fois, décision « Barème et classements » du 12/11/2026,
   #30 ; pas dans la tournée) : chaque place du barème 1 (`bareme` 1 ou
   absent : ~1 000 points par juste) des classements de **toujours** et de
@@ -2193,7 +2217,7 @@ Firebase les supprime 30 jours après leur création) :
 **Tournée** :
 - **mensuelle** (la politique promet 30 jours au plus pour les demandes) :
   `tournee` à blanc, lire, puis `demandes`, `tombes`, `orphelins`, `pseudos`,
-  `reperes`, `effectifs` (après `demandes`, qui retire des places) et `salles`, chacune
+  `reperes`, `effectifs` (après `demandes`, qui retire des places), `salles` et `amis`, chacune
   `--appliquer --attendu <son empreinte>` (la tournée donne celle de chaque
   tâche, la même que la commande seule) ; **2 h après au moins, le même
   jour**, `tombes` encore (à blanc, puis `--appliquer --attendu`) : il
