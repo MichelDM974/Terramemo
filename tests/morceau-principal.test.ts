@@ -81,4 +81,10 @@ describe('le morceau principal', () => {
     const credits = ['src/vues/credits.ts', 'src/vues/textes-credits.ts', 'src/vues/textes-credits.fr.json', 'package.json'];
     expect(credits.filter((f) => vus.has(f))).toEqual([]);
   });
+
+  it('ne porte pas la partie en direct (#9), ni sa salle, ni ses textes : un morceau chargé à la demande (main.ts, vueALaDemande)', () => {
+    const direct = ['src/vues/direct.ts', 'src/direct/reseau.ts', 'src/direct/salle.ts', 'src/direct/choix.ts', 'src/vues/textes-direct.ts', 'src/vues/textes-direct.fr.json'];
+    expect(direct.filter((f) => !existsSync(f))).toEqual([]);
+    expect(direct.filter((f) => vus.has(f))).toEqual([]);
+  });
 });

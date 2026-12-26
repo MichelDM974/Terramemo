@@ -376,6 +376,12 @@ export function creerAccueil(o: OptionsAccueil): Accueil {
     focaliser(o.entete?.querySelector<HTMLElement>('#jouer-btn'));
   }
 
+  /**
+   * Les vues qui s'ouvrent sans que l'on ait choisi : Confidentialité, et une partie en direct (décision
+   * « Multijoueur » : qui ouvre un lien de partie y entre sans se connecter). Le panneau s'efface, puis revient ailleurs.
+   */
+  const libre = (nom: string): boolean => nom === 'confidentialite' || nom === 'direct';
+
   /** Le panneau d'une session perdue est-il dû (sue, pas encore montré, panneau fermé) ? */
   const perdueDuePanneau = (): boolean => etat === 'ferme' && perdueDue && !perdueVue && o.etatCompte() === 'perdue';
   /** Le panneau d'une session perdue peut-il venir sur cette vue ? Ni pendant une partie, ni sur Compte (qui le montre) ni Confidentialité. */
@@ -421,8 +427,8 @@ export function creerAccueil(o: OptionsAccueil): Accueil {
     },
     retient(nom) {
       if (perdueSurVue(nom)) ouvrir(false, 'perdue');
-      else if (etat === 'ferme' && nom !== 'compte' && nom !== 'confidentialite' && choixCourant() === null && o.etatCompte() === 'invite') ouvrir(false);
-      return (etat === 'ouvert' || etat === 'attente') && nom !== 'confidentialite';
+      else if (etat === 'ferme' && nom !== 'compte' && !libre(nom) && choixCourant() === null && o.etatCompte() === 'invite') ouvrir(false);
+      return (etat === 'ouvert' || etat === 'attente') && !libre(nom);
     },
     retour() {
       if (etat !== 'ouvert' || !section || suspendu) return null;
@@ -431,7 +437,7 @@ export function creerAccueil(o: OptionsAccueil): Accueil {
     suivre(vue) {
       vueCourante = vue;
       if (etat !== 'ouvert' || !section) return;
-      const s = vue === 'confidentialite';
+      const s = libre(vue);
       if (s === suspendu) return;
       suspendu = s;
       section.hidden = s;

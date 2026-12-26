@@ -63,6 +63,7 @@ describe.skipIf(!hote)('règles des salles en direct (émulateur)', () => {
       await ecrire('ana', S, salle());
       await ecrire('bob', `${S}/joueurs/bob`, joueur('Bob'));
       await assertFails(ecrire('bob', `${S}/hote`, 'bob'));
+      await assertFails(ecrire('ana', `${S}/hote`, 'cleo'));
       await ecrire('ana', `${S}/joueurs/ana/la`, false);
       await assertFails(ecrire('cleo', `${S}/hote`, 'cleo'));
       await assertFails(ecrire('bob', `${S}/hote`, 'ana'));

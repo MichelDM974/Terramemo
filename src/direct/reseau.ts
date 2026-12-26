@@ -56,6 +56,8 @@ export interface Connexion {
   /** L'hôte lance une manche : les questions tirées, ceux qui sont là. */
   lancer(questions: readonly Question[]): Promise<void>;
   repondre(i: number, r: Reponse): Promise<void>;
+  /** Devenir l'hôte d'une salle dont l'hôte n'est plus là. */
+  prendreLaMain(): Promise<void>;
   /** Retour au salon après une partie (l'hôte). */
   salon(): Promise<void>;
   /** Quitte la salle, et l'efface si l'on y était seul. */
@@ -105,7 +107,9 @@ export async function entrer(s: ServiceDirect, code: string, nom: string, o: Opt
   /** Si c'est à cet appareil de mener : la relève d'un hôte parti, puis le prochain geste à son heure. */
   function mener(): void {
     clearTimeout(minuterie);
-    if (fini || !etat || !connecte || hoteAttendu(etat) !== uid) return;
+    // Au salon, pas de relève d'office : un hôte parti envoyer le lien par WhatsApp est coupé, et le premier arrivé lui
+    // prendrait sa salle (prendreLaMain, sur demande). En partie, la suite ne peut pas l'attendre.
+    if (fini || etat?.etat !== 'partie' || !connecte || hoteAttendu(etat) !== uid) return;
     const rate = (e: unknown) => console.warn('Direct : geste de l’hôte refusé :', e);
     if (etat.hote !== uid) return void sdk.set(vers('hote'), uid).catch(rate);
     const questions = o.questions();
@@ -160,8 +164,10 @@ export async function entrer(s: ServiceDirect, code: string, nom: string, o: Opt
       if (e.hote !== uid) await sdk.set(vers('hote'), uid);
       return sdk.remove(sdk.ref(db, racine));
     }
-    // En pleine partie, ou hôte : la ligne reste (ses points au podium, la relève), marquée absente.
-    if (e.etat !== 'salon' || e.hote === uid) return sdk.set(vers(`joueurs/${uid}/la`), false);
+    // L'hôte cède sa place au plus ancien des autres.
+    if (e.hote === uid) await sdk.set(vers('hote'), autres[0]);
+    // Hors du salon, la ligne reste (ses points au podium), marquée absente.
+    if (e.etat !== 'salon') return sdk.set(vers(`joueurs/${uid}/la`), false);
     return sdk.remove(moi);
   }
 
@@ -191,6 +197,7 @@ export async function entrer(s: ServiceDirect, code: string, nom: string, o: Opt
         reponses: null,
       }),
     repondre: (i, r) => sdk.set(vers(`reponses/${cleQuestion(i)}/${uid}`), { juste: r.juste, temps_ms: Math.round(r.temps_ms), ...(r.choisi === null ? {} : { choisi: r.choisi }) }),
+    prendreLaMain: () => sdk.set(vers('hote'), uid),
     salon: () => sdk.set(vers('etat'), 'salon'),
     quitter,
   };

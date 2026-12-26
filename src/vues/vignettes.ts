@@ -327,6 +327,8 @@ const ICONES: Record<string, string> = {
   // Les Habitants (étude J4 § 7.2) : deux personnes ; les Superficies : un carré et ses deux côtés mesurés.
   habitants: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 20v-1.5A4.5 4.5 0 0 1 8 14h2a4.5 4.5 0 0 1 4.5 4.5V20M16 5.3a3 3 0 0 1 0 5.4M18 14.2a4.5 4.5 0 0 1 2.5 4.3V20',
   superficies: 'M8 8h12v12H8zM4 8v12M3 9l1-1 1 1M3 19l1 1 1-1M8 4h12M9 3 8 4l1 1M19 3l1 1-1 1',
+  // Une partie en direct (#9) : deux joueurs côte à côte.
+  direct: 'M8.5 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c.3-3 2.6-5 5.5-5s5.200 2 5.500 5M16 11a2.600 2.600 0 1 0-1.200-4.900M16.500 14c2.500.2 4.200 2 4.500 5',
   // Le quiz général (étude J2 § 7.1) : un point d'interrogation dans une bulle ; ses difficultés, une à quatre barres montantes.
   quiz: 'M12 20.5a8.5 8.5 0 1 0-7.6-4.7L3.5 20.5l4.7-.9a8.5 8.5 0 0 0 3.8.9zM9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.6h.01',
   ...barres(),

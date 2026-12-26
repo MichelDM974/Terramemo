@@ -74,6 +74,21 @@ describe.skipIf(!hote)('partie en direct (émulateur)', () => {
       await bob.c.quitter();
     }, 40_000);
 
+    it.concurrent('au salon, un hôte coupé garde sa salle ; on peut la prendre sur demande ; un hôte qui part la cède', async ({ expect }) => {
+      const code = await creerSalle({ sdk, db: db('ana'), uid: 'ana' }, CHOIX_DEFAUT, 'Ana');
+      const ana = await appareil('ana', code, 'Ana');
+      const bob = await appareil('bob', code, 'Bob');
+      const cleo = await appareil('cleo', code, 'Cléo');
+      sdk.goOffline(ana.s.db);
+      await quand(() => bob.etat()?.joueurs.ana?.la === false);
+      expect(bob.etat().hote).toBe('ana');
+      await bob.c.prendreLaMain();
+      await quand(() => cleo.etat().hote === 'bob');
+      await bob.c.quitter();
+      await quand(() => cleo.etat().hote === 'cleo' && !cleo.etat().joueurs.bob);
+      await cleo.c.quitter();
+    }, 20_000);
+
     it.concurrent('salle inconnue ou pleine : refusée, avec sa raison', async ({ expect }) => {
       await expect(appareil('bob', 'BBBBBBBB', 'Bob')).rejects.toMatchObject({ raison: 'introuvable' });
       const code = await creerSalle({ sdk, db: db('ana'), uid: 'ana' }, CHOIX_DEFAUT, 'Ana');

@@ -3,6 +3,8 @@
     ".read": false,
     ".write": false,
     "salles": {
+      // L'outil du propriétaire cherche les salles abandonnées par leur âge (scripts/admin/, salles).
+      ".indexOn": ["cree"],
       "$code": {
         // Qui a le code lit la salle ; personne n'énumère les salles.
         ".read": "auth != null",
@@ -12,8 +14,8 @@
         "v": { ".validate": "newData.isNumber()" },
         "cree": { ".validate": "newData.val() === now" },
         "hote": {
-          // La relève : un joueur présent prend la place d'un hôte déconnecté.
-          ".write": "auth != null && data.exists() && newData.val() === auth.uid && data.parent().child('joueurs').child(auth.uid).child('la').val() === true && data.parent().child('joueurs').child(data.val()).child('la').val() !== true",
+          // La relève : un joueur présent prend la place d'un hôte déconnecté ; l'hôte peut céder la sienne à un présent.
+          ".write": "auth != null && data.exists() && newData.exists() && ((data.val() === auth.uid && data.parent().child('joueurs').child(newData.val()).child('la').val() === true) || (newData.val() === auth.uid && data.parent().child('joueurs').child(auth.uid).child('la').val() === true && data.parent().child('joueurs').child(data.val()).child('la').val() !== true))",
           ".validate": "newData.isString() && newData.parent().child('joueurs').child(newData.val()).exists()"
         },
         "etat": {

@@ -164,6 +164,8 @@ export interface OptionsJouer {
   canoniser(adresse: string): void;
   /** La Révision du jour ; sans elle, pas de ligne. */
   revision?: RevisionJouer;
+  /** Une partie en direct (#9) ; sans elle, pas de bouton. */
+  direct?(): void;
   /** Le quiz général ; sans lui, ses difficultés ne lancent rien. */
   quiz?: QuizJouer;
 }
@@ -343,14 +345,18 @@ export function vueJouer(ctx: ContexteVue, arbre: Arbre, o: OptionsJouer): VueJo
       });
       return marque(b, id);
     };
-    if (n.type === 'racine')
+    if (n.type === 'racine') {
+      const direct = o.direct && bouton({ 'data-racine': 'direct', class: 'jouer-tuile jouer-branche jouer-large' }, textes.direct.nom, textes.direct.detail, '', '', icone('direct'));
+      direct?.addEventListener('click', () => o.direct?.());
       return [
         grille([
           // Le quiz en tête, pleine largeur (étude J2 § 7.1) ; Entraînement et Classé dessous, inchangés (le pilote compte data-branche).
           choisir(bouton({ 'data-racine': QUIZ, class: 'jouer-tuile jouer-branche jouer-large' }, nomQuiz(), textes.quiz.detail, '', '', icone('quiz')), QUIZ),
           ...BRANCHES.map((br) => choisir(bouton({ 'data-branche': br, class: 'jouer-tuile jouer-branche' }, nomBranche(br), J.branches[br].detail, '', '', icone(br)), br)),
+          ...(direct ? [direct] : []),
         ]),
       ];
+    }
     if (n.type === 'quiz') {
       // Les quatre difficultés : une ligne chacune, son record à droite ; toucher une ligne lance la partie.
       const records = lireRecords(stockage());

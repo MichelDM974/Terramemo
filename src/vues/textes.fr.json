@@ -747,6 +747,14 @@
     "expire_qcm": "Temps écoulé · bonne réponse : {cible}",
     "autre_difficulte": "Autre difficulté"
   },
+  "direct": {
+    "nom": "En direct",
+    "detail": "À plusieurs, la même question au même moment",
+    "chargement": "Chargement…",
+    "echec": "La partie en direct demande une connexion à Internet.",
+    "reessayer": "Réessayer",
+    "retour": "Retour"
+  },
   "capitales": {
     "roles": {
       "officielle": "capitale",

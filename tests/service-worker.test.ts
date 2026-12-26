@@ -521,7 +521,10 @@ describe('service worker : le sw.js d’un vrai build', () => {
     expect(m.empreintes['/sw.js']).toBeUndefined();
     const script = /<script type="module" crossorigin src="([^"]+)"/.exec(index.toString())![1]!;
     expect(m.prechargees).toEqual(expect.arrayContaining(['/', script, '/geo/monde.topo.json', '/geo/pays.json', '/geo/contestees.json', '/geo/noms.fr.json', '/geo/monde-leger.topo.json', '/vendor/inter/InterVariable.woff2']));
-    expect(m.prechargees.filter((c) => /drapeaux|capitales|reunion|mers|worker/.test(c))).toEqual([]);
+    // src/sync/drapeaux.ts (les options de la synchro, un morceau de code) porte le même nom qu'une image de drapeau.
+    expect(m.prechargees.filter((c) => /drapeaux|capitales|reunion|mers|worker/.test(c) && !/^\/assets\/drapeaux-[\w-]+\.js$/.test(c))).toEqual([]);
+    // La partie en direct (#9) et le SDK de sa base : rien avant qu'on l'ouvre.
+    expect(m.prechargees.filter((c) => /direct/.test(c))).toEqual([]);
     // Les Crédits, chargés à la demande, pré-chargés quand même (lisibles hors ligne), sans rien d'autre que le morceau principal.
     const credits = m.prechargees.filter((c) => /^\/assets\/credits-/.test(c));
     expect(credits).toHaveLength(1);

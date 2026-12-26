@@ -85,7 +85,7 @@ export const LIBELLE_STATUT: Record<Statut, string> = {
  * (barrePartieVisible, ficheAutorisee de main.ts) : elles donneraient la
  * réponse. Un sixième mode s'ajoute ici et dans la règle, ou le test échoue.
  */
-export const BARRES_PARTIE = ['barre-essai', 'barre-nommer', 'barre-chrono', 'barre-quiz', 'barre-retournee'] as const;
+export const BARRES_PARTIE = ['barre-essai', 'barre-nommer', 'barre-chrono', 'barre-quiz', 'barre-direct', 'barre-retournee'] as const;
 
 /** Une barre de BARRES_PARTIE est-elle affichée dans ce document ? */
 export function barrePartieVisible(doc: Pick<Document, 'getElementById'> = document): boolean {

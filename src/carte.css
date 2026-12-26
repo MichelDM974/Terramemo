@@ -494,7 +494,7 @@ body[data-vue="saisie"] .legende-memoire, body[data-vue="compte"] .legende-memoi
    réponse, s'efface ; l'en-tête garde sa place. Les barres citées sont
    exactement BARRES_PARTIE (src/vues/commun.ts), dans son ordre :
    tests/fiche-partie.test.ts le vérifie (fiche d'un lieu, #34, § 4.8). */
-body:has(#barre-essai:not([hidden]), #barre-nommer:not([hidden]), #barre-chrono:not([hidden]), #barre-quiz:not([hidden]), #barre-retournee:not([hidden])) .recherche { visibility: hidden; }
+body:has(#barre-essai:not([hidden]), #barre-nommer:not([hidden]), #barre-chrono:not([hidden]), #barre-quiz:not([hidden]), #barre-direct:not([hidden]), #barre-retournee:not([hidden])) .recherche { visibility: hidden; }
 
 /* Séance (J1a) : la ligne discrète après une réponse (« Revient dans 3 j »),
    neutre dans la rétroaction verte ou rouge ; la carte retournée (« Quel est
@@ -1440,3 +1440,42 @@ body[data-vue="compte"] .panneau-mesures { display: none; }
   background: var(--panel-2);
   color: var(--text);
 }
+
+/* Partie en direct (#9, src/vues/direct.ts) : le salon, la ligne des joueurs pendant la partie, le podium. */
+.direct-panneau h3 { margin: 14px 0 4px; font-size: 0.92rem; font-weight: 600; }
+.direct-champ { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; min-width: 0; }
+.direct-champ label { color: var(--muted); font-size: 0.82rem; }
+.direct-champ input, .direct-champ select { width: 100%; min-width: 0; margin: 0; min-height: 44px; }
+.direct-champ .hint { margin: 0; color: var(--danger); }
+.direct-choix { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.direct-ou { margin: 18px 0 6px; }
+.direct-rejoindre { display: flex; gap: 8px; }
+.direct-rejoindre input { flex: 1; min-width: 0; margin: 0; min-height: 44px; }
+.direct-avis { margin: 8px 0 0; overflow-wrap: anywhere; }
+.direct-joueurs, .direct-podium { list-style: none; margin: 0; padding: 0; }
+/* Sous le titre et sa « × » flottante, sur toute la largeur. */
+.direct-podium { clear: both; padding-top: 8px; }
+.direct-panneau > h2 { margin-bottom: 10px; }
+.direct-panneau > .direct-bas + .essai-actions { margin-top: 12px; }
+.direct-panneau > .essai-actions button { min-height: 44px; }
+.direct-joueur, .direct-podium li { display: flex; align-items: baseline; gap: 10px; padding: 8px 6px; border-radius: 6px; }
+.direct-joueur + .direct-joueur, .direct-podium li + li { border-top: 1px solid var(--border); }
+.direct-joueur .hint { margin: 0; }
+.direct-joueur.absent { opacity: 0.55; }
+.direct-joueur-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.direct-resume { margin: 12px 0 0; font-size: 0.92rem; }
+.direct-bas { margin-top: 14px; }
+.direct-bas button { min-height: 44px; }
+.direct-podium .direct-joueur-nom { flex: 1; }
+.direct-podium li.moi { background: var(--accent-soft); font-weight: 600; }
+.direct-podium .rang { width: 1.4em; color: var(--muted); }
+.direct-score { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Les joueurs pendant la partie : au plus deux lignes à huit, le nom coupé avant le score. */
+.direct-suivi { display: flex; flex-wrap: wrap; gap: 6px; }
+.direct-pion { display: inline-flex; gap: 6px; max-width: 9em; padding: 2px 8px; border: 1px solid var(--border-2); border-radius: 12px; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.direct-pion.moi { color: var(--text); }
+.direct-pion.repondu { background: var(--panel-2); color: var(--text); }
+.direct-pion.juste { border-color: var(--good); color: var(--good); }
+.direct-pion.faux { border-color: var(--danger); color: var(--danger); }
+.direct-pion.absent { opacity: 0.5; }
+#barre-direct .nommer-choix.choisi:not(.juste):not(.faux) { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }

@@ -69,5 +69,7 @@ export function vueALaDemande(ctx: ContexteVue, id: string, t: TextesALaDemande,
       attente.hidden = true;
       ctx.carte.masquer(false);
     },
+    // Une vue qui se joue sur la carte (une partie en direct).
+    toucher: (x, y, ev) => vue?.toucher?.(x, y, ev),
   };
 }

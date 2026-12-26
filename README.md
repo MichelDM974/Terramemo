@@ -92,6 +92,9 @@ l'oublier, jusqu'à tenir des mois.
   encore en essai. Le compte anonyme ne sert qu'à publier ses scores au
   classement ; les règles Firestore (classements, comptes) sont testées
   sur l'émulateur.
+- Partie en direct de 2 à 8 joueurs, au pas, par un lien : Firebase
+  Realtime Database, sans serveur (l'appli de l'hôte fait avancer la
+  partie) ; ses règles (`database.rules.json`) sont testées sur l'émulateur.
 - Données libres préparées par un script reproductible : frontières de
   Natural Earth (domaine public), noms du référentiel Unicode CLDR,
   capitales et populations de Wikidata (CC0), drapeaux de flag-icons (MIT).
@@ -109,6 +112,7 @@ src/
   journal/    journal des réponses sur l'appareil (IndexedDB)
   quiz/       génération des questions du quiz général
   epreuve/    épreuves chronométrées, barème, classements
+  direct/     partie en direct : tirage, état de la salle, réseau
   sync/       comptes Firebase, envoi des séances, suppression du compte
   vues/       écrans de l'appli (accueil, Jouer, compte, crédits…)
   sw/         service worker du site (hors ligne)
@@ -131,6 +135,7 @@ npm ci               # dépendances, versions figées (package-lock.json)
 npm run dev          # site en développement sur http://localhost:8060
 npm test             # tests (Vitest), aussi lancés par la CI à chaque push
 npm run test:regles  # règles Firestore sur l'émulateur (JDK 21), aussi en CI
+npm run test:direct  # partie en direct : règles et réseau sur l'émulateur, aussi en CI
 npm run typecheck    # vérification des types (TypeScript)
 npm run build        # site statique dans dist/ (servi par Firebase Hosting)
 ```
@@ -138,7 +143,8 @@ npm run build        # site statique dans dist/ (servi par Firebase Hosting)
 - **Déploiement** (projet Firebase `terramemo-geo`) : depuis le PC, juste
   après le commit, sur un arbre propre, `npm run build` puis
   `npx firebase deploy --only hosting` ; `--only firestore` après un
-  changement de `firestore.rules` ou des index. La vérification sur le
+  changement de `firestore.rules` ou des index, `--only database` après
+  un changement de `database.rules.json`. La vérification sur le
   site en ligne et le reste de la procédure sont dans le skill
   `run-terramemo` (`.claude/skills/run-terramemo/SKILL.md`).
 

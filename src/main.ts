@@ -127,6 +127,7 @@ const COMPTES = comptesVisibles(params);
 const TEXTES_COMPTE = textes.compte;
 /** Les textes de l'attente de l'écran Crédits (chargé à la demande) : `textes` est masqué plus bas par les fichiers lus de la carte. */
 const TEXTES_CREDITS = textes.credits;
+const TEXTES_DIRECT = textes.direct;
 const pRendu = params.get('rendu');
 const rendu: Rendu = pRendu === 'g' || pRendu === 'css' || pRendu === 'canvas' || pRendu === 'webgl' ? pRendu : RENDU_DEFAUT;
 const pProj = params.get('projection');
@@ -322,9 +323,9 @@ function poserLignes(): void {
 // classements (🏆), la Saisie et les Crédits (⚙). Historique,
 // redirections et « × » : src/navigation.ts. ---
 
-type NomVue = 'carte' | 'jouer' | 'toucher' | 'chrono' | 'quiz' | 'classement' | 'saisie' | 'credits' | 'confidentialite' | 'compte';
+type NomVue = 'carte' | 'jouer' | 'toucher' | 'chrono' | 'quiz' | 'direct' | 'classement' | 'saisie' | 'credits' | 'confidentialite' | 'compte';
 /** #compte n'existe que si les comptes se montrent : sinon l'adresse mène à l'accueil. */
-const VUES: NomVue[] = ['carte', 'jouer', 'toucher', 'chrono', 'quiz', 'classement', 'saisie', 'credits', 'confidentialite', ...(COMPTES ? (['compte'] as const) : [])];
+const VUES: NomVue[] = ['carte', 'jouer', 'toucher', 'chrono', 'quiz', 'direct', 'classement', 'saisie', 'credits', 'confidentialite', ...(COMPTES ? (['compte'] as const) : [])];
 /** Vues de passage : leur « Retour » ramène à la vue d'avant (leur « × », à la carte). */
 const PASSAGE: NomVue[] = ['jouer', 'classement', 'credits', 'confidentialite', 'compte'];
 const vues = new Map<string, Vue>();
@@ -365,7 +366,7 @@ const accueil: Accueil | null = COMPTES
       rendre: () => nav.router(),
       etatCompte: etatCompteConnu,
       sansCompte: async () => lesComptes(await chargerComptes()).continuerSansCompte(),
-      parties: ['toucher', 'chrono', 'quiz'] satisfies NomVue[],
+      parties: ['toucher', 'chrono', 'quiz', 'direct'] satisfies NomVue[],
     })
   : null;
 
@@ -893,12 +894,25 @@ async function demarrer(): Promise<void> {
       quiz.lancer(d);
     },
   };
-  jouer = vueJouer(ctx, arbre, { lancer, fermer: versCarte, pousser: nav.pousser, remonter: nav.remonter, canoniser: nav.canoniser, revision, quiz: quizJouer });
+  jouer = vueJouer(ctx, arbre, { lancer, fermer: versCarte, pousser: nav.pousser, remonter: nav.remonter, canoniser: nav.canoniser, revision, quiz: quizJouer, direct: () => nav.pousser('direct') });
   vues.set('carte', explorer);
   vues.set('jouer', jouer);
   vues.set('toucher', essai);
   vues.set('chrono', epreuve);
   vues.set('quiz', quiz);
+  // Une partie en direct (#9) : sa vue et le SDK temps réel, des morceaux chargés à la première ouverture.
+  const TD = TEXTES_DIRECT;
+  vues.set(
+    'direct',
+    vueALaDemande(
+      ctx,
+      'direct',
+      { titre: TD.nom, chargement: TD.chargement, echec: TD.echec, reessayer: TD.reessayer, retour: TD.retour },
+      () => import('./vues/direct').then(({ vueDirect }) => vueDirect(ctx, { versCarte, canoniser: nav.canoniser })),
+      retour,
+      versCarte,
+    ),
+  );
   vues.set('classement', vueGeneral(ctx, { retour, versCarte }));
   vues.set('saisie', vueSaisie(ctx, { versCarte }));
   // Crédits : un morceau chargé à la demande, ses textes avec lui (textes-credits.fr.json) ; rien au premier affichage.
