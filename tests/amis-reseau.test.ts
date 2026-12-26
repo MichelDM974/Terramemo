@@ -8,7 +8,8 @@ import { initializeTestEnvironment, type RulesTestEnvironment, type TokenOptions
 import * as sdk from 'firebase/database';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { accepter, bloquer, demander, ecouterAmis, noterBilans, refuser, retirer, type EtatAmis, type ServiceAmis } from '../src/amis/reseau';
-import { effacerAmis, exporterAmis, relever, type AccesRest } from '../src/amis/rest';
+import { annulerInvitations, ecouterInvitees, inviter, inviterPseudo, reglerAmisSeulement, type Invitation } from '../src/amis/invitations';
+import { ecarterRest, effacerAmis, exporterAmis, relever, salleOuverte, type AccesRest } from '../src/amis/rest';
 import { creerSuivi } from '../src/amis/suivi';
 
 const hote = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
@@ -71,10 +72,10 @@ describe.skipIf(!hote)('amis (émulateur)', () => {
     expect((await demander(a.s, b.pseudo.toUpperCase())).resultat).toBe('envoyee');
     await quand(() => b.etat()?.demandes.length === 1 && a.etat()?.envoyees.length === 1);
     expect(b.etat().demandes).toEqual([{ uid: a.uid, nom: a.pseudo, verifie: true }]);
-    expect(await relever(b.acces)).toEqual({ amis: 0, demandes: 1 });
+    expect(await relever(b.acces)).toEqual({ amis: 0, demandes: 1, invitations: {} });
     await accepter(b.s, a.uid);
     await quand(() => a.etat().amis.length === 1 && b.etat().amis.length === 1);
-    expect(a.etat()).toEqual({ amis: [{ uid: b.uid, nom: b.pseudo, enLigne: false, bilan: { moi: 0, lui: 0 } }], demandes: [], envoyees: [], bloques: [] });
+    expect(a.etat()).toEqual({ amis: [{ uid: b.uid, nom: b.pseudo, enLigne: false, bilan: { moi: 0, lui: 0 } }], demandes: [], envoyees: [], bloques: [], invitations: [], amisSeulement: false });
     expect((await demander(a.s, b.pseudo)).resultat).toBe('deja');
     await retirer(a.s, b.uid);
     await quand(() => a.etat().amis.length === 0 && b.etat().amis.length === 0);
@@ -108,7 +109,7 @@ describe.skipIf(!hote)('amis (émulateur)', () => {
     await quand(() => b.etat().bloques.length === 1 && b.etat().demandes.length === 0);
     expect((await demander(a.s, b.pseudo)).resultat).toBe('envoyee');
     expect(a.etat().envoyees).toHaveLength(1);
-    expect(await relever(b.acces)).toEqual({ amis: 0, demandes: 0 });
+    expect(await relever(b.acces)).toEqual({ amis: 0, demandes: 0, invitations: {} });
     expect((await demander(b.s, a.pseudo)).resultat).toBe('bloque');
   });
 
@@ -116,7 +117,7 @@ describe.skipIf(!hote)('amis (émulateur)', () => {
     const { a, b } = await amis();
     const demandes: number[] = [];
     const service = vi.fn(async () => ({ ...b.s, db: env.authenticatedContext(b.uid, COMPTE).database() as unknown as sdk.Database }));
-    const suivi = creerSuivi({ relever: () => relever(b.acces), service, surDemandes: (x) => demandes.push(x), visible: () => true });
+    const suivi = creerSuivi({ relever: () => relever(b.acces), service, confirmer: async () => true, surInvitations: () => {}, surDemandes: (x) => demandes.push(x), visible: () => true });
     await suivi.suivre();
     await quand(() => a.etat().amis[0]!.enLigne);
     await suivi.arreter();
@@ -127,8 +128,10 @@ describe.skipIf(!hote)('amis (émulateur)', () => {
     await quand(() => !a.etat().amis[0]!.enLigne);
     const seul = compte('Seul');
     const jamais = vi.fn(async () => seul.s);
-    await creerSuivi({ relever: () => relever(seul.acces), service: jamais, surDemandes: () => {}, visible: () => true }).suivre();
+    const s = creerSuivi({ relever: () => relever(seul.acces), service: jamais, confirmer: async () => true, surInvitations: () => {}, surDemandes: () => {}, visible: () => true });
+    await s.suivre();
     expect(jamais).not.toHaveBeenCalled();
+    await s.arreter();
   });
 
   it.concurrent('bilan : un point par partie, même noté par les deux ; l’égalité et l’inconnu ne comptent pas ; effacé avec l’amitié', async () => {
@@ -157,6 +160,62 @@ describe.skipIf(!hote)('amis (émulateur)', () => {
     expect(await toutLire()).not.toContain('"fin":3000,"salle"');
   });
 
+  const salle = (code: string, ...uids: string[]) => poser({ [`salles/${code}`]: { etat: 'salon', joueurs: Object.fromEntries(uids.map((u) => [u, { nom: 'x', arrive: 1, la: true }])) } });
+
+  it.concurrent('inviter un inconnu par pseudo : lue avec ou sans connexion ; annulée à la sortie de la salle ; un faux pseudo ne se montre pas', async () => {
+    const S = 'JKMNPQRS';
+    const a = compte('Ana');
+    const b = compte('Bob');
+    await salle(S, a.uid);
+    expect((await inviterPseudo(a.s, S, 'Personne')).resultat).toBe('inconnu');
+    expect((await inviterPseudo(a.s, S, a.pseudo)).resultat).toBe('soi');
+    let envoyees: Invitation[] = [];
+    const arreter = ecouterInvitees(a.s, S, (x) => (envoyees = x), (e) => a.erreurs.push(e));
+    expect(await inviterPseudo(a.s, S, b.pseudo.toUpperCase())).toEqual({ resultat: 'envoyee', nom: b.pseudo });
+    await quand(() => b.etat()?.invitations.length === 1 && envoyees.length === 1);
+    expect(b.etat().invitations[0]).toMatchObject({ uid: a.uid, nom: a.pseudo, salle: S });
+    expect((await relever(b.acces)).invitations).toMatchObject({ [a.uid]: { salle: S, nom: a.pseudo } });
+    expect(await salleOuverte(b.acces, S)).toBe(true);
+    expect(await salleOuverte(b.acces, 'ZZZZZZZZ')).toBe(false);
+    // Écartée : l'expéditeur la voit toujours envoyée.
+    await ecarterRest(b.acces, a.uid);
+    await quand(() => b.etat().invitations.length === 0);
+    expect(envoyees).toHaveLength(1);
+    await inviter(a.s, S, { uid: b.uid, nom: b.pseudo });
+    await quand(() => b.etat().invitations.length === 1);
+    await annulerInvitations(a.s, S);
+    await quand(() => b.etat().invitations.length === 0 && envoyees.length === 0);
+    const pirate = compte('Pirate');
+    await salle(S, pirate.uid);
+    await inviter({ ...pirate.s, pseudo: a.pseudo }, S, { uid: b.uid, nom: b.pseudo });
+    expect(Object.keys((await relever(b.acces)).invitations)).toEqual([pirate.uid]);
+    expect(b.etat().invitations).toEqual([]);
+    arreter();
+    expect([...a.erreurs, ...b.erreurs]).toEqual([]);
+  });
+
+  it.concurrent('« amis seulement » et blocage : l’inconnu lit « envoyée », rien n’arrive ; l’ami invite toujours', async () => {
+    const S = 'TUVWXYZ2';
+    const { a, b } = await amis();
+    const c = compte('Cleo');
+    await salle(S, a.uid, c.uid);
+    await inviterPseudo(c.s, S, b.pseudo);
+    await quand(() => b.etat().invitations.length === 1);
+    await reglerAmisSeulement(b.s, true, [c.uid]);
+    await quand(() => b.etat().amisSeulement && b.etat().invitations.length === 0);
+    expect((await inviterPseudo(c.s, S, b.pseudo)).resultat).toBe('envoyee');
+    await inviter(a.s, S, { uid: b.uid, nom: b.pseudo });
+    await quand(() => b.etat().invitations.length === 1);
+    expect(Object.keys((await relever(b.acces)).invitations)).toEqual([a.uid]);
+    expect(await exporterAmis(b.acces)).toMatchObject({ amis_seulement: true, invitations_recues: [a.pseudo] });
+    await reglerAmisSeulement(b.s, false);
+    await bloquer(b.s, a.uid, a.pseudo);
+    await quand(() => b.etat().invitations.length === 0);
+    expect((await inviterPseudo(a.s, S, b.pseudo)).resultat).toBe('envoyee');
+    expect((await relever(b.acces)).invitations).toEqual({});
+    expect((await inviterPseudo(b.s, S, a.pseudo)).resultat).toBe('bloque');
+  });
+
   it.concurrent('compte supprimé : plus rien de lui, ni chez lui ni chez les autres ; rejouable', async () => {
     const { a, b } = await amis();
     const c = compte('Cleo');
@@ -166,6 +225,12 @@ describe.skipIf(!hote)('amis (émulateur)', () => {
     await quand(() => a.etat().demandes.length === 1);
     await bloquer(a.s, compte('Eve').uid, 'Eve');
     await poser({ [`presence/${a.uid}/c1`]: true, [`bilans/${[a.uid, b.uid].sort().join('/')}`]: { a: 1, b: 0, fin: 1, salle: 'ABCDEFGH' } });
+    const S = 'CDEFGHJK';
+    await salle(S, a.uid, d.uid);
+    await inviter(a.s, S, { uid: c.uid, nom: c.pseudo });
+    await inviter(d.s, S, { uid: a.uid, nom: a.pseudo });
+    await reglerAmisSeulement(a.s, true);
+    await poser({ [`salles/${S}`]: null });
     expect(await toutLire()).toContain(a.uid);
     await effacerAmis(a.acces);
     expect(await toutLire()).not.toContain(a.uid);

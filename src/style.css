@@ -250,6 +250,28 @@ header .tagline {
 .ami-gestes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 #amis-bloques { margin-top: 16px; }
 #amis-bloques summary { cursor: pointer; color: var(--muted); }
+.amis-reglage { margin-top: 18px; }
+.amis-reglage label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.amis-reglage .hint { margin: 0; }
+.direct-inviter h3 { margin: 14px 0 4px; }
+/* Une invitation à une partie en direct (#9, lot 5), par-dessus tout écran. */
+.bandeau-invitation {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 40;
+  width: min(420px, calc(100vw - 24px));
+  padding: 12px 16px;
+  background: var(--popup-bg);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px var(--shadow);
+}
+.bandeau-invitation[hidden] { display: none; }
+.bandeau-invitation p { margin: 0; overflow-wrap: anywhere; }
+.bandeau-invitation button { flex: 1; min-height: 44px; }
 
 #settings-btn {
   background: transparent;

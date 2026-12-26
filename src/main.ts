@@ -806,6 +806,7 @@ async function demarrer(): Promise<void> {
   // La fiche d'un lieu (#34) : ses données au premier toucher, son morceau à part, une entrée d'historique par
   // fiche (navigation.ts), et jamais pendant une partie : une barre de partie visible, ou une partie de Toucher
   // en suspens sur la carte (ficheAutorisee, § 4.8, garde 4). `essai` est créé plus bas, lu au toucher seulement.
+  partieEnSuspens = () => essai.enSuspens();
   const ficheAutorisee = (): boolean => !barrePartieVisible() && !essai.enSuspens();
   const fiche = {
     fiches: () => chargerFichesMonde(),
@@ -911,7 +912,7 @@ async function demarrer(): Promise<void> {
       ctx,
       'direct',
       { titre: TD.nom, chargement: TD.chargement, echec: TD.echec, reessayer: TD.reessayer, retour: TD.retour },
-      () => import('./vues/direct').then(({ vueDirect }) => vueDirect(ctx, { versCarte, canoniser: nav.canoniser })),
+      () => import('./vues/direct').then(({ vueDirect }) => vueDirect(ctx, { versCarte, canoniser: nav.canoniser, amis: amisPourInviter })),
       retour,
       versCarte,
     ),
@@ -932,6 +933,8 @@ async function demarrer(): Promise<void> {
           aller: nav.pousser,
           surEtat: (e) => {
             montrerDemandes(e.demandes.length);
+            // Une invitation écartée ici ne revient pas en bandeau à la sortie de l'écran.
+            void suiviAmis?.then((s) => s.recevoir(e.invitations)).catch(noterAmis);
             // Le premier ami : la présence commence, sans attendre la prochaine ouverture.
             if (e.amis.length && !amisConnus) void chargerSuiviAmis().then((s) => s.suivre()).catch(noterAmis);
             amisConnus = e.amis.length > 0;
@@ -1128,23 +1131,42 @@ function montrerDemandes(n: number): void {
   boutonAmis?.setAttribute('aria-label', n ? remplir(TEXTES_AMIS.demandes, { n }) : TEXTES_AMIS.nom);
 }
 
-let suiviAmis: Promise<import('./amis/suivi').Suivi> | null = null;
+/** Une partie en suspens sur la carte (Toucher), que rien ne doit couvrir ; posé avec les vues. */
+let partieEnSuspens = (): boolean => false;
+/** Le compte et ses amis, pour inviter depuis le salon (lot 5) ; 'invite' sans compte, sans rien charger. */
+const amisPourInviter = async (): Promise<import('./amis/reseau').ServiceAmis | string> => {
+  if (etatCompteConnu() !== 'compte') return 'invite';
+  const [sv, mc] = await Promise.all([import('./amis/service'), chargerComptes()]);
+  return sv.serviceAmis(lesComptes(mc), lirePseudoDe(stockage()));
+};
+
+type SuiviAmis = import('./amis/suivi').Suivi & import('./vues/bandeau-invitation').Bandeau;
+let suiviAmis: Promise<SuiviAmis> | null = null;
 /** Un morceau à part, chargé seulement pour un compte ; un échec (hors ligne) n'est pas gardé. */
-function chargerSuiviAmis(): Promise<import('./amis/suivi').Suivi> {
-  const p = (suiviAmis ??= Promise.all([import('./amis/suivi'), import('./amis/rest'), import('./amis/service'), chargerComptes()]).then(([m, r, sv, mc]) =>
-    m.creerSuivi({
-      relever: async () => {
-        const a = await sv.accesDuCompte(lesComptes(mc));
-        return a && r.relever(a);
-      },
+function chargerSuiviAmis(): Promise<SuiviAmis> {
+  const p = (suiviAmis ??= Promise.all([import('./amis/suivi'), import('./vues/bandeau-invitation'), import('./amis/service'), chargerComptes()]).then(([m, b, sv, mc]) => {
+    const { ecarter, ...sans } = sv.sansConnexion(lesComptes(mc), () => lirePseudoDe(stockage()));
+    const segments = () => location.hash.slice(1).split('/');
+    const bandeau = b.creerBandeau({
+      hote: document.body,
+      retenu: () => barrePartieVisible() || partieEnSuspens() || segments()[0] === 'amis',
+      salle: () => (segments()[0] === 'direct' ? (segments()[1] ?? null) : null),
+      // L'ancre, pas pousser : déjà dans une salle, la vue ne change pas, et elle suit hashchange.
+      rejoindre: (code) => void (location.hash = `#direct/${code}`),
+      ecarter,
+    });
+    const suivi = m.creerSuivi({
+      ...sans,
+      surInvitations: bandeau.recevoir,
       service: async () => {
         const s = await sv.serviceAmis(lesComptes(mc), lirePseudoDe(stockage()));
         return typeof s === 'string' ? null : s;
       },
       surDemandes: montrerDemandes,
       visible: () => document.visibilityState === 'visible',
-    }),
-  ));
+    });
+    return { ...suivi, ...bandeau };
+  }));
   p.catch(() => {
     if (suiviAmis === p) suiviAmis = null;
   });

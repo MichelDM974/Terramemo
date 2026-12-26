@@ -20,6 +20,13 @@
     "deja": "{nom} est déjà ton ami.",
     "bloque": "Tu as bloqué {nom} : débloque-le d'abord, plus bas."
   },
+  "invitations": "Invitations à jouer",
+  "t_invite": "t'invite à une partie",
+  "bandeau": "{nom} t'invite à une partie en direct",
+  "rejoindre": "Rejoindre",
+  "ignorer": "Ignorer",
+  "seulement": "Invitations de mes amis seulement",
+  "seulement_avis": "Les autres peuvent encore te demander en ami. Ils ne savent pas que ce réglage est actif.",
   "recues": "Demandes reçues",
   "accepter": "Accepter",
   "refuser": "Refuser",

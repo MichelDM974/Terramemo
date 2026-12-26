@@ -5,6 +5,7 @@
 // lui au choix du pseudo. Ce qui se montre vient de la base, à chaque
 // changement (src/amis/reseau.ts, ecouterAmis) ; un geste ne change rien ici.
 import { accepter, annuler, bloquer, debloquer, demander, ecouterAmis, refuser, retirer, type Ami, type EtatAmis, type ServiceAmis } from '../amis/reseau';
+import { ecarter, reglerAmisSeulement } from '../amis/invitations';
 import { tenir } from '../direct/reseau';
 import { pseudoValide } from '../epreuve/chrono';
 import { creer, croix, type ContexteVue, type Vue } from './commun';
@@ -25,6 +26,8 @@ export interface ReseauAmis {
   retirer: typeof retirer;
   bloquer: typeof bloquer;
   debloquer: typeof debloquer;
+  ecarter: typeof ecarter;
+  reglerAmisSeulement: typeof reglerAmisSeulement;
 }
 
 export interface OptionsAmis {
@@ -38,7 +41,7 @@ export interface OptionsAmis {
 }
 
 export function vueAmis(ctx: ContexteVue, o: OptionsAmis): Vue {
-  const R = o.reseau ?? { tenir, ecouter: ecouterAmis, demander, accepter, refuser, annuler, retirer, bloquer, debloquer };
+  const R = o.reseau ?? { tenir, ecouter: ecouterAmis, demander, accepter, refuser, annuler, retirer, bloquer, debloquer, ecarter, reglerAmisSeulement };
   const corps = creer('div', { class: 'amis-corps' });
   const section = creer('section', { class: 'vue-amis', id: 'vue-amis' }, creer('div', { class: 'panel' }, croix(o.versCarte), creer('h2', {}, T.titre), corps));
   section.hidden = true;
@@ -145,7 +148,14 @@ export function vueAmis(ctx: ContexteVue, o: OptionsAmis): Vue {
         )
         .finally(() => (envoi.disabled = false));
     });
-    corps.replaceChildren(creer('p', { class: 'hint', id: 'amis-toi' }, remplir(T.toi, { pseudo: s.pseudo })), form, avis, listes, creer('div', { class: 'essai-actions' }, bouton(T.jouer, () => o.aller('direct'), { id: 'amis-jouer' })));
+    const seulement = creer('input', { type: 'checkbox', id: 'amis-seulement' });
+    seulement.addEventListener('change', () => {
+      const e = dernier!;
+      const amis = new Set(e.amis.map((a) => a.uid));
+      agir(R.reglerAmisSeulement(s, seulement.checked, e.invitations.map((i) => i.uid).filter((u) => !amis.has(u))));
+    });
+    const reglage = creer('div', { class: 'amis-reglage' }, creer('label', {}, seulement, creer('span', {}, T.seulement)), creer('p', { class: 'hint' }, T.seulement_avis));
+    corps.replaceChildren(creer('p', { class: 'hint', id: 'amis-toi' }, remplir(T.toi, { pseudo: s.pseudo })), form, avis, listes, reglage, creer('div', { class: 'essai-actions' }, bouton(T.jouer, () => o.aller('direct'), { id: 'amis-jouer' })));
 
     const etiquette = (nom: string) => creer('span', { class: 'direct-joueur-nom' }, nom);
     const ligne = (uid: string, ...x: HTMLElement[]) => creer('li', { class: 'ami', 'data-uid': uid }, creer('div', { class: 'ami-ligne' }, ...x));
@@ -172,11 +182,33 @@ export function vueAmis(ctx: ContexteVue, o: OptionsAmis): Vue {
 
     function rendre(): void {
       const e = dernier!;
+      seulement.checked = e.amisSeulement;
       const bloques = creer('details', { id: 'amis-bloques' }, creer('summary', {}, remplir(T.bloques, { n: e.bloques.length })));
       if (blocagesOuverts) bloques.setAttribute('open', '');
       bloques.addEventListener('toggle', () => (blocagesOuverts = bloques.open));
       bloques.append(creer('ul', { class: 'amis-liste' }, ...e.bloques.map((x) => ligne(x.uid, etiquette(x.nom), bouton(T.debloquer, () => agir(R.debloquer(s, x.uid)), { 'data-geste': 'debloquer' })))));
       listes.replaceChildren(
+        ...groupe(
+          'amis-invitations',
+          T.invitations,
+          e.invitations.map((i) => {
+            const li = ligne(i.uid, etiquette(i.nom), creer('span', { class: 'hint' }, T.t_invite));
+            const rejoindre = () => {
+              agir(R.ecarter(s, i.uid));
+              o.aller(`direct/${i.salle}`);
+            };
+            li.append(
+              creer(
+                'div',
+                { class: 'ami-gestes' },
+                bouton(T.rejoindre, rejoindre, { class: '', 'data-geste': 'rejoindre' }),
+                bouton(T.ignorer, () => agir(R.ecarter(s, i.uid)), { 'data-geste': 'ignorer' }),
+                bouton(T.bloquer, () => agir(R.bloquer(s, i.uid, i.nom)), { 'data-geste': 'bloquer' }),
+              ),
+            );
+            return li;
+          }),
+        ),
         ...groupe(
           'amis-recues',
           T.recues,

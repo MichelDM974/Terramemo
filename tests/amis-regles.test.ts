@@ -87,6 +87,46 @@ describe.skipIf(!hote)('règles des amis (émulateur)', () => {
     await assertFails(ecrire('ana', 'blocages/bob/ana', null));
   });
 
+  it('invitations : d’un joueur de la salle, sous son nom, à l’heure du serveur ; lues de l’invité seul ; refusées si bloqué', async () => {
+    const S = 'ABCDEFGH';
+    const inv = (x: object = {}) => ({ salle: S, nom: 'Ana', le: T, ...x });
+    const I = 'invitations/bob/ana';
+    await poser({ 'noms/bob': 'Bob', [`salles/${S}/joueurs/ana`]: { nom: 'Ana', arrive: 1, la: true } });
+    await assertFails(ecrire('ana', I, inv()));
+    await poser(NOMS);
+    await assertSucceeds(ecrire('ana', I, inv()));
+    await assertSucceeds(ecrire('ana', 'invitees/ana/bob', inv({ nom: 'Bob' })));
+    await assertFails(ecrire('ana', I, inv({ nom: 'Cleo' })));
+    await assertFails(ecrire('ana', I, inv({ salle: 'HGFEDCBA' })));
+    await assertFails(ecrire('ana', I, inv({ le: 5 })));
+    await assertFails(ecrire('ana', I, inv({ texte: 'coucou' })));
+    await assertFails(ecrire('ana', 'invitations/ana/ana', inv()));
+    await assertFails(ecrire('cleo', 'invitations/bob/cleo', inv({ nom: 'Cleo' })));
+    await assertFails(ecrire('cleo', I, null));
+    await assertSucceeds(lire('bob', 'invitations/bob'));
+    await assertFails(lire('ana', 'invitations/bob'));
+    await assertFails(lire('bob', 'invitees/ana'));
+    await assertSucceeds(ecrire('bob', I, null));
+    await assertSucceeds(ecrire('bob', 'invitees/ana/bob', null));
+    await ecrire('bob', 'blocages/bob/ana', 'Ana');
+    await assertFails(ecrire('ana', I, inv()));
+  });
+
+  it('« amis seulement » : posé et lu de soi seul ; un inconnu n’invite plus, un ami si, et la demande d’ami passe', async () => {
+    const S = 'ABCDEFGH';
+    const j = { nom: 'x', arrive: 1, la: true };
+    await poser({ ...NOMS, ...AMIS, [`salles/${S}/joueurs`]: { ana: j, cleo: j } });
+    await assertFails(ecrire('ana', 'reglages/bob/amis_seulement', true));
+    await assertFails(ecrire('bob', 'reglages/bob/amis_seulement', 'oui'));
+    await assertSucceeds(ecrire('bob', 'reglages/bob/amis_seulement', true));
+    await assertFails(lire('ana', 'reglages/bob'));
+    await assertFails(ecrire('cleo', 'invitations/bob/cleo', { salle: S, nom: 'Cleo', le: T }));
+    await assertSucceeds(ecrire('ana', 'invitations/bob/ana', { salle: S, nom: 'Ana', le: T }));
+    await assertSucceeds(ecrire('cleo', 'demandes/bob/cleo', T));
+    await assertSucceeds(ecrire('bob', 'reglages/bob/amis_seulement', null));
+    await assertSucceeds(ecrire('cleo', 'invitations/bob/cleo', { salle: S, nom: 'Cleo', le: T }));
+  });
+
   it('bilan : un point, pour une partie finie que les deux ont jouée, une seule fois ; les amis seulement', async () => {
     const S = 'ABCDEFGH';
     const partie = (fin: number) => ({ [`salles/${S}/etat`]: 'fini', [`salles/${S}/tour`]: { i: 9, debut: 1, fin }, [`salles/${S}/partants`]: { ana: true, bob: true } });

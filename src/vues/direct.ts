@@ -7,8 +7,8 @@
 // se montre, à chaque changement reçu (rendre). La réponse d'un joueur part
 // tout de suite, mais la bonne ne s'affiche qu'avec la correction commune.
 import { aZones, CHOIX_DEFAUT, lireChoix, lireQuestions, NOMBRES, SUJETS_DIRECT, tirerChoix, TOUS_SUJETS, type Choix } from '../direct/choix';
-import { noterBilans } from '../amis/reseau';
-import { chargerDirect, creerSalle, entrer, ErreurSalle, type Connexion, type ServiceDirect } from '../direct/reseau';
+import { noterBilans, type ServiceAmis } from '../amis/reseau';
+import { chargerDirect, creerSalle, entrer, ErreurSalle, tenir, type Connexion, type ServiceDirect } from '../direct/reseau';
 import { classement, joue, joueursTries, lireCode, phase, presents, reponseDe, type Salle } from '../direct/salle';
 import { attendreImages } from '../map/drapeaux';
 import type { Note } from '../map/pick';
@@ -19,6 +19,7 @@ import { depuisAncre, nomDifficulte, nomSujet } from './arbre';
 import { nomSerie, SERIE_TOUS, seriesMonde } from './cibles';
 import { lirePseudo } from './classement';
 import { creer, croix, pastillesPour, type ContexteVue, type Vue } from './commun';
+import { blocInviter, type BlocInviter } from './inviter';
 import { creerJauge } from './jauge';
 import { creerAfficheur, type Repondu } from './question';
 import { generateursQuiz, preparerQuiz } from './quiz';
@@ -77,8 +78,10 @@ export interface OptionsDirect {
   versCarte(): void;
   /** L'adresse affichée remplacée, sans nouvelle entrée d'historique. */
   canoniser(adresse: string): void;
+  /** Le compte et ses amis, pour inviter (lot 5) ; une chaîne : pas de compte, ou pas de pseudo à lui. */
+  amis?(): Promise<ServiceAmis | string>;
   /** Le réseau (les tests : un faux). */
-  reseau?: { charger(): Promise<ServiceDirect>; creer: typeof creerSalle; entrer: typeof entrer; bilans?: typeof noterBilans };
+  reseau?: { inviter?: typeof blocInviter; charger(): Promise<ServiceDirect>; creer: typeof creerSalle; entrer: typeof entrer; bilans?: typeof noterBilans };
 }
 
 export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
@@ -112,6 +115,9 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
   let cnx: Connexion | null = null;
   let svc: ServiceDirect | null = null;
   let connecte = true;
+  /** « Inviter », pour un compte : créé une fois par salle, sa place gardée au salon. */
+  let bloc: BlocInviter | null = null;
+  const placeInviter = creer('div', {});
   /** Le corps du panneau affiché, pour ne pas le reconstruire sous les doigts (un champ en cours de saisie). */
   let ecran: { nom: 'accueil' | 'salon' | 'attente' | 'podium'; cle: string; maj?(s: Salle): void } | null = null;
 
@@ -292,13 +298,14 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
       }
       const liste = creer('ul', { class: 'direct-joueurs' });
       const bas = creer('div', { class: 'direct-bas' });
-      const tete = [creer('h2', {}, remplir(T.salon, { code: `${c.code.slice(0, 4)}-${c.code.slice(4)}` })), creer('div', { class: 'essai-actions' }, ...boutonsLien), avis, champNom().champ, creer('h3', {}, T.joueurs), liste];
+      const tete = [creer('h2', {}, remplir(T.salon, { code: `${c.code.slice(0, 4)}-${c.code.slice(4)}` })), creer('div', { class: 'essai-actions' }, ...boutonsLien), avis, champNom().champ, creer('h3', {}, T.joueurs), liste, placeInviter];
       if (!jeMene) {
         const resume = creer('p', { class: 'direct-resume' });
         return {
           elements: [...tete, resume, bas],
           maj(e) {
             liste.replaceChildren(...listeJoueurs(e));
+            bloc?.maj(e);
             const x = lireChoix(e.choix) ?? CHOIX_DEFAUT;
             resume.textContent = remplir(T.resume, { sujet: nomSujetDirect(x.sujet), zone: nomZone(x.zone), difficulte: nomDifficulte(x.difficulte), n: x.n });
             attenteHote(e, T.attend_hote, bas);
@@ -323,6 +330,7 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
         elements: [...tete, creer('div', { class: 'direct-choix' }, sujet.champ, zone.champ, difficulte.champ, nombre.champ), bas],
         maj(e) {
           liste.replaceChildren(...listeJoueurs(e));
+          bloc?.maj(e);
           const x = lireChoix(e.choix) ?? CHOIX_DEFAUT;
           sujet.select.value = x.sujet;
           zone.select.value = x.zone;
@@ -578,6 +586,19 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
     // Le lien de la salle devient l'adresse : recharger la page y ramène.
     o.canoniser(`direct/${code}`);
     rendre();
+    // Sans attendre : la salle se joue très bien sans.
+    o.amis?.().then(
+      (a) => {
+        if (typeof a === 'string') return;
+        // Quittée entre-temps : lâcher la connexion que ce service vient de rouvrir.
+        if (j !== jeton) return tenir(a)();
+        bloc = (reseau.inviter ?? blocInviter)(a, code);
+        placeInviter.replaceChildren(bloc.el);
+        const e = c.salle();
+        if (e) bloc.maj(e);
+      },
+      (e: unknown) => console.warn('Partie en direct : invitations indisponibles :', e),
+    );
   }
 
   /** La salle n'est plus jouable : l'accueil du direct, avec la raison. */
@@ -593,6 +614,10 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
     const c = cnx;
     cnx = null;
     lues = null;
+    const b = bloc;
+    bloc = null;
+    placeInviter.replaceChildren();
+    envoyer(b?.fermer());
     envoyer(c?.quitter());
   }
 

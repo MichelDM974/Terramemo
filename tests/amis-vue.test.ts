@@ -9,7 +9,7 @@ import { El, installerDom, installerStockage } from './dom-factice';
 const { vueAmis } = await import('../src/vues/amis');
 const { textesAmis: T } = await import('../src/vues/textes-amis');
 
-const VIDE: EtatAmis = { amis: [], demandes: [], envoyees: [], bloques: [] };
+const VIDE: EtatAmis = { amis: [], demandes: [], envoyees: [], bloques: [], invitations: [], amisSeulement: false };
 const bob = { uid: 'bob', nom: 'Bob', enLigne: true, bilan: { moi: 5, lui: 3 } };
 
 beforeEach(() => {
@@ -31,7 +31,7 @@ async function monter(service: unknown = { uid: 'ana', pseudo: 'Ana' }) {
     tenir: () => lacher,
     ecouter: vi.fn((_: unknown, f: (e: EtatAmis) => void) => ((recevoir = f), stop)),
     demander: vi.fn(async (_: unknown, p: string) => ({ resultat: 'envoyee', nom: p })),
-    ...Object.fromEntries(['accepter', 'refuser', 'annuler', 'retirer', 'bloquer', 'debloquer'].map((k) => [k, vi.fn(async () => {})])),
+    ...Object.fromEntries(['accepter', 'refuser', 'annuler', 'retirer', 'bloquer', 'debloquer', 'ecarter', 'reglerAmisSeulement'].map((k) => [k, vi.fn(async () => {})])),
   } as unknown as Record<string, ReturnType<typeof vi.fn>>;
   const aller = vi.fn();
   const surEtat = vi.fn();
@@ -106,6 +106,20 @@ it('retirer un ami demande deux touchers ; son menu reste ouvert quand la prése
   expect(p.zone.innerText).not.toContain(T.en_ligne);
   p.geste('bob', 'retirer').click();
   expect(p.reseau.retirer).toHaveBeenCalledWith(expect.anything(), 'bob');
+});
+
+it('invitations : rejoindre mène à la salle et l’écarte ; « amis seulement » retire celles des inconnus, pas celles des amis', async () => {
+  const p = await monter();
+  const inv = (uid: string, nom: string) => ({ uid, nom, salle: 'ABCDEFGH', fin: Date.now() + 1000 });
+  p.recevoir({ amis: [bob], invitations: [inv('cleo', 'Cleo'), inv('bob', 'Bob')] });
+  p.geste('cleo', 'rejoindre').click();
+  expect(p.reseau.ecarter).toHaveBeenCalledWith(expect.anything(), 'cleo');
+  expect(p.aller).toHaveBeenCalledWith('direct/ABCDEFGH');
+  const c = p.el('#amis-seulement') as unknown as { checked: boolean; emettre(t: string): void };
+  expect(c.checked).toBe(false);
+  c.checked = true;
+  c.emettre('change');
+  expect(p.reseau.reglerAmisSeulement).toHaveBeenCalledWith(expect.anything(), true, ['cleo']);
 });
 
 it('quitter l’écran arrête l’écoute et lâche la connexion ; un état arrivé après ne montre rien', async () => {

@@ -143,6 +143,45 @@
         }
       }
     },
+    // --- Invitations à une partie en direct (#9, lot 5 ; src/amis/invitations.ts) ---
+    // « Amis seulement » : lu de soi seul ; la règle d'invitations/ l'applique, sans le dire à qui invite.
+    "reglages": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('noms').child($uid).exists())",
+        "amis_seulement": { ".validate": "newData.val() === true" },
+        "$autre": { ".validate": false }
+      }
+    },
+    // invitations/{à qui}/{de qui} : d'un joueur de la salle, sous son nom ; refusée si l'on est bloqué, ou inconnu
+    // d'un compte « amis seulement ». Dix minutes (l'appli) ; retirée par l'un ou l'autre.
+    "invitations": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$de": {
+          ".write": "auth != null && ((!newData.exists() && (auth.uid === $uid || auth.uid === $de)) || (newData.exists() && auth.uid === $de && $de !== $uid && root.child('noms').child($de).exists() && !root.child('blocages').child($uid).child($de).exists() && (root.child('reglages').child($uid).child('amis_seulement').val() !== true || root.child('amis').child($uid).child($de).exists())))",
+          ".validate": "newData.hasChildren(['salle', 'nom', 'le']) && $uid.matches(/^[A-Za-z0-9]+$/) && $uid.length <= 40",
+          "salle": { ".validate": "newData.isString() && newData.val().matches(/^[A-HJKMNP-Z2-9]{8}$/) && root.child('salles').child(newData.val()).child('joueurs').child($de).exists()" },
+          "nom": { ".validate": "newData.val() === root.child('noms').child($de).val()" },
+          "le": { ".validate": "newData.val() === now" },
+          "$autre": { ".validate": false }
+        }
+      }
+    },
+    // Ce que l'on a envoyé, pour soi : de quoi l'annuler. Retiré aussi par l'invité (suppression de son compte).
+    "invitees": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$a": {
+          ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('noms').child($uid).exists())) || (auth.uid === $a && !newData.exists()))",
+          ".validate": "newData.hasChildren(['salle', 'nom', 'le']) && $a.matches(/^[A-Za-z0-9]+$/) && $a.length <= 40 && $a !== $uid",
+          "salle": { ".validate": "newData.isString() && newData.val().matches(/^[A-HJKMNP-Z2-9]{8}$/) && root.child('salles').child(newData.val()).child('joueurs').child($uid).exists()" },
+          "nom": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 20" },
+          "le": { ".validate": "newData.val() === now" },
+          "$autre": { ".validate": false }
+        }
+      }
+    },
     // bilans/{a}/{b}, a avant b : les parties en direct où chacun a fini devant l'autre. Le premier des deux
     // appareils l'écrit : un point de plus, pour une partie finie que les deux ont jouée, une seule fois (fin croissante).
     "bilans": {

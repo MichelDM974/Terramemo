@@ -8,6 +8,7 @@
 import { clePseudo } from '../epreuve/chrono';
 import type { ServiceDirect } from '../direct/reseau';
 import type { Ligne, Salle } from '../direct/salle';
+import { valables, type Invitation, type InvitationLue } from './invitations';
 
 /** À qui est ce pseudo (pseudos/{clé}, Firestore) : son uid et son écriture ; null s'il n'est à personne. */
 export type LirePseudo = (cle: string) => Promise<{ uid: string; pseudo: string } | null>;
@@ -39,6 +40,10 @@ export interface EtatAmis {
   demandes: Demande[];
   envoyees: { uid: string; nom: string }[];
   bloques: { uid: string; nom: string }[];
+  /** Invitations reçues à une partie en direct, encore valables, sous un pseudo confirmé (lot 5). */
+  invitations: Invitation[];
+  /** Le réglage « amis seulement » de ce compte. */
+  amisSeulement: boolean;
 }
 
 /** bilans/{a}/{b}, a avant b (l'ordre des règles) : un seul nœud pour deux. */
@@ -117,6 +122,9 @@ export async function bloquer(s: ServiceAmis, lui: string, nom: string): Promise
     [`demandes/${s.uid}/${lui}`]: null,
     [`demandes/${lui}/${s.uid}`]: null,
     [`envoyees/${s.uid}/${lui}`]: null,
+    [`invitations/${s.uid}/${lui}`]: null,
+    [`invitations/${lui}/${s.uid}`]: null,
+    [`invitees/${s.uid}/${lui}`]: null,
     [`blocages/${s.uid}/${lui}`]: nom,
   });
 }
@@ -127,14 +135,16 @@ export const debloquer = (s: ServiceDirect, lui: string): Promise<void> => majRa
 export const trierAmis = (l: readonly Ami[]): Ami[] => [...l].sort((x, y) => Number(y.enLigne) - Number(x.enLigne) || x.nom.localeCompare(y.nom, 'fr'));
 
 /**
- * L'état des amis, rendu à chaque changement une fois les quatre listes lues ;
+ * L'état des amis, rendu à chaque changement une fois toutes les listes lues ;
  * la fonction rendue arrête tout. Un ami de plus ou de moins ouvre ou ferme
  * ses propres écoutes (nom, présence, bilan).
  */
 export function ecouterAmis(s: ServiceAmis, sur: (e: EtatAmis) => void, surErreur: (e: unknown) => void): () => void {
   const { sdk, db, uid } = s;
   let fini = false;
-  const listes: { amis?: string[]; demandes?: string[]; envoyees?: Record<string, string>; blocages?: Record<string, string> } = {};
+  const listes: { amis?: string[]; demandes?: string[]; envoyees?: Record<string, string>; blocages?: Record<string, string>; invitations?: Record<string, InvitationLue> | null; amisSeulement?: boolean } = {};
+  let decalage = 0;
+  let expiration: ReturnType<typeof setTimeout> | undefined;
   const noms = new Map<string, string>();
   const enLigne = new Set<string>();
   const bilans = new Map<string, Bilan>();
@@ -146,8 +156,12 @@ export function ecouterAmis(s: ServiceAmis, sur: (e: EtatAmis) => void, surErreu
   const muet = () => undefined;
 
   function rendre(): void {
-    const { amis, demandes, envoyees, blocages } = listes;
-    if (fini || !amis || !demandes || !envoyees || !blocages) return;
+    const { amis, demandes, envoyees, blocages, invitations, amisSeulement } = listes;
+    if (fini || !amis || !demandes || !envoyees || !blocages || invitations === undefined || amisSeulement === undefined) return;
+    const recues = valables(invitations, Date.now(), decalage);
+    // La prochaine à expirer quitte la liste à son heure.
+    clearTimeout(expiration);
+    if (recues.length) expiration = setTimeout(rendre, Math.max(0, recues.at(-1)!.fin - Date.now()) + 50);
     const couples = (x: Record<string, string>) => Object.entries(x).map(([u, nom]) => ({ uid: u, nom })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
     sur({
       // Sans son nom, pas encore de ligne : elle vient à l'instant d'après.
@@ -159,6 +173,9 @@ export function ecouterAmis(s: ServiceAmis, sur: (e: EtatAmis) => void, surErreu
       }),
       envoyees: couples(envoyees),
       bloques: couples(blocages),
+      // Un nom inventé ne se montre pas : on croirait suivre quelqu'un d'autre.
+      invitations: recues.filter((i) => verifies.get(`${i.uid} ${i.nom}`)),
+      amisSeulement,
     });
   }
 
@@ -224,6 +241,17 @@ export function ecouterAmis(s: ServiceAmis, sur: (e: EtatAmis) => void, surErreu
 
   const cles = (v: unknown) => Object.keys((v ?? {}) as object);
   const arrets = [
+    ecouter('.info/serverTimeOffset', (v) => void (decalage = (v as number | null) ?? 0), muet),
+    ecouter(
+      `invitations/${uid}`,
+      (v) => {
+        listes.invitations = v as Record<string, InvitationLue> | null;
+        for (const [u, i] of Object.entries(listes.invitations ?? {})) verifier(u, i.nom);
+        rendre();
+      },
+      surErreur,
+    ),
+    ecouter(`reglages/${uid}`, (v) => ((listes.amisSeulement = !!(v as { amis_seulement?: true } | null)?.amis_seulement), rendre()), surErreur),
     ecouter(`amis/${uid}`, (v) => ((listes.amis = cles(v)), suivre(), rendre()), surErreur),
     ecouter(`demandes/${uid}`, (v) => ((listes.demandes = cles(v)), suivre(), rendre()), surErreur),
     ecouter(`envoyees/${uid}`, (v) => ((listes.envoyees = (v ?? {}) as Record<string, string>), rendre()), surErreur),
@@ -231,6 +259,7 @@ export function ecouterAmis(s: ServiceAmis, sur: (e: EtatAmis) => void, surErreu
   ];
   return () => {
     fini = true;
+    clearTimeout(expiration);
     for (const a of [...arrets, ...suivis.values()]) a();
     suivis.clear();
   };

@@ -60,7 +60,7 @@ describe('export des données (§ 7.2)', () => {
 
   it('les amis d’un compte : ce qui a été lu, null s’ils n’ont pas pu l’être ; jamais pour un invité', () => {
     const compte = { uid: 'u1', adresse: null, fournisseurs: ['password' as const], cree_le: null };
-    const amis = { amis: [{ nom: 'Bob', depuis: '2026-12-26T10:00:00.000Z', bilan: { moi: 5, lui: 3 } }], demandes_envoyees: [], demandes_recues: [], bloques: ['Eve'] };
+    const amis = { amis: [{ nom: 'Bob', depuis: '2026-12-26T10:00:00.000Z', bilan: { moi: 5, lui: 3 } }], demandes_envoyees: [], demandes_recues: [], bloques: ['Eve'], invitations_envoyees: ['Cleo'], invitations_recues: [], amis_seulement: true };
     const base = { maintenant: QUAND, profil: null, evenements: [], aRelire: [], records: {}, pseudo: null };
     expect(relire(composerExport({ ...base, compte, amis })).amis).toEqual(amis);
     expect(relire(composerExport({ ...base, compte, amis: null })).amis).toBeNull();
