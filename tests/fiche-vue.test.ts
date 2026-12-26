@@ -213,6 +213,8 @@ describe('la barre : un bouton, une ligne de faits, un chevron', () => {
     expect(v.faits()).toBe('');
     expect(v.habitants()).toBe('');
     expect(v.chevron()).toBe(false);
+    // La place du drapeau et du chevron prise dès le toucher (#39) : la barre ne grandit pas à leur arrivée.
+    expect(v.bouton().classList.contains('barre-pays')).toBe(true);
     await tenir();
     // Le manifeste des drapeaux, demandé à l'arrivée des fiches : le drapeau dès le premier toucher.
     expect(v.charges).toEqual(['fiches', 'capitales', 'drapeaux']);
@@ -238,6 +240,7 @@ describe('la barre : un bouton, une ligne de faits, un chevron', () => {
     expect(v.faits()).toBe(LIGNES_RELUES.capitale_territoires ? 'Capitale : Nuuk' : '');
     expect(v.chevron()).toBe(true);
     // Ni drapeau pour un territoire : la barre reprend ses deux colonnes.
+    expect(v.bouton().classList.contains('barre-pays')).toBe(false);
     expect(drapeau().hidden).toBe(true);
     expect(v.bouton().classList.contains('barre-avec-drapeau')).toBe(false);
     // La région vivante, hors du bouton, dit ce que dit la barre.

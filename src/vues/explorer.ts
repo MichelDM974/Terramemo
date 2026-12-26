@@ -586,6 +586,8 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
     chevron.hidden = true;
     let drapeau: string | null = null;
     const sorte = id && active && autorisee() ? sorteFiche(id) : null;
+    // La place du drapeau et du chevron, prise dès le toucher : leur arrivée ne recoupe pas la ligne de la mémoire (#39).
+    bouton.classList.toggle('barre-pays', sorte === 'pays');
     if (id && sorte === 'mer') {
       // Une mer (lot F4, § 4.1) : « océan Atlantique · 2,5 millions de km² » ; un océan, sa superficie ; la
       // superficie une fois relue. Ses fiches sont demandées au premier toucher en mer (demanderFichesMers).

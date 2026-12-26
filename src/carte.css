@@ -558,6 +558,10 @@ body:has(#barre-essai:not([hidden]), #barre-nommer:not([hidden]), #barre-chrono:
 .barre-avec-drapeau .barre-chevron { grid-column: 3; }
 .barre-fiche .barre-drapeau { grid-column: 1; grid-row: 1 / span 3; width: 40px; height: 30px; }
 .barre-fiche .barre-drapeau[hidden] { display: none; }
+/* Un pays dont la fiche arrive (#39) : la ligne de la mémoire, longue de sept sujets, a dès le toucher la largeur
+   qu'elle aura avec le drapeau (40 px et l'écart) et le chevron ; sinon elle prend une ligne de plus à leur arrivée. */
+.barre-pays .barre-chevron[hidden] { display: block !important; visibility: hidden; }
+.barre-pays:not(.barre-avec-drapeau) .barre-memoire { padding-right: 50px; }
 /* La région vivante : lue, jamais vue. */
 .barre-annonce {
   position: absolute;
