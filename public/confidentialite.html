@@ -77,6 +77,11 @@
             <td data-titre="Base">Le service que tu demandes (art. 6.1.b)</td>
           </tr>
           <tr>
+            <td>Avec un compte, si tu invites ou qu'on t'invite à une partie en direct : le pseudo de chacun, la partie et l'heure de l'invitation, et ton réglage « Invitations de mes amis seulement ». Tout joueur qui a un compte et connaît ton pseudo peut t'inviter, sauf si tu l'as bloqué ou si ce réglage est actif ; ni l'un ni l'autre ne lui est annoncé, et une invitation ne lui montre pas si tu es en ligne</td>
+            <td data-titre="Pourquoi">Inviter un ami ou un autre joueur, et choisir qui peut t'inviter</td>
+            <td data-titre="Base">Le service que tu demandes (art. 6.1.b)</td>
+          </tr>
+          <tr>
             <td>Ton adresse IP et ton navigateur, vus par Google à chaque échange avec le service</td>
             <td data-titre="Pourquoi">Le fonctionnement et la sécurité du service</td>
             <td data-titre="Base">Intérêt légitime (art. 6.1.f)</td>
@@ -96,7 +101,7 @@
     <ul>
       <li>Google (Firebase) est le sous-traitant de Terramemo : il héberge le site
         (Firebase Hosting), les comptes (Firebase Authentication), les données en
-        ligne (Cloud Firestore), les parties en direct et les amis (Firebase
+        ligne (Cloud Firestore), les parties en direct, les amis et les invitations (Firebase
         Realtime Database), pour le compte de Terramemo.</li>
       <li>Firebase Authentication fonctionne depuis des centres de données aux
         États-Unis. Google adhère au cadre de protection des données UE–États-Unis
@@ -104,7 +109,7 @@
       <li>Cloud Firestore (séances, profils, classement) est en Europe : emplacement
         eur3, en Belgique et aux Pays-Bas (une réplique témoin, sans copie complète,
         en Finlande).</li>
-      <li>Firebase Realtime Database (parties en direct, amis) est en Europe : emplacement
+      <li>Firebase Realtime Database (parties en direct, amis, invitations) est en Europe : emplacement
         europe-west1, en Belgique.</li>
       <li>Le site est servi par le réseau de diffusion mondial de Firebase Hosting.</li>
       <li>Aucun autre destinataire : ni publicité, ni mesure d'audience.</li>
@@ -136,6 +141,13 @@
         efface votre bilan. À la suppression, tout est effacé aussitôt, sauf ton
         pseudo chez un compte qui t'avait bloqué, ou dont tu avais refusé la
         demande : sous 30 jours.</li>
+      <li>Invitations : elles valent 10 minutes. Elles sont effacées quand celui
+        qui invite les annule ou quitte la partie, et chez toi quand tu y
+        réponds ; si l'appli a été fermée avant, sous 30 jours. Le réglage
+        « Invitations de mes amis seulement » : jusqu'à ce que tu le changes ou
+        que tu supprimes ton compte. À la suppression, tout est effacé aussitôt,
+        sauf ton pseudo chez un joueur dont tu avais écarté l'invitation : sous
+        30 jours.</li>
       <li>En ligne : effacé dès que tu fermes Terramemo ou le quittes quelques
         instants ; aucune heure de passage n'est gardée.</li>
       <li>Compte supprimé : son identifiant et la date sont gardés 30 jours au
@@ -153,7 +165,7 @@
     <ul>
       <li>Accès et portabilité : « Exporter mes données » (⚙ › Compte, sur le site)
         te donne un fichier JSON avec ton journal, tes records, ton pseudo, le
-        profil de ton compte et tes amis. L'appli Android ne l'a pas : connecte-toi au site
+        profil de ton compte, tes amis et tes invitations. L'appli Android ne l'a pas : connecte-toi au site
         avec le même compte, ou écris à l'adresse de contact.</li>
       <li>Rectification : ton pseudo se change dans ⚙ › Compte ; pour le reste,
         écris à l'adresse de contact.</li>
