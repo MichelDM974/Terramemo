@@ -24,32 +24,69 @@ export function parts(nGenerateurs: number, hasard: () => number, n = QUESTIONS_
   return p;
 }
 
+/** Une question à tirer : son sujet et la forme que la difficulté lui donne. */
+interface Place {
+  g: Generateur;
+  forme: Forme;
+}
+
+/** `n` places : les sujets à parts égales, les formes dans la proportion de la difficulté, l'ordre tiré. */
+function tirerPlaces(gens: readonly Generateur[], d: Difficulte, n: number, hasard: () => number): Place[] {
+  const p = parts(gens.length, hasard, n);
+  const sujets = gens.flatMap((g, i) => Array.from({ length: p[i]! }, () => g));
+  const qcm = Math.round((REGLES[d].qcm * n) / QUESTIONS_QUIZ);
+  const formes = melanger(
+    Array.from({ length: n }, (_, i): Forme => (i < qcm ? 'qcm' : 'toucher')),
+    hasard,
+  );
+  // Les questions dans un ordre tiré, pour qu'aucun sujet ne prenne d'office les entités des autres.
+  return melanger(
+    sujets.map((g, i) => ({ g, forme: formes[i]! })),
+    hasard,
+  );
+}
+
+/** Un lieu libre pour cette place : du niveau de la difficulté, sinon de tous ; undefined s'il n'en reste aucun. */
+function tirerLieu({ g, forme }: Place, d: Difficulte, prises: ReadonlySet<string>, hasard: () => number): string | undefined {
+  const libre = (id: string) => g.posable(id, forme) && g.entites(id).every((e) => !prises.has(e));
+  return auHasard(g.lieux(REGLES[d].niveauMax, forme).filter(libre), hasard) ?? auHasard(g.lieux(3).filter(libre), hasard);
+}
+
 /**
  * Les 20 questions d'une partie de cette difficulté, sur les générateurs des
  * sujets prêts. Un sujet dont le niveau n'a plus de lieu libre (toutes ses
  * entités déjà prises) puise dans tous ses lieux ; lève s'il n'en reste aucun.
  */
 export function tirerPartie(gens: readonly Generateur[], d: Difficulte, hasard: () => number = Math.random): Question[] {
-  const regle = REGLES[d];
-  const p = parts(gens.length, hasard);
-  const sujets = gens.flatMap((g, i) => Array.from({ length: p[i]! }, () => g));
-  const formes = melanger(
-    Array.from({ length: QUESTIONS_QUIZ }, (_, i): Forme => (i < regle.qcm ? 'qcm' : 'toucher')),
-    hasard,
-  );
-  // Les questions dans un ordre tiré, pour qu'aucun sujet ne prenne d'office les entités des autres.
-  const places = melanger(
-    sujets.map((g, i) => ({ g, forme: formes[i]! })),
-    hasard,
-  );
   const prises = new Set<string>();
   const questions: Question[] = [];
-  for (const { g, forme } of places) {
-    const libre = (id: string) => g.posable(id, forme) && g.entites(id).every((e) => !prises.has(e));
-    const id = auHasard(g.lieux(regle.niveauMax, forme).filter(libre), hasard) ?? auHasard(g.lieux(3).filter(libre), hasard);
-    if (id === undefined) throw new Error(`quiz : plus de lieu libre pour ${g.sujet} (${forme})`);
-    for (const e of g.entites(id)) prises.add(e);
-    questions.push(g.question(id, forme, d, hasard));
+  for (const place of tirerPlaces(gens, d, QUESTIONS_QUIZ, hasard)) {
+    const id = tirerLieu(place, d, prises, hasard);
+    if (id === undefined) throw new Error(`quiz : plus de lieu libre pour ${place.g.sujet} (${place.forme})`);
+    for (const e of place.g.entites(id)) prises.add(e);
+    questions.push(place.g.question(id, place.forme, d, hasard));
+  }
+  return melanger(questions, hasard);
+}
+
+/**
+ * Au plus `n` questions pour une partie en direct (#9) : le sujet et la zone
+ * sont ceux que l'hôte a choisis, `gens` déjà réduits à eux. Une petite zone
+ * (l'Océanie a 14 pays) donne moins de questions au lieu de lever, et une
+ * place dont la forme n'a plus de lieu prend l'autre forme.
+ */
+export function tirerDirect(gens: readonly Generateur[], d: Difficulte, n: number, hasard: () => number = Math.random): Question[] {
+  if (!gens.length) return [];
+  const prises = new Set<string>();
+  const questions: Question[] = [];
+  for (const { g, forme } of tirerPlaces(gens, d, n, hasard)) {
+    for (const f of [forme, forme === 'qcm' ? 'toucher' : 'qcm'] as const) {
+      const id = tirerLieu({ g, forme: f }, d, prises, hasard);
+      if (id === undefined) continue;
+      for (const e of g.entites(id)) prises.add(e);
+      questions.push(g.question(id, f, d, hasard));
+      break;
+    }
   }
   return melanger(questions, hasard);
 }
