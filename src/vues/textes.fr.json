@@ -57,6 +57,7 @@
     "visuel_choix": "Les quatre choix se touchent, ou se prennent aux touches 1 à 4 du clavier.",
     "visuel_silhouettes": "Exercices visuels : les silhouettes sont des dessins, que les lecteurs d'écran ne décrivent pas avant la réponse (ils la donneraient).",
     "voisins": "Voisins : touche chaque voisin, leur nombre est donné, et une faute finit la question. Un voisin qui n'est pas un pays jouable (le Kosovo pour la Serbie), ou voisin par une zone contestée (la Mauritanie pour le Maroc), ne compte ni pour ni contre. Reconnaître donne la liste des voisins : touche le pays.",
+    "villes": "Villes : touche où est la ville demandée. C'est juste à 100 km près, si aucune autre ville du jeu n'est plus près de ton doigt. Zoome pour viser : sur la carte du monde entier, 100 km font à peine un point.",
     "grandeurs": "Habitants et Superficies : un pays est nommé, règle le curseur (glisse-le, ou − et + pour ×1,1, ou les flèches du clavier), puis Valider : juste à ×1,5 près. Reconnaître donne un nombre : choisis le pays parmi quatre.",
     "grandeurs_trace": "Un pays touché par une zone contestée (Chypre, le Maroc, la Serbie…) : la superficie de Wikidata et celle du tracé de la carte sont justes l'une et l'autre.",
     "record": "record",
@@ -85,6 +86,9 @@
       },
       "voisins": {
         "nom": "Voisins"
+      },
+      "villes": {
+        "nom": "Villes"
       },
       "habitants": {
         "nom": "Habitants"
@@ -128,6 +132,13 @@
         "chrono": "4 s plus 2 s par voisin, une faute finit la question",
         "sansfaute": "4 s plus 2 s par voisin, jusqu'à la première erreur"
       },
+      "villes": {
+        "apprendre": "Les villes voisines suivantes : QCM, puis les trouver sur la carte",
+        "localiser": "Une ville est nommée : touche où elle est, à 100 km près",
+        "nommer": "Un point s'allume : choisis le nom de la ville parmi quatre",
+        "chrono": "{s} s par question, un seul toucher, à 100 km près",
+        "sansfaute": "{s} s par question, à 100 km près, jusqu'à la première erreur"
+      },
       "habitants": {
         "apprendre": "Les habitants des pays voisins suivants : QCM, puis le curseur",
         "localiser": "Un pays est nommé : règle le curseur sur ses habitants",
@@ -164,6 +175,7 @@
     "serie_essai": "Essai J0",
     "serie_essai_detail": "les plus difficiles : micro-États, Caraïbes, Pacifique et quelques grands",
     "serie_tous": "Tous les pays",
+    "serie_toutes_villes": "Toutes les villes",
     "voir": "Voir",
     "passer": "Passer",
     "terminer": "Terminer",
@@ -293,6 +305,7 @@
     "en_temps": "{score} en {temps}",
     "juste": "Juste{admis}",
     "faux": "Faux : {touche}, à {km} du bord · bonne réponse : {cible}",
+    "faux_ecart": "Faux : {ecart} · bonne réponse : {cible}",
     "bilan_faux": "{pays} → {touche}, à {km}",
     "bilan_faux_touche": "{pays} → {touche}"
   },
@@ -401,6 +414,27 @@
         "jamais": "jamais vus",
         "vu": "vus {n} fois",
         "vu_une": "vus 1 fois"
+      }
+    },
+    "villes": {
+      "n": "{n} villes",
+      "enonce": "Touche : ",
+      "consigne_nommer": "Quelle est cette ville ?",
+      "faux_suite": "Bonne réponse : {cible}, en vert : touche-la.",
+      "expire": "Temps écoulé · bonne réponse : {cible}, en vert",
+      "la_mer": "hors de la carte",
+      "rate_km": "{nom} : touché à {km}",
+      "rate_trouver": "{nom} : vue ou passée",
+      "rate_oublie": "{nom} : nom oublié",
+      "tout_appris": "Toutes les villes de cette série sont apprises.",
+      "grappe_entamee": "Les villes voisines commencées aujourd'hui ({serie}) ne sont pas finies : elles passent avant.",
+      "conseil": "Les villes de cette région ne sont pas encore apprises : {chemin}",
+      "memoire": {
+        "nom": "Ville",
+        "jamais": "jamais vue",
+        "vu": "vue {n} fois",
+        "vu_une": "vue 1 fois",
+        "maitrises": "{n}/{total} maîtrisées"
       }
     },
     "habitants": {
@@ -734,6 +768,13 @@
     "choisi": "Tu as choisi : {nom}",
     "etait": "C'était : {nom}",
     "comparaison": "Les deux silhouettes"
+  },
+  "villes": {
+    "_ecart": "La distance du doigt à la ville demandée (à 100 km au plus, c'est juste) ; {ville} : « de Grenoble », « du Caire » (formes.ts, deVille).",
+    "retro": "{ville}, à {km}",
+    "ecart": "à {km}",
+    "ecart_ville": "à {km}, plus près {ville}",
+    "avec_pays": "ville ({pays})"
   },
   "mers": {
     "_dans": "Le « dans » de la rétroaction d'une partie touchée (« Juste : mer des Caraïbes, dans l'Atlantique ») : écrit à la main pour chaque zone qui a des parties ; à défaut, l'article tiré du générique (dans_defaut).",

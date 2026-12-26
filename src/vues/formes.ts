@@ -24,3 +24,12 @@ export function formePays(id: string, forme: FormePays): string | null {
  * « l'Inde », « le Honduras » commencent par une consonne.
  */
 export const elide = (forme: string): boolean => /^[aeiouàâäéèêëîïôöùûüœæh]/i.test(forme);
+
+/** Les villes où le « de » ne s'élide pas malgré leur première lettre (h aspiré, « ou » consonne) ; les autres en h : « d'Helsinki ». */
+const SANS_ELISION = new Set(['Hambourg', 'Hanoï', 'Hong Kong', 'Ouagadougou']);
+
+/** « de Grenoble », « d'Oslo », « du Caire », « de La Paz » : le nom d'une ville après « de ». */
+export function deVille(nom: string): string {
+  if (nom.startsWith('Le ')) return `du ${nom.slice(3)}`;
+  return elide(nom) && !SANS_ELISION.has(nom) ? `d'${nom}` : `de ${nom}`;
+}

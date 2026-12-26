@@ -4,7 +4,10 @@
 //
 // Une ville est un point : sur la carte, une zone sans tracé (FORME_VILLE), d'aire nulle (l'anneau des zones minuscules
 // l'entoure toujours). La carte la reçoit par prendreVilles (index commun, lieux.ts) ; noterPoint (pick.ts) la note.
-import type { Forme, Lieu } from './types';
+import { unionEmprises, type Emprise } from './geo';
+import type { Forme, Ville } from './types';
+
+export type { Ville } from './types';
 
 /**
  * Les 200 villes jouables par continent (D608 : la liste relue, sans Taipei ni Pristina, du paquet optionnel éteint,
@@ -53,24 +56,18 @@ interface NomsVilles {
   rattachements: Readonly<Record<string, string>>;
 }
 
-export interface Ville extends Lieu {
-  sorte: 'ville';
-  nom: string;
-  /** Autres graphies (Mumbai pour Bombay), pour la recherche seule. */
-  alias: readonly string[];
-  continent: string;
-  /** L'entité dont le tracé la contient : ce que montre la carte sous elle. */
-  pays: string;
-  rang: number;
-  /** Ville de la table de D622 : ce qu'on montre au lieu du pays, et jamais « du même pays » qu'une autre ; null ailleurs. */
-  rattachement: string | null;
-}
-
 /** La forme d'une ville sur la carte : aucune. */
 export const FORME_VILLE: Forme = { type: 'Feature', properties: { id: '' }, geometry: { type: 'MultiPolygon', coordinates: [] } };
 
 /** Le côté (km) qu'une ville occupe pour les cadrages de la carte (montrer, montrerZone), sinon au zoom maximal sur un point : sa région autour. */
 export const COTE_VILLE_KM = 600;
+
+/** Une marge (degrés) autour de villes cadrées : elles sont des points, la plus à l'ouest serait sinon au bord de l'écran. */
+const MARGE_EMPRISE = 2;
+
+/** L'emprise de ces villes, l'antiméridien franchi s'il le faut (une série d'Océanie) ; null sans ville. */
+export const empriseVilles = (villes: readonly Pick<Ville, 'point'>[]): Emprise | null =>
+  unionEmprises(villes.map(({ point: [lon, lat] }) => [lon - MARGE_EMPRISE, Math.max(-90, lat - MARGE_EMPRISE), lon + MARGE_EMPRISE, Math.min(90, lat + MARGE_EMPRISE)]));
 
 /** Les deux fichiers assemblés : les villes jouables, par rang ; lève sur une ville sans nom (le Qid ne s'affiche jamais) ou absente. */
 export function lireVilles(lignes: readonly VilleBrute[], fr: NomsVilles): Ville[] {

@@ -116,3 +116,17 @@ export interface Transfo {
 
 export type NomProjection = 'monde' | 'pacifique';
 export type Rendu = 'g' | 'css' | 'canvas' | 'webgl';
+
+/** Une ville du jeu (villes.ts), son id étant son Qid ; `voisins` : les autres villes de son pays. */
+export interface Ville extends Lieu {
+  sorte: 'ville';
+  nom: string;
+  /** Autres graphies (Mumbai pour Bombay), pour la recherche seule. */
+  alias: readonly string[];
+  continent: string;
+  /** L'entité dont le tracé la contient : ce que montre la carte sous elle. */
+  pays: string;
+  rang: number;
+  /** Ville de la table de D622 : ce qu'on montre au lieu du pays, et jamais « du même pays » qu'une autre ; null ailleurs. */
+  rattachement: string | null;
+}

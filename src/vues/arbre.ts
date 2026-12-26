@@ -16,9 +16,10 @@
 import { MODES_EPREUVE, sujetOuvert, type ModeEpreuve } from '../epreuve/chrono';
 import { DIFFICULTES, type Difficulte } from '../quiz/types';
 import { aSilhouette, aVoisins, estDomaine } from '../srs/fiches';
-import { SILHOUETTES_VISIBLES } from '../visibles';
+import { SILHOUETTES_VISIBLES, VILLES_VISIBLES } from '../visibles';
 import type { NomTerrain } from '../map/types';
-import { nomSerie, serieMers, type Serie } from './cibles';
+import { IDS_VILLES, VILLES_CONTINENT } from '../map/villes';
+import { nomSerie, SERIE_TOUS, serieMers, type Serie } from './cibles';
 import { nomMode } from './scores';
 import { compteSerie, estSujetRendu } from './sujets';
 import { textes } from './textes';
@@ -99,6 +100,20 @@ export const SUJET_VOISINS: DefSujet = {
 };
 
 /**
+ * Villes (étude J4 § 4 et § 7.2, lot 4b ; D608 à D612) : 200 villes, « Toutes les villes » et les six continents, comptées
+ * sans rien lire (VILLES_CONTINENT) ; Apprendre, Trouver (juste à 100 km près), Reconnaître, Chrono et Sans faute.
+ */
+export const SUJET_VILLES: DefSujet = {
+  id: 'villes',
+  series: (c) =>
+    duTerrain('monde')(c).flatMap((s) => {
+      const ids = s.id === SERIE_TOUS ? IDS_VILLES : VILLES_CONTINENT[s.id];
+      return ids ? [{ ...s, ids: [...ids], n: ids.length }] : [];
+    }),
+  modes: AVEC_APPRENDRE,
+};
+
+/**
  * Les sujets, dans l'ordre affiché (D53 b, décision « Ordre des sujets ») :
  * les sujets du monde ensemble, Communes en dernier. Aucun sujet « à venir »
  * factice : un sujet existe quand il se joue.
@@ -116,7 +131,9 @@ export const SUJETS: readonly DefSujet[] = [
   ...(SILHOUETTES_VISIBLES ? [SUJET_SILHOUETTES] : []),
   // Voisins (J4, lot 2), après les silhouettes (décision « Ordre des sujets ») ; ses épreuves ouvertes (EPREUVES_SUJETS).
   SUJET_VOISINS,
-  // Habitants et Superficies (J4, lot 3 ; D601, D613 à D617), après les voisins (les Villes viendront entre eux) : les
+  // Villes (J4, lot 4b), après les voisins (src/visibles.ts).
+  ...(VILLES_VISIBLES ? [SUJET_VILLES] : []),
+  // Habitants et Superficies (J4, lot 3 ; D601, D613 à D617), après les villes : les
   // séries des pays (195) ; Apprendre, Trouver (le curseur), Reconnaître (un QCM sur le nombre), Chrono et Sans faute
   // (15 s par question, au curseur) ; leurs épreuves ouvertes (EPREUVES_SUJETS).
   { id: 'habitants', series: duTerrain('monde'), modes: AVEC_APPRENDRE },
@@ -316,7 +333,7 @@ export function creerArbre(catalogue: readonly Serie[], sujets: readonly DefSuje
       if (n.type === 'sujets') return f;
       f.push({ id: n.sujet, nom: nomSujet(n.sujet), niveau: arbre.resoudre([n.branche, n.sujet]) });
       if (n.type === 'series') return f;
-      f.push({ id: n.serie, nom: nomSerie(n.serie), niveau: n });
+      f.push({ id: n.serie, nom: nomSerie(n.serie, n.sujet), niveau: n });
       return f;
     },
     valide: (l) => (estQuiz(l) ? estDifficulte(l.quiz) : estBranche(l.branche) && !!arbre.serie(l.sujet, l.serie) && arbre.modes(l.branche, l.sujet).includes(l.mode)),

@@ -88,6 +88,16 @@ export function sosiesDrapeau(d: Pick<DonneesDrapeaux, 'parPays' | 'familles'>, 
  */
 export const leurresSosies = (d: Pick<DonneesDrapeaux, 'parPays' | 'familles'>, n?: number): SourceLeurres => leurresParmi((id) => sosiesDrapeau(d, id), n);
 
+/** Les leurres d'une ville (étude J4 § 4.3, D612) : les 3 plus proches de son pays (ses `voisins`, vides pour une ville contestée, D622) ; choix() complète par les plus proches de partout. */
+export const leurresVilles = (villes: ReadonlyMap<string, LieuQcm>): StrategieLeurres => [
+  leurresParmi((id) => {
+    const v = villes.get(id);
+    if (!v) return [];
+    const d = (x: string) => geoDistance(v.point, villes.get(x)!.point);
+    return v.voisins.filter((x) => villes.has(x)).sort((a, b) => d(a) - d(b)).slice(0, NB_CHOIX - 1);
+  }),
+];
+
 export interface OptionsChoix {
   /**
    * Jamais leurres (étude J2 § 5.1) : le pays de x pour Jérusalem, les 9 pays

@@ -54,6 +54,7 @@ export function renduFactice(): RenduSujet {
     fauxSuite: (id) => `suite ${code(id)}.`,
     expire: (id) => `sablier ${code(id)}`,
     retro: () => '',
+    ecart: () => null,
     point: () => null,
     points: () => [],
     imageEnonce: () => null,

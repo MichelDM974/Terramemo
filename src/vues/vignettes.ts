@@ -28,6 +28,7 @@ import type { DonneesCarte } from '../map/donnees';
 import type { Pays } from '../map/types';
 import { estJouable, SERIE_MERS, SERIE_REUNION, SERIE_TOUS, type Serie } from './cibles';
 import { POINTS_CAPITALES } from './vignette-capitales';
+import { POINTS_VILLES } from './vignette-villes';
 import { VIGNETTE_ILE } from './vignette-ile';
 import { VIGNETTE_MERS } from './vignette-mers';
 
@@ -197,7 +198,7 @@ export interface Vignettes {
    * La vignette d'une série (le monde, un continent, l'île) dans un sujet ;
    * null si elle n'en a pas. Les séries des capitales et des drapeaux
    * reprennent celles des pays (le même tracé, gardé une fois) ; sous
-   * Capitales, « tous » porte en plus les capitales en points, et sert de
+   * Capitales et Villes, « tous » porte en plus leurs points, et sert de
    * vignette au sujet (Drapeaux a son icône).
    */
   serie(id: string, sujet?: string): SVGSVGElement | null;
@@ -254,10 +255,10 @@ export function creerVignettes(donnees: DonneesCarte, series: readonly Serie[]):
     return traces.get(id) ?? null;
   }
 
-  /** Les capitales en points (une ligne de longueur nulle chacune, bouts ronds : un disque à toute taille). */
-  const points = (): string => {
+  /** Des lieux en points, les capitales ou les villes (une ligne de longueur nulle chacune, bouts ronds : un disque à toute taille). */
+  const points = (xy: readonly number[]): string => {
     let d = '';
-    for (let i = 0; i + 1 < POINTS_CAPITALES.length; i += 2) d += `M${POINTS_CAPITALES[i]} ${POINTS_CAPITALES[i + 1]}h0`;
+    for (let i = 0; i + 1 < xy.length; i += 2) d += `M${xy[i]} ${xy[i + 1]}h0`;
     return d;
   };
 
@@ -276,7 +277,7 @@ export function creerVignettes(donnees: DonneesCarte, series: readonly Serie[]):
       ['vignette-fond', t.fond],
       ['vignette-serie', t.serie],
       ['vignette-limites', t.limites ?? ''],
-      ['vignette-points', sujet === 'capitales' && id === SERIE_TOUS ? points() : ''],
+      ['vignette-points', id !== SERIE_TOUS ? '' : sujet === 'capitales' ? points(POINTS_CAPITALES) : sujet === 'villes' ? points(POINTS_VILLES) : ''],
     ] as const) {
       if (!d) continue;
       const chemin = document.createElementNS(NS, 'path');

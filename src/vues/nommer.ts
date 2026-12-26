@@ -19,7 +19,7 @@ import { anneauPrincipal, empriseEcran, versEcran, type Emprise } from '../map/g
 import type { Forme, Lieu } from '../map/types';
 import { tailleEcranPx } from '../map/pastilles';
 import type { Terrain } from '../terrains';
-import { ANNEAU_SOUS_PX, anneauZone, creer, etiqueterFaute, etiqueterJuste, fmtS, ligneFiche, pastillesPour, poserComparaison, poserContenu, prechargerSujet, zonesDuSujet, type ContexteVue } from './commun';
+import { ANNEAU_SOUS_PX, anneauZone, creer, etiqueterFaute, etiqueterJuste, fmtS, ficheDe, ligneFiche, pastillesPour, poserComparaison, poserContenu, prechargerSujet, zonesDuSujet, type ContexteVue } from './commun';
 import { choix, doitCadrer, NB_CHOIX, PartieNommer } from './qcm';
 import { creerSuite } from './suite';
 import { rendu, type RenduSujet } from './sujets';
@@ -361,7 +361,7 @@ export function vueNommer(ctx: ContexteVue, o: { bilan: HTMLElement; actions: ()
     partie = null;
     // Une faute touchée : la fiche de la cible, jamais du leurre choisi (#34, lot F6), sur le terrain de la partie.
     const terrain = t.nom;
-    const ouvrir = ctx.ouvrirFiche;
+    const ouvrir = ficheDe(r.sujet, ctx.ouvrirFiche);
     o.bilan.replaceChildren(
       ...(o.croix ? [o.croix()] : []),
       creer('h2', {}, remplir(T.bilan_nommer_titre, { serie })),

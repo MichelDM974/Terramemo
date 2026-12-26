@@ -9,7 +9,7 @@
 //
 // Usage : npm run vignette-capitales. Lit public/geo/capitales.json (la
 // principale de chaque pays) et public/geo/pays.json (les 195 jouables),
-// écrit src/vues/vignette-capitales.ts. À relancer si les capitales changent.
+// écrit src/vues/vignette-capitales.ts et src/vues/vignette-villes.ts. À relancer si les capitales ou les villes changent.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -36,3 +36,20 @@ const sortie = `// Produit par geodata/vignette-capitales.mjs (npm run vignette-
 export const POINTS_CAPITALES: readonly number[] = [${points.flat().join(',')}];
 `;
 writeFileSync(join(RACINE, 'src/vues/vignette-capitales.ts'), sortie);
+
+// Le sujet Villes (J4, étude § 7.2, « le monde en points ») : les 200 villes jouables, sans celles du paquet optionnel
+// (D622), dans la même projection.
+const optionnels = new Set(lire('public/geo/pays.json').filter((p) => p.statut === 'optionnel').map((p) => p.id));
+const villes = lire('public/geo/villes.json')
+  .filter((v) => !optionnels.has(v.pays))
+  .map((v) => projection([v.lon, v.lat]).map((x) => Math.round(x * 10) / 10));
+if (villes.length !== 200) throw new Error(`vignette-villes : ${villes.length} points pour 200 villes`);
+writeFileSync(
+  join(RACINE, 'src/vues/vignette-villes.ts'),
+  `// Produit par geodata/vignette-capitales.mjs (npm run vignette-capitales)
+// depuis public/geo/villes.json : ne pas éditer à la main. Les villes jouables,
+// projetées comme la vignette du monde (Equal Earth, ${LARGEUR} unités de large) :
+// x, y à la suite.
+export const POINTS_VILLES: readonly number[] = [${villes.flat().join(',')}];
+`,
+);

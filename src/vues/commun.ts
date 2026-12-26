@@ -3,9 +3,10 @@ import { capitalesChargees, chargerCapitales } from '../map/capitales';
 import { attendreImages, chargerDrapeaux, drapeauxCharges, prechargerDrapeaux, prechargerImages, type ChargerImage } from '../map/drapeaux';
 import type { CarteAffichee } from '../map/carte';
 import { chargerMers, estIdMer } from '../map/mers';
+import { chargerVilles, empriseVilles, estIdVille, FORME_VILLE, IDS_VILLES, type Ville } from '../map/villes';
 import { tailleEcranPx } from '../map/pastilles';
 import type { DonneesCarte } from '../map/donnees';
-import type { OptionsNoter } from '../map/pick';
+import type { Note, OptionsNoter } from '../map/pick';
 import type { Entite, Forme, Lieu, Mer, NomTerrain, Statut } from '../map/types';
 import type { Mesures } from '../mesure/mesures';
 import type { Terrain, Terrains } from '../terrains';
@@ -13,7 +14,10 @@ import type { Serie } from './cibles';
 import { chargerGrandeurs } from '../fiches/chargeur';
 import { chargerSilhouettes, curseurCharge, dansZone, poserCurseur, poserVoisins, silhouettesChargees, voisinsCharges, type Contenu, type Dessin, type Enonce, type RenduSujet } from './sujets';
 import { elide } from './formes';
+import { fmtKm } from './distances';
 import { remplir, textes } from './textes';
+
+export { fmtKm };
 
 export interface ContexteVue {
   /** La carte du monde, toujours (explorer, saisie, pilote de mesure) ; un terrain : terrains. */
@@ -295,19 +299,6 @@ export function texteAdmis(r: Pick<RenduSujet, 'lieu' | 'lieuArticle'>, cible: s
 export const fmtS = (ms: number): string => `${(ms / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })}\u00a0s`;
 
 /**
- * Distance lisible : une décimale sous 10 km (« 2,4 km » : sur l'île, « 0 km »
- * ne dirait rien), l'entier au-delà (« 1 234 km »), espace insécable.
- */
-export function fmtKm(km: number): string {
-  const dixiemes = Math.round(km * 10) / 10;
-  const txt =
-    dixiemes < 10
-      ? dixiemes.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-      : Math.round(km).toLocaleString('fr-FR');
-  return `${txt}\u00a0km`;
-}
-
-/**
  * Les zones marines posées sur la carte d'un terrain (DonneesCarte.mers),
  * vides avant la couche, et pour des données sans elles (l'île, les tests).
  */
@@ -315,19 +306,23 @@ export const mersPosees = (d: { mers?: readonly Entite<Mer>[] }): readonly Entit
 /** La zone marine posée de cet id ; undefined pour un pays, une commune, ou avant la couche. */
 export const merPosee = (d: { mers?: readonly Entite<Mer>[] }, id: string): Mer | undefined => mersPosees(d).find((m) => m.pays.id === id)?.pays;
 
+/** Le lieu posé sur la carte hors de ses zones de terre : une mer (merPosee), ou une ville (DonneesCarte.villes) ; undefined sinon. */
+export const lieuPose = (d: { mers?: readonly Entite<Mer>[]; villes?: readonly Ville[] }, id: string): Mer | Ville | undefined =>
+  estIdVille(id) ? d.villes?.find((v) => v.id === id) : merPosee(d, id);
+
 /** Sous ce côté à l'écran (px CSS), un anneau entoure la zone (micro-États, petites îles). */
 export const ANNEAU_SOUS_PX = 12;
 
-/** La zone (pays, commune, ou mer posée sur la carte) fait-elle moins de ANNEAU_SOUS_PX à l'écran, au zoom courant de la carte ? */
+/** La zone (pays, commune, mer ou ville posée sur la carte : une ville, toujours) fait-elle moins de ANNEAU_SOUS_PX à l'écran, au zoom courant de la carte ? */
 export function estPetite(t: Pick<Terrain, 'carte' | 'donnees'>, id: string): boolean {
-  const e = t.donnees.entites.find((en) => en.pays.id === id)?.pays ?? merPosee(t.donnees, id);
+  const e = t.donnees.entites.find((en) => en.pays.id === id)?.pays ?? lieuPose(t.donnees, id);
   return !!e && tailleEcranPx(e, t.carte.projection.scale(), t.carte.transfo.k) < ANNEAU_SOUS_PX;
 }
 
 /**
  * Un anneau autour de la zone : anneau(id) pour un pays ou une commune ; une
- * mer (la mer d'Azov, 2 px au zoom 1), à son point (anneauEn), car les rendus
- * Canvas et WebGL ne cherchent le point d'un anneau que parmi les pays.
+ * mer (la mer d'Azov, 2 px au zoom 1) ou une ville, à son point (anneauEn), car les
+ * rendus Canvas et WebGL ne cherchent le point d'un anneau que parmi les pays.
  */
 export function anneauZone(carte: Pick<CarteAffichee, 'anneau' | 'anneauEn'>, id: string, lieu: Lieu | undefined, classe: string): void {
   if (lieu && 'sorte' in lieu) carte.anneauEn(lieu.point, classe);
@@ -369,8 +364,37 @@ export function etiqueterJuste(carte: Pick<CarteAffichee, 'etiqueter'>, rs: Pick
  * rayon) ne ferait que déborder sur ses voisines.
  */
 export function anneauSiPetite(t: Pick<Terrain, 'carte' | 'donnees'>, id: string, classe: string): void {
-  if (estPetite(t, id)) anneauZone(t.carte, id, merPosee(t.donnees, id), classe);
+  if (estPetite(t, id)) anneauZone(t.carte, id, lieuPose(t.donnees, id), classe);
 }
+
+/** Le rayon (px) du petit anneau du point touché. */
+export const RAYON_TOUCHE_PX = 5;
+
+/** Une question de ville répondue sur la carte : un petit anneau là où le doigt s'est posé (étude J4 § 4.2) ; null pour un autre sujet. */
+export const pointTouche = (rs: Pick<RenduSujet, 'sujet'>, note: Pick<Note, 'lonlat'>): [number, number] | null => (rs.sujet === 'villes' ? note.lonlat : null);
+
+/**
+ * La rétroaction d'un toucher faux en épreuve : ce qu'on a touché et la distance au bord, sans points (décision « Barème
+ * et classements ») : de quoi apprendre de l'erreur ; une ville : son écart (RenduSujet.ecart).
+ */
+export function texteFauxEpreuve(rs: RenduSujet, id: string, touche: string | null, km: number | null): string {
+  const E = textes.epreuves;
+  const ecart = rs.ecart(id, touche, km);
+  if (ecart !== null) return remplir(E.faux_ecart, { ecart, cible: rs.lieu(id) });
+  return remplir(E.faux, { touche: rs.touche(touche), km: km == null ? '—' : fmtKm(km), cible: rs.lieu(id) });
+}
+
+/** La ligne du bilan d'un toucher faux en épreuve : « Lyon → Paris, à 390 km » (sans distance connue, `sansKm` à sa place ou rien). */
+export function texteBilanFaux(rs: RenduSujet, id: string, touche: string | null, km: number | null, sansKm = ''): string {
+  const E = textes.epreuves;
+  const pays = rs.nomBilan(id, 'localiser');
+  const ecart = rs.ecart(id, touche, km);
+  if (ecart !== null || (km == null && !sansKm)) return remplir(E.bilan_faux_touche, { pays, touche: ecart ?? rs.touche(touche) });
+  return remplir(E.bilan_faux, { pays, touche: rs.touche(touche), km: km == null ? sansKm : fmtKm(km) });
+}
+
+/** L'ouverture d'une fiche depuis un bilan (ContexteVue.ouvrirFiche), pour ce sujet : aucune pour une ville (pas de fiche de ville au J4, étude § 10). */
+export const ficheDe = (sujet: string, ouvrir: ContexteVue['ouvrirFiche']): ContexteVue['ouvrirFiche'] => (sujet === 'villes' ? undefined : ouvrir);
 
 /** Les cibles d'une série dans son terrain chargé : les siennes (monde), ou toutes les zones jouables (l'île). */
 export const idsSerie = (s: Serie, t: Terrain): string[] => (s.ids.length ? [...s.ids] : [...t.jouables]);
@@ -384,6 +408,22 @@ export const idsSerie = (s: Serie, t: Terrain): string[] => (s.ids.length ? [...
 export function poserMers(c: Pick<ContexteVue, 'carte' | 'donnees'>, charger: () => ReturnType<typeof chargerMers> = chargerMers): Promise<unknown> | null {
   if (mersPosees(c.donnees).length) return null;
   return charger().then((couche) => c.carte.prendreMers(couche));
+}
+
+/** Les villes lues (chargerVilles, une fois) puis posées sur la carte du monde (prendreVilles), avant une question de ville ; null si elles y sont déjà. */
+export function poserVilles(c: Pick<ContexteVue, 'carte' | 'donnees'>, charger: () => ReturnType<typeof chargerVilles> = chargerVilles): Promise<unknown> | null {
+  if (c.donnees.villes?.length) return null;
+  return charger().then((v) => c.carte.prendreVilles(v));
+}
+
+/**
+ * Une série de villes d'un continent s'ouvre sur ses villes (étude J4 § 4.2, « Précision au doigt » : au monde entier,
+ * 100 km font un pixel) ; rien pour les autres sujets ni pour « Toutes les villes ». `barre` : celle de la question, qui couvre le bas de la carte.
+ */
+export function cadrerVilles(t: Pick<Terrain, 'carte' | 'donnees'>, sujet: string, ids: readonly string[], barre: HTMLElement): void {
+  if (sujet !== 'villes' || ids.length >= IDS_VILLES.length) return;
+  const e = empriseVilles((t.donnees.villes ?? []).filter((v) => ids.includes(v.id)));
+  if (e) t.carte.cadrer(e, barre.getBoundingClientRect().top - t.carte.hote.getBoundingClientRect().top);
 }
 
 /**
@@ -415,6 +455,7 @@ export function chargementSujet(sujet: string, monde?: Pick<ContexteVue, 'carte'
   if (sujet === 'capitales') return capitalesChargees() ? null : chargerCapitales();
   if (sujet === 'drapeaux') return drapeauxCharges() ? null : chargerDrapeaux();
   if (sujet === 'mers') return monde ? poserMers(monde) : Promise.reject(new Error('mers : pas de carte où les poser'));
+  if (sujet === 'villes') return monde ? poserVilles(monde) : Promise.reject(new Error('villes : pas de carte où les poser'));
   if (sujet === 'silhouettes') return silhouettesChargees() ? null : chargerSilhouettes(monde?.donnees);
   if (sujet === 'voisins') return voisinsCharges() ? null : chargerVoisins();
   if (sujet === 'habitants' || sujet === 'superficies') return curseurCharge() ? null : chargerCurseur(monde?.donnees);
@@ -448,12 +489,16 @@ export const chargerVoisins = (): Promise<unknown> =>
  * Les zones d'une partie de ce sujet sur ce terrain (Reconnaître, carte
  * retournée : leurres et cadrage) : les pays (ou communes) du terrain, ou ses
  * zones marines posées (donnees.mers) pour les mers (leur emprise entière
- * se lit à part : contourZone, lieux.ts).
+ * se lit à part : contourZone, lieux.ts), ou ses villes (donnees.villes), sans tracé.
  */
 export function zonesDuSujet(
   sujet: string,
   t: Pick<Terrain, 'donnees' | 'jouables'>,
 ): { lieux: Map<string, Lieu>; formes: Map<string, Forme>; jouables: Set<string> } {
+  if (sujet === 'villes') {
+    const villes = t.donnees.villes ?? [];
+    return { lieux: new Map(villes.map((v) => [v.id, v as Lieu])), formes: new Map(villes.map((v) => [v.id, FORME_VILLE])), jouables: new Set(villes.map((v) => v.id)) };
+  }
   if (sujet !== 'mers') {
     return {
       lieux: new Map(t.donnees.entites.map((e) => [e.pays.id, e.pays])),

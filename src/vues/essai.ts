@@ -38,7 +38,7 @@ import type { FormeEtape } from '../srs/seance';
 import type { Terrain } from '../terrains';
 import { adresse, niveauDe, type Lancement } from './arbre';
 import { melanger, nomSerie, type Serie } from './cibles';
-import { anneauZone, chargementSujet, merPosee, creer, croix, estPetite, etiquetteUtile, fmtKm, fmtS, idsSerie, ligneFiche, optionsNoter, pastillesPour, poserComparaison, poserEnonce, prechargerEnonces, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
+import { anneauZone, cadrerVilles, chargementSujet, creer, croix, estPetite, etiquetteUtile, ficheDe, fmtKm, fmtS, idsSerie, lieuPose, ligneFiche, optionsNoter, pastillesPour, pointTouche, poserComparaison, poserEnonce, prechargerEnonces, RAYON_TOUCHE_PX, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
 import { vueNommer, type ReponseNommer } from './nommer';
 import { vueRetournee } from './retournee';
 import { curseurCharge, rendu, voisinsCharges, type RenduSujet } from './sujets';
@@ -340,9 +340,9 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
    * par « Voir » ou par un faux reste montrée, comme vu reste vrai). L'anneau
    * aussi tel quel : jugé de nouveau après le vol de « Voir », la zone n'est
    * plus petite et il disparaîtrait. `point` : un anneau en ce point, sans
-   * zone (la capitale montrée, D53 c).
+   * zone (la capitale montrée, D53 c ; le point touché d'une ville, de rayon `rayon`).
    */
-  let marques: { id: string; classe: string; anneau: boolean; point?: [number, number]; etiquette?: boolean }[] = [];
+  let marques: { id: string; classe: string; anneau: boolean; point?: [number, number]; rayon?: number; etiquette?: boolean }[] = [];
 
   const courante = () => cibles[i];
 
@@ -352,9 +352,9 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
   }
   function poser(m: (typeof marques)[number]): void {
     marques.push(m);
-    if (m.point) return t.carte.anneauEn(m.point, m.classe);
+    if (m.point) return t.carte.anneauEn(m.point, m.classe, m.rayon);
     t.carte.marquer(m.id, m.classe);
-    if (m.anneau) anneauZone(t.carte, m.id, merPosee(t.donnees, m.id), m.classe);
+    if (m.anneau) anneauZone(t.carte, m.id, lieuPose(t.donnees, m.id), m.classe);
     // Après une faute (#37) : son étiquette, remise avec elle au retour dans la vue.
     if (m.etiquette) t.carte.etiqueter(m.id, rs.etiquette(m.id), m.classe);
   }
@@ -364,6 +364,11 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
   const marquerPoint = (id: string) => {
     const p = rs.point(id);
     if (p) poser({ id, classe: 'juste', anneau: false, point: p });
+  };
+  /** Une ville : là où le doigt s'est posé, à côté de la vraie ville. */
+  const marquerTouche = (id: string, note: Parameters<typeof pointTouche>[1]) => {
+    const p = pointTouche(rs, note);
+    if (p) poser({ id, classe: 'choisi', anneau: false, point: p, rayon: RAYON_TOUCHE_PX });
   };
 
   // `reprise` (retour dans la vue) : la même question, ses essais, son « Voir »
@@ -592,7 +597,7 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
     });
     bilan.replaceChildren(
       ...croixBilan(),
-      creer('h2', {}, s ? remplir(textes.seance.titre_apprendre, { serie: nomSerie(s.id) }) : textes.seance.titre_revision),
+      creer('h2', {}, s ? remplir(textes.seance.titre_apprendre, { serie: nomSerie(s.id, lancement?.sujet) }) : textes.seance.titre_revision),
       creer('p', { class: 'hint seance-conseil' }, texte),
       creer('div', { class: 'essai-actions' }, commencer, autre),
     );
@@ -757,7 +762,7 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
     boutons.push(autre);
     bilan.replaceChildren(
       ...croixBilan(),
-      creer('h2', {}, s ? remplir(textes.seance.titre_apprendre, { serie: nomSerie(s.id) }) : textes.seance.titre_revision),
+      creer('h2', {}, s ? remplir(textes.seance.titre_apprendre, { serie: nomSerie(s.id, lancement?.sujet) }) : textes.seance.titre_revision),
       message,
       creer('div', { class: 'essai-actions' }, ...boutons),
     );
@@ -803,12 +808,13 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
     const j = o.libre?.(lancement, t) ?? null;
     journal = j;
     // Reconnaître : seuls les lieux qui se posent en QCM (D37 c : sous Capitales, pas les 9 pays au nom de leur capitale).
-    if (!surLaCarte) return nommer.demarrer(t, rs.sujet, nomSerie(s.id), melanger(ids.filter((id) => rs.qcmPosable(id))), { surReponse: (r) => void j?.(deNommer(r)) });
+    if (!surLaCarte) return nommer.demarrer(t, rs.sujet, nomSerie(s.id, lancement?.sujet), melanger(ids.filter((id) => rs.qcmPosable(id))), { surReponse: (r) => void j?.(deNommer(r)) });
     cibles = melanger(ids);
     i = 0;
     resultats = [];
     barre.hidden = false;
     afficherQuestion();
+    cadrerVilles(t, rs.sujet, ids, barre);
   }
 
   function finir(): void {
@@ -827,10 +833,10 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
     const rates = resultats.filter((r) => !r.premier);
     // Une erreur touchée : la fiche de son lieu, sur le terrain de la partie (#34, lot F6).
     const terrain = t.nom;
-    const ouvrir = ctx.ouvrirFiche;
+    const ouvrir = ficheDe(rs.sujet, ctx.ouvrirFiche);
     bilan.replaceChildren(
       ...croixBilan(),
-      creer('h2', {}, remplir(T.bilan_titre, { serie: nomSerie(serie?.id ?? '') })),
+      creer('h2', {}, remplir(T.bilan_titre, { serie: nomSerie(serie?.id ?? '', rs.sujet) })),
       creer(
         'p',
         { class: 'hint' },
@@ -974,11 +980,15 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
         poserComparaison(comparaison, !note.juste && r && r.id !== id ? rs.comparaison(r.id, id) : null);
         if (note.juste) {
           // Son étiquette si elle apprend quelque chose (la capitale, le drapeau), remise au retour dans la vue.
-          poser({ id, classe: 'juste', anneau: false, etiquette: etiquetteUtile(rs, id) });
+          // Une ville : son anneau, et le point touché.
+          poser({ id, classe: 'juste', anneau: rs.sujet === 'villes', etiquette: etiquetteUtile(rs, id) });
           marquerPoint(id);
+          marquerTouche(id, note);
+          // Au journal, la distance d'une ville même juste (D611), si c'est la première réponse.
+          if (rs.sujet === 'villes' && essais === 1 && !vu) premierFaux = note.distance_km;
           retro.className = 'essai-retro juste';
           // Le lieu de la question, quand l'énoncé ne le nommait pas (« La Paz, siège du gouvernement (Bolivie) ») : rs.retro.
-          const lieu = rs.retro(id);
+          const lieu = rs.retro(id, note.distance_km);
           retro.textContent = remplir(lieu ? T.juste_lieu : T.juste, {
             // Une zone admise (contestée, enclave) dit pourquoi ; sinon la pastille ou « au plus près ».
             via: texteAdmis(rs, id, note.admis) || (note.via === 'pastille' ? T.via_pastille : note.via === 'proche' ? T.via_proche : ''),
@@ -1000,10 +1010,12 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
           if (r && r.id !== id) poser({ id: r.id, classe: 'faux', anneau: false, etiquette: true });
           poser({ id, classe: 'juste', anneau: estPetite(t, id), etiquette: true });
           marquerPoint(id);
+          marquerTouche(id, note);
           retro.className = 'essai-retro faux';
+          const ecart = rs.ecart(id, r?.id ?? null, note.distance_km);
           retro.textContent = remplir(T.faux, {
-            touche: rs.touche(r?.id ?? null),
-            ou: note.distance_km != null ? remplir(T.faux_ou, { km: fmtKm(note.distance_km) }) : '',
+            touche: ecart ?? rs.touche(r?.id ?? null),
+            ou: ecart === null && note.distance_km != null ? remplir(T.faux_ou, { km: fmtKm(note.distance_km) }) : '',
             suite: rs.fauxSuite(id),
           });
         }

@@ -50,7 +50,7 @@ export function nomEpreuve(epreuve: string): string {
   if (serie === undefined) return nomSerie(epreuve);
   if (cle === 'localiser') return nomSerie(serie);
   const sujet = nomSujet(cle ?? '');
-  const nom = nomSerie(serie);
+  const nom = nomSerie(serie, cle);
   return nom === sujet ? nom : remplir(T.epreuve_sujet, { sujet, serie: nom });
 }
 
@@ -58,8 +58,8 @@ export function nomEpreuve(epreuve: string): string {
 function nomLigne(epreuve: string): string {
   const d = difficulteQuiz(epreuve);
   if (d) return nomDifficulte(d);
-  const serie = epreuve.split(':')[2];
-  return epreuve === GENERAL || serie === undefined ? nomEpreuve(epreuve) : nomSerie(serie);
+  const [, cle, serie] = epreuve.split(':');
+  return epreuve === GENERAL || serie === undefined ? nomEpreuve(epreuve) : nomSerie(serie, cle);
 }
 
 const estModeEpreuve = (m: string | null): m is ModeEpreuve => (MODES_EPREUVE as readonly (string | null)[]).includes(m);

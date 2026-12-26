@@ -69,6 +69,11 @@
 // viennent d'un morceau chargé à la demande (voisins.ts) : chargerVoisins de
 // commun.ts, avant la partie, comme les silhouettes.
 //
+// Villes (étude J4 § 4, lot 4b ; D609 à D612) : la cible est la ville, un point ; « Touche : Lyon », juste à 100 km au
+// plus et la plus proche du doigt (noterPoint, map/pick.ts) ; un point allumé, « Quelle est cette ville ? », quatre
+// noms, les plus proches du même pays d'abord ; la rétroaction dit la distance (« Lyon, à 84 km ») et, sur une faute, la
+// ville la plus proche du doigt (« à 135 km, plus près de Grenoble »).
+//
 // Habitants et Superficies (étude J4 § 5, lot 3 ; D613 à D617) : la cible est le pays. Leur rendu (Reconnaître et le
 // QCM : « Lequel compte environ », la valeur dans la barre au lieu de la zone allumée, quatre pays) et le curseur de
 // Trouver et des épreuves (ModuleCurseur.question) viennent d'un morceau chargé à la demande avec leurs chiffres
@@ -76,6 +81,7 @@
 import type { SorteAdmise } from '../map/acceptes';
 import { ADMET_EN_PLUS, capitalesChargees, type Capitale, type DonneesCapitales } from '../map/capitales';
 import { drapeauxCharges, type DonneesDrapeaux } from '../map/drapeaux';
+import { villesChargees, type Ville } from '../map/villes';
 import { mersChargees, mersPareilles, nomsMersCharges, parenteMer, zonesParties } from '../map/mers';
 import type { DonneesCarte } from '../map/donnees';
 import type { EtiquetteCarte } from '../map/etiquettes';
@@ -86,8 +92,9 @@ import type { ModuleSilhouettes, Outils } from './silhouettes';
 import type { ModuleVoisins, Outils as OutilsVoisins } from './voisins';
 import type { ModuleCurseur, Outils as OutilsCurseur } from './curseur';
 import { tracer } from './vignettes';
-import { formePays } from './formes';
-import { leurresParmi, type StrategieLeurres } from './qcm';
+import { deVille, formePays } from './formes';
+import { fmtKm } from './distances';
+import { leurresParmi, leurresVilles, type StrategieLeurres } from './qcm';
 import { remplir, textes, type Textes } from './textes';
 
 /** Les sujets qui ont leur rendu : ceux qui ont leurs textes (textes.sujets). */
@@ -178,9 +185,15 @@ export interface RenduSujet {
   /**
    * La rétroaction d'une réponse juste dit le lieu de la question, quand
    * l'énoncé ne le nommait pas (« La Paz, siège du gouvernement (Bolivie) ») ;
-   * '' pour les pays et les communes (l'énoncé l'a nommé).
+   * '' pour les pays et les communes (l'énoncé l'a nommé). `km` : la distance
+   * du toucher à la cible, que les villes disent (« Lyon, à 84 km »).
    */
-  retro(id: string): string;
+  retro(id: string, km?: number | null): string;
+  /**
+   * Un toucher faux dit par son écart à la cible, au lieu de ce qu'on a touché et de la distance au bord : les villes
+   * (« à 135 km, plus près de Grenoble » ; `touche` : la ville la plus proche du doigt) ; null pour les autres sujets.
+   */
+  ecart(id: string, touche: string | null, km: number | null): string | null;
   /** Le point [lon, lat] marqué d'un anneau à la rétroaction (la ville montrée, D53 c) ; null sans point. */
   point(id: string): [number, number] | null;
   /** Les points de tout ce que « Révéler » montre (les capitales justes) ; [] sans point. */
@@ -250,6 +263,8 @@ export interface DonneesSujet {
   nomsMers?: Readonly<Record<string, string>> | null;
   /** Les formes du terrain (DonneesCarte.entites) : ce que dessinent les silhouettes. */
   entites?: readonly Entite<Lieu>[];
+  /** Les villes posées sur la carte du terrain (DonneesCarte.villes) ; à défaut, celles déjà lues (villesChargees). */
+  villes?: readonly Ville[];
   /** Les zones contestées du terrain (DonneesCarte.contestees) : hachurées sur une silhouette. */
   contestees?: DonneesCarte['contestees'];
 }
@@ -303,7 +318,7 @@ export function nomDe(d: DonneesSujet, id: string): string {
 }
 
 /** Le rendu d'un sujet, sur ses textes, les données de son terrain et ses options. */
-export type Fabrique = (ts: TextesSujet, d: DonneesSujet, o: OptionsRendu) => Omit<RenduSujet, 'sujet' | 'textes' | 'etiquette'> & Partial<Pick<RenduSujet, 'etiquette'>>;
+export type Fabrique = (ts: TextesSujet, d: DonneesSujet, o: OptionsRendu) => Omit<RenduSujet, 'sujet' | 'textes' | 'etiquette' | 'ecart'> & Partial<Pick<RenduSujet, 'etiquette' | 'ecart'>>;
 
 /** Les textes de chaque sujet : une clé de moins qu'aux pays ne compile pas. */
 const TEXTES: Readonly<Record<SujetRendu, TextesSujet>> = textes.sujets;
@@ -548,6 +563,40 @@ const parMer: Fabrique = (ts, d) => {
     },
   };
 };
+
+const TV = textes.villes;
+
+/**
+ * Villes (étude J4 § 4) : la cible est la ville. Lève si elles ne sont pas lues (une partie ne part qu'après elles :
+ * commun.ts avecSujet, la séance, le quiz).
+ */
+const parVille: Fabrique = (ts, d) => {
+  const villes = d.villes?.length ? d.villes : villesChargees();
+  if (!villes?.length) throw new Error('villes : données pas chargées');
+  const parId = new Map(villes.map((v) => [v.id, v]));
+  const nom = (id: string) => parId.get(id)?.nom ?? nomDe(d, id);
+  const leurres = leurresVilles(parId);
+  return {
+    enonce: (id) => ({ invite: ts.enonce, objet: { texte: nom(id) } }),
+    consigneQcm: () => ts.consigne_nommer,
+    choix: (id) => ({ texte: nom(id) }),
+    nomChoix: nom,
+    revelation: (id) => ({ texte: nom(id) }),
+    nomBilan: (id) => nom(id),
+    lieu: nom,
+    lieuArticle: nom,
+    touche: (id) => (id ? nom(id) : ts.la_mer),
+    fauxSuite: (id) => remplir(ts.faux_suite, { cible: nom(id) }),
+    expire: (id) => remplir(ts.expire, { cible: nom(id) }),
+    ...SANS_PLUS,
+    retro: (id, km) => (km == null ? '' : remplir(TV.retro, { ville: nom(id), km: fmtKm(km) })),
+    // Trop loin de la ville demandée, mais aucune autre plus près : la distance seule.
+    ecart: (id, touche, km) =>
+      km == null ? ts.la_mer : touche && touche !== id ? remplir(TV.ecart_ville, { km: fmtKm(km), ville: deVille(nom(touche)) }) : remplir(TV.ecart, { km: fmtKm(km) }),
+    qcmLeurres: () => leurres,
+  };
+};
+
 /** Le morceau des silhouettes, une fois chargé (chargerSilhouettes) : leur rendu et leurs données. */
 let silhouettes: ModuleSilhouettes | null = null;
 let silhouettesEnCours: Promise<ModuleSilhouettes> | null = null;
@@ -655,6 +704,7 @@ const FABRIQUES: Readonly<Record<SujetRendu, Fabrique>> = {
   drapeaux: parDrapeau,
   silhouettes: parSilhouette,
   voisins: parVoisins,
+  villes: parVille,
   habitants: parGrandeur('habitants'),
   superficies: parGrandeur('superficies'),
   mers: parMer,
@@ -682,7 +732,7 @@ export function rendu(sujet: string, d: DonneesSujet, o: OptionsRendu = {}): Ren
   const s = verifier(sujet);
   const f = FABRIQUES[s](TEXTES[s], d, o);
   // Sans étiquette propre au sujet : le nom de la zone (lieu).
-  return { sujet: s, textes: TEXTES[s], etiquette: (id) => ({ texte: f.lieu(id) }), ...f };
+  return { sujet: s, textes: TEXTES[s], etiquette: (id) => ({ texte: f.lieu(id) }), ecart: () => null, ...f };
 }
 
 /**

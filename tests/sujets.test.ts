@@ -49,7 +49,7 @@ describe('rendu par sujet', () => {
   it('chaque sujet de Jouer et chaque domaine jouable a son rendu ; un sujet sans rendu lève, plutôt que d’afficher un pays', () => {
     for (const s of SUJETS) expect(estSujetRendu(s.id), s.id).toBe(true);
     for (const d of DOMAINES_JOUABLES) expect(estSujetRendu(d), d).toBe(true);
-    expect(Object.keys(textes.sujets)).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'habitants', 'superficies', 'mers', 'communes']);
+    expect(Object.keys(textes.sujets)).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'voisins', 'villes', 'habitants', 'superficies', 'mers', 'communes']);
     // Le sujet factice des tests n'existe pas dans le code livré.
     expect(estSujetRendu('factice')).toBe(false);
     expect(estSujetRendu('toString')).toBe(false);

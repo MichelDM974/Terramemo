@@ -59,10 +59,10 @@ export const SERIE_MERS = 'mers';
 /** Nom affiché d'un continent (fichier de langue) ; l'id anglais de pays.json sinon. */
 export const nomContinent = (c: string): string => (textes.continents as Record<string, string>)[c] ?? c;
 
-/** Nom affiché d'une série : « Tous les pays », un continent, « La Réunion », « Océans et mers », « Essai J0 ». */
-export function nomSerie(id: string): string {
+/** Nom affiché d'une série : « Tous les pays » (« Toutes les villes » sous le `sujet` Villes), un continent, « La Réunion », « Océans et mers », « Essai J0 ». */
+export function nomSerie(id: string, sujet?: string): string {
   if (id === SERIE_ESSAI) return textes.toucher.serie_essai;
-  if (id === SERIE_TOUS) return textes.toucher.serie_tous;
+  if (id === SERIE_TOUS) return sujet === 'villes' ? textes.toucher.serie_toutes_villes : textes.toucher.serie_tous;
   if (id === SERIE_REUNION) return textes.terrains.reunion.serie;
   if (id === SERIE_MERS) return textes.jouer.sujets.mers.nom;
   return nomContinent(id);

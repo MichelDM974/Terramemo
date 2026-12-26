@@ -99,6 +99,8 @@ export const aideSujet = (sujet: string, branche: Branche): string =>
     ? J.visuel_silhouettes
     : sujet === 'voisins'
       ? J.voisins
+      : sujet === 'villes'
+        ? J.villes
       : grandeur(sujet)
         ? sujet === 'superficies'
           ? `${J.grandeurs} ${J.grandeurs_trace}`
@@ -389,7 +391,7 @@ export function vueJouer(ctx: ContexteVue, arbre: Arbre, o: OptionsJouer): VueJo
               choisir(
                 bouton(
                   { 'data-serie': s.id, class: s.id === SERIE_TOUS ? 'jouer-tuile jouer-large' : 'jouer-tuile' },
-                  nomSerie(s.id),
+                  nomSerie(s.id, n.sujet),
                   compteSerie(n.sujet, s.n),
                   '',
                   '',

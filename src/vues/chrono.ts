@@ -48,7 +48,7 @@ import { adresse, estEpreuve, niveauDe, type Lancement } from './arbre';
 import { melanger, type Serie } from './cibles';
 import { blocClassement, publierPartie } from './classement';
 import { creerJauge } from './jauge';
-import { anneauSiPetite, attendreEnonces, creer, croix, etiqueterFaute, fmtKm, idsSerie, ligneFiche, optionsNoter, pastillesPour, poserEnonce, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
+import { anneauSiPetite, attendreEnonces, cadrerVilles, creer, croix, etiqueterFaute, ficheDe, idsSerie, ligneFiche, optionsNoter, pastillesPour, pointTouche, poserEnonce, RAYON_TOUCHE_PX, rendreFocusLigne, texteAdmis, texteBilanFaux, texteFauxEpreuve, type ContexteVue, type Vue } from './commun';
 import { nomEpreuve } from './general';
 import { fmtJustes, fmtTemps, nomMode, scoreCourt, scoreEntier, scoreLong } from './scores';
 import { creerSuite } from './suite';
@@ -281,6 +281,7 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
       );
       barre.hidden = false;
       poser();
+      cadrerVilles(t, r.sujet, ids, barre);
     };
     const lancer = () => {
       const cibles = melanger(ids);
@@ -470,18 +471,12 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
           details.has(q.id)
           ? remplir(E.bilan_faux_touche, { pays: r.nomBilan(q.id, 'localiser'), touche: details.get(q.id)! })
           : // Sans distance (une faute des Voisins, un toucher hors du globe) : le pays touché seul.
-          q.distance_km == null
-          ? remplir(E.bilan_faux_touche, { pays: r.nomBilan(q.id, 'localiser'), touche: r.touche(q.touche) })
-          : remplir(E.bilan_faux, {
-            pays: r.nomBilan(q.id, 'localiser'),
-            touche: r.touche(q.touche),
-            km: fmtKm(q.distance_km),
-          });
+            texteBilanFaux(r, q.id, q.touche, q.distance_km);
     const s = serie;
     const [ligneScore, detail] = lignesScore(epreuve, score, partie.cibles.length);
     // Une erreur touchée : la fiche de son lieu, sur le terrain de la partie (#34, lot F6).
     const terrain = t.nom;
-    const ouvrir = ctx.ouvrirFiche;
+    const ouvrir = ficheDe(r.sujet, ctx.ouvrirFiche);
     const versCarte = o.versCarte;
     bilan.replaceChildren(
       // « × » : le bilan fermé pour de bon (comme « Autre série »), puis la carte.
@@ -602,23 +597,21 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
         const q = partie!.repondre(r?.id ?? null, note.juste, note.distance_km, temps_ms);
         carte.effacerMarques();
         carte.marquer(id, 'juste');
+        const doigt = pointTouche(rs, note);
+        if (doigt) carte.anneauEn(doigt, 'choisi', RAYON_TOUCHE_PX);
         if (q.juste) {
+          if (doigt) anneauSiPetite(t, id, 'juste');
           retro.className = 'essai-retro juste';
           const admis = texteAdmis(rs, id, note.admis);
           // Le pays de la question, que l'énoncé ne nommait pas (« La Paz (Bolivie) ») ; sans anneau en épreuve (D53 c).
-          const lieu = rs.retro(id);
+          const lieu = rs.retro(id, note.distance_km);
           retro.textContent = `${remplir(E.juste, { admis })}${lieu ? ` · ${lieu}` : ''}`;
         } else {
           if (r && r.id !== id) carte.marquer(r.id, 'faux');
           anneauSiPetite(t, id, 'juste');
           etiqueterFaute(carte, rs, r?.id ?? null, id);
           retro.className = 'essai-retro faux';
-          // La distance au bord, sans points (décision « Barème et classements ») : de quoi apprendre de l'erreur.
-          retro.textContent = remplir(E.faux, {
-            touche: rs.touche(r?.id ?? null),
-            km: note.distance_km == null ? '—' : fmtKm(note.distance_km),
-            cible: rs.lieu(id),
-          });
+          retro.textContent = texteFauxEpreuve(rs, id, r?.id ?? null, note.distance_km);
         }
         apres(q);
         return { pick: r, cible: id, juste: note.juste, distance_km: note.distance_km };
