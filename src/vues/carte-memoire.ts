@@ -11,6 +11,7 @@
 // (la vue Carte pose la couche marine), les pays neutres.
 import type { Memoire } from '../journal/memoire';
 import { estIdMer, IDS_MERS } from '../map/mers';
+import { estIdVille, IDS_VILLES } from '../map/villes';
 import type { NomTerrain } from '../map/types';
 import { aVoisins, DOMAINES_JOUABLES, jouablesDu, SANS_SILHOUETTE, SANS_VOISIN, type Domaine } from '../srs/fiches';
 import { maitrises, memoireEntite, seauxEntites, type Seau } from '../srs/planif';
@@ -145,11 +146,12 @@ export function carteMemoire(m: Memoire, actif: () => boolean, o: OptionsCarteMe
     };
     // Une zone marine : sa mémoire des mers (« Vu 2 fois · revient demain »), quel que soit le sujet montré.
     if (estIdMer(id)) return jouables.includes('mers') ? [ligne('mers')] : null;
+    if (estIdVille(id)) return jouables.includes('villes') ? [ligne('villes')] : null;
     // Les sujets qui jouent cette zone : sur le monde, le pays, sa capitale, son drapeau, ses voisins s'il en a (J4) ; les
-    // mers ont leurs propres zones.
-    const ici = jouablesDu(t, jouables).filter((x) => x !== 'mers' && (x !== 'voisins' || aVoisins(id)));
-    // Un seul sujet : la ligne d'avant, telle quelle (celui de la zone, si le sujet montré est celui des mers).
-    if (ici.length < 2) return [ligne(d === 'mers' ? (ici[0] ?? d) : d)];
+    // mers et les villes ont leurs propres lieux.
+    const ici = jouablesDu(t, jouables).filter((x) => x !== 'mers' && x !== 'villes' && (x !== 'voisins' || aVoisins(id)));
+    // Un seul sujet : la ligne d'avant, telle quelle (celui de la zone, si le sujet montré est celui des mers ou des villes).
+    if (ici.length < 2) return [ligne(d === 'mers' || d === 'villes' ? (ici[0] ?? d) : d)];
     return ici.map((x) => {
       const ts = textesSujet(x).memoire;
       const e = memoireEntite(m.etat(), x, id, m.jour());
@@ -174,7 +176,10 @@ export function carteMemoire(m: Memoire, actif: () => boolean, o: OptionsCarteMe
     maitrises(t, total) {
       if (!pret()) return null;
       // Les mers : leurs 50 zones, accordé à « mer » (textes.sujets.mers.memoire.maitrises) ; les autres sujets, le texte d'avant.
-      if (sujet(t) === 'mers') return remplir((textesSujet('mers').memoire as { maitrises?: string }).maitrises ?? M.maitrises, { n: maitrises(seaux(t)), total: IDS_MERS.length });
+      const d = sujet(t);
+      // De même les 200 villes.
+      if (d === 'mers' || d === 'villes')
+        return remplir((textesSujet(d).memoire as { maitrises?: string }).maitrises ?? M.maitrises, { n: maitrises(seaux(t)), total: (d === 'mers' ? IDS_MERS : IDS_VILLES).length });
       const sans = sujet(t) === 'voisins' ? SANS_VOISIN.size : sujet(t) === 'silhouettes' ? SANS_SILHOUETTE.size : 0;
       return remplir(M.maitrises, { n: maitrises(seaux(t)), total: total - sans });
     },

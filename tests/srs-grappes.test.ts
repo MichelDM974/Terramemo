@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Lieu, Pays } from '../src/map/types';
-import { grappes, grappesCommunes, grappesPays, ORDRE_CONTINENTS, type EntiteGrappe } from '../src/srs/grappes';
+import { lireVilles } from '../src/map/villes';
+import { grappes, grappesCommunes, grappesPays, grappesVilles, ORDRE_CONTINENTS, type EntiteGrappe } from '../src/srs/grappes';
 
 const lire = <T>(f: string): T => JSON.parse(readFileSync(f, 'utf8')) as T;
 const pays = lire<Pays[]>('public/geo/pays.json');
@@ -218,5 +219,48 @@ describe('grappes des drapeaux', () => {
     ]) {
       for (const id of [a, b]) expect(gs.find((g) => g.membres.includes(id!))!.membres.length, id).toBeGreaterThan(2);
     }
+  });
+});
+
+// Les villes (J4, lot 4b ; étude 2026-11-25-j4-conception.md § 4.4) : leurs propres grappes, par pays et par voisinage.
+describe('grappes des villes', () => {
+  const villes = lireVilles(lire('public/geo/villes.json'), lire('public/geo/villes.fr.json'));
+  const parId = new Map(villes.map((v) => [v.id, v]));
+  const gs = grappesVilles(villes);
+  const ville = (nom: string) => villes.find((v) => v.nom === nom)!;
+  const grappeDe = (nom: string) => gs.find((g) => g.membres.includes(ville(nom).id))!;
+
+  it('chaque ville jouable dans une grappe et une seule ; de 5 à 9 villes, d’un seul continent', () => {
+    expect(gs.flatMap((g) => g.membres).sort()).toEqual(villes.map((v) => v.id).sort());
+    expect(gs.flatMap((g) => g.membres)).toHaveLength(200);
+    for (const g of gs) {
+      expect(g.membres.length, g.id).toBeGreaterThanOrEqual(5);
+      expect(g.membres.length, g.id).toBeLessThanOrEqual(9);
+      expect(new Set(g.membres.map((id) => parId.get(id)!.continent)).size, g.id).toBe(1);
+    }
+  });
+
+  it('par pays d’abord : la France, l’Italie, l’Allemagne, la Russie et la Suisse ont les leurs ensemble ; un pays de moins de 5 villes rejoint ses voisins', () => {
+    for (const p of ['FRA', 'ITA', 'DEU', 'RUS', 'CHE']) {
+      const ids = villes.filter((v) => v.pays === p && v.rattachement === null).map((v) => v.id);
+      expect(ids.length, p).toBeGreaterThanOrEqual(5);
+      expect(gs.filter((g) => ids.some((id) => g.membres.includes(id))), p).toHaveLength(1);
+    }
+    expect(grappeDe('Lisbonne')).toBe(grappeDe('Madrid'));
+    expect(grappeDe('Andorre-la-Vieille')).toBe(grappeDe('Toulouse'));
+  });
+
+  it('une ville contestée (D622) part de son point, jamais d’un pays : Jérusalem avec les villes proches', () => {
+    const contestees = villes.filter((v) => v.rattachement !== null);
+    expect(contestees.map((v) => v.nom)).toContain('Jérusalem');
+    expect(grappeDe('Jérusalem').membres).toContain(ville('Tel Aviv').id);
+  });
+
+  it('les plus connues d’abord dans une grappe ; déterministe', () => {
+    for (const g of gs) {
+      const rangs = g.membres.map((id) => parId.get(id)!.rang);
+      expect(rangs, g.id).toEqual([...rangs].sort((a, b) => a - b));
+    }
+    expect(grappesVilles(melanger(villes, graine(4)))).toEqual(gs);
   });
 });

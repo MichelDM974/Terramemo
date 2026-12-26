@@ -5,7 +5,7 @@
 // La Réunion (un seul groupe, découpé en paquets voisins), et aux océans et
 // mers (les océans d'abord, puis les mers par bassin : grappesMers).
 
-import type { Lieu, Mer, Pays } from '../map/types';
+import type { Lieu, Mer, Pays, Ville } from '../map/types';
 
 /** Ce que le découpage lit d'une entité. */
 export interface EntiteGrappe {
@@ -314,4 +314,21 @@ export function grappesMers(mers: readonly Mer[], serie = 'mers'): Grappe[] {
     for (const x of g) res.push({ ...x, continent: serie });
   }
   return res;
+}
+
+/** Villes : paquets de 7 visés (étude J4 § 4.4). */
+export const TAILLE_GRAPPE_VILLES = 7;
+
+/**
+ * Grappes des villes (étude J4 § 4.4) : 35 grappes de 5 à 9 (comme les pays : 9 ne se coupent pas en deux paquets de 5),
+ * par pays, un pays de moins de 5 villes rejoignant le plus proche de son
+ * continent, un groupe trop grand découpé en paquets voisins. Une ville contestée (rattachement écrit, D622) part
+ * seule : elle rejoint les villes les plus proches, jamais un pays par son nom. Dans une grappe et entre les grappes
+ * d'un continent, les villes les plus connues d'abord : la notoriété (l'inverse du rang) tient lieu de superficie.
+ */
+export function grappesVilles(villes: readonly Ville[]): Grappe[] {
+  return grappes(
+    villes.map((v) => ({ id: v.id, point: v.point, groupe: v.rattachement === null ? v.pays : v.id, continent: v.continent, superficie_km2: 1000 / v.rang })),
+    { taille: TAILLE_GRAPPE_VILLES },
+  );
 }

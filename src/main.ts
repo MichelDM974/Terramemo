@@ -38,7 +38,7 @@ import { vueALaDemande } from './vues/a-la-demande';
 import { creerAccueil, sessionPerdue, type Accueil } from './vues/accueil';
 import { adresse, creerArbre, depuisAncre, estEpreuve, garderDerniere, type Arbre, type Lancement } from './vues/arbre';
 import { catalogue, serieEssai, type Serie } from './vues/cibles';
-import { barrePartieVisible, poserMers, type Vue } from './vues/commun';
+import { barrePartieVisible, poserMers, poserVilles, type Vue } from './vues/commun';
 import type { Difficulte } from './quiz/types';
 import { vueChrono } from './vues/chrono';
 import { preparerQuiz, vueQuiz } from './vues/quiz';
@@ -846,6 +846,7 @@ async function demarrer(): Promise<void> {
     monde: donnees,
     // Les fiches de mers : la couche marine lue puis posée sur la carte du monde avant la séance.
     chargerMers: () => poserMers(ctx) ?? Promise.resolve(),
+    chargerVilles: () => poserVilles(ctx) ?? Promise.resolve(),
     ile: () => terrains?.deja('reunion')?.donnees ?? null,
     charger: (t) => terrains?.charger(t) ?? Promise.reject(new Error('terrains pas prêts')),
     // Le lieu retenu par la fiche (D58 b, § 5.6) : sa grappe est la prochaine du sujet.

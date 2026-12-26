@@ -9,7 +9,7 @@
 // ceux du J6 le code INSEE du département (`departements:2A:localiser`,
 // `prefectures:971:nommer`) ou `R` et le code de la région (`regions:R84:…`, D867 a).
 import type { NomTerrain } from '../map/types';
-import { SILHOUETTES_VISIBLES } from '../visibles';
+import { SILHOUETTES_VISIBLES, VILLES_VISIBLES } from '../visibles';
 
 /**
  * Un domaine = un sujet de Jouer, du même nom (étude J2 § 3.1). Ces noms vont
@@ -81,11 +81,11 @@ export const DOMAINES: readonly Domaine[] = [
  * sujet. Capitales au lot 1, drapeaux au lot 2, mers au lot 3b ; les
  * silhouettes du J4 (lot 1) quand leur liste est relue (SILHOUETTES_VISIBLES,
  * src/visibles.ts) ; les voisins (lot 2) ; les habitants et les superficies
- * (lot 3). Dans
+ * (lot 3) ; les villes (lot 4b, VILLES_VISIBLES). Dans
  * l'ordre des sujets de Jouer (D53 b, décision « Ordre des sujets ») : celui
  * du choix du sujet de la carte de la mémoire.
  */
-export const DOMAINES_JOUABLES: readonly Domaine[] = ['pays', 'capitales', 'drapeaux', ...(SILHOUETTES_VISIBLES ? (['silhouettes'] as const) : []), 'voisins', 'habitants', 'superficies', 'mers', 'communes'];
+export const DOMAINES_JOUABLES: readonly Domaine[] = ['pays', 'capitales', 'drapeaux', ...(SILHOUETTES_VISIBLES ? (['silhouettes'] as const) : []), 'voisins', ...(VILLES_VISIBLES ? (['villes'] as const) : []), 'habitants', 'superficies', 'mers', 'communes'];
 
 /**
  * Une table par domaine, chaque valeur tirée de son nom : toutes les clés de

@@ -47,6 +47,7 @@
 // (OptionsSeances.prefere, D58 b), aussi pour la grappe de pays de la Révision
 // du jour. comptes() avec un lieu rend l'état du bouton et le refus
 // qu'ouvrir() rendrait (refusDe, partagé) : la fiche ne lit que cela.
+import { empriseVilles } from '../map/villes';
 import { capitalesChargees, chargerCapitales } from '../map/capitales';
 import { chargerDrapeaux, drapeauxCharges, prechargerJustes } from '../map/drapeaux';
 import type { DonneesCarte } from '../map/donnees';
@@ -55,7 +56,7 @@ import { empriseMer } from '../map/mers';
 import type { Lieu, NomTerrain } from '../map/types';
 import type { Memoire } from '../journal/memoire';
 import { analyser, aSilhouette, aVoisins, DOMAINES_JOUABLES, estDomaine, former, jouablesDu, type Domaine } from '../srs/fiches';
-import { grappesCommunes, grappesMers, grappesPays, type Grappe } from '../srs/grappes';
+import { grappesCommunes, grappesMers, grappesPays, type Grappe, grappesVilles } from '../srs/grappes';
 import {
   dues,
   entreesDuJour,
@@ -74,7 +75,7 @@ import { evenementReponse, Seance, type BilanSeance, type PlanSeance } from '../
 import type { Terrain } from '../terrains';
 import type { Lancement } from './arbre';
 import { nomSerie, SERIE_TOUS } from './cibles';
-import { chargerCurseur, chargerVoisins, creer, croix, fmtKm, ligneFiche } from './commun';
+import { chargerCurseur, chargerVoisins, creer, croix, ficheDe, fmtKm, ligneFiche } from './commun';
 import type { DemandeSeance, FabriqueSeances, PiloteSeance, RefusSeance, ReponseJouee } from './essai';
 import { chargerSilhouettes, curseurCharge, rendu, silhouettesChargees, textesSujet, voisinsCharges } from './sujets';
 import { remplir, textes } from './textes';
@@ -165,6 +166,8 @@ export interface OptionsSeances {
    * fiches de mers ; sans lui, elles attendent (comme hors ligne).
    */
   chargerMers?: () => Promise<unknown>;
+  /** Lit les villes et les pose sur la carte du monde (main.ts : commun.ts poserVilles), avant une séance qui en a ; sans lui, elles attendent. */
+  chargerVilles?: () => Promise<unknown>;
   /** Charge le morceau des silhouettes et silhouettes.json (chargerSilhouettes par défaut ; les tests : un échec, une attente). */
   chargerSilhouettes?: () => Promise<unknown>;
   /** Charge le morceau du curseur et les chiffres des grandeurs (chargerCurseur par défaut ; les tests : un échec, une attente). */
@@ -267,6 +270,13 @@ export function creerSeances(o: OptionsSeances): Seances {
   let voisins: InfoDomaine | null = null;
   const infoVoisins = (): InfoDomaine =>
     (voisins ??= infoDomaine('voisins', 'monde', o.monde, pays.toutes.map((g) => ({ ...g, membres: g.membres.filter(aVoisins) })).filter((g) => g.membres.length)));
+  /** Les villes (étude J4 § 7.5), une fois posées sur le monde (o.monde.villes) : leurs grappes (aucun prérequis, D602) et l'emprise de leurs points. */
+  let villes: InfoDomaine | null = null;
+  const infoVilles = (): InfoDomaine | null => {
+    const vs = o.monde.villes ?? [];
+    if (!vs.length) return null;
+    return (villes ??= { domaine: 'villes', terrain: 'monde', donnees: o.monde, toutes: grappesVilles(vs), emprise: (ids) => empriseVilles(vs.filter((v) => ids.includes(v.id))) });
+  };
   const toujoursLa = (info: () => InfoDomaine): SourceDomaine => ({ info, aCharger: false, charger: () => Promise.resolve() });
   /** La source de chaque domaine ; null : pas encore posable. */
   function source(d: Domaine): SourceDomaine | null {
@@ -284,6 +294,9 @@ export function creerSeances(o: OptionsSeances): Seances {
       case 'mers':
         // Les grappes des mers et ce que montrent leurs questions : la couche marine, lue et posée sur la carte avant la séance.
         return { info: infoMers, aCharger: true, charger: () => o.chargerMers?.() ?? Promise.reject(new Error('mers : pas de chargeur')) };
+      case 'villes':
+        // Leurs grappes et leurs noms : villes.json, lu et posé sur la carte avant la séance.
+        return { info: infoVilles, aCharger: true, charger: () => o.chargerVilles?.() ?? Promise.reject(new Error('villes : pas de chargeur')) };
       case 'silhouettes':
         // Ce que montrent ses questions (le dessin) : son morceau et silhouettes.json, chargés avant la séance.
         return {
@@ -299,7 +312,6 @@ export function creerSeances(o: OptionsSeances): Seances {
         // Les grappes des pays ; ce que posent leurs questions (le curseur, le QCM sur le nombre) et leurs chiffres
         // (fiches-monde.json), chargés avant la séance.
         return { info: () => (curseurCharge() ? commePays(d) : null), aCharger: true, charger: () => (o.chargerCurseur ?? (() => chargerCurseur(o.monde)))() };
-      case 'villes':
       case 'fleuves':
       case 'montagnes':
       case 'deserts':
@@ -592,10 +604,10 @@ export function creerSeances(o: OptionsSeances): Seances {
             const f = analyser(r.fiche);
             const rs = rendu(f?.domaine ?? x.info.domaine, x.info.donnees);
             const sens = f?.sens ?? 'localiser';
-            return { ...r, sens, nom: rs.nomBilan(r.id, sens), lieu: rs.lieu(r.id), terrain: x.info.terrain, ts: rs.textes };
+            return { ...r, sens, nom: rs.nomBilan(r.id, sens), lieu: rs.lieu(r.id), terrain: x.info.terrain, ts: rs.textes, ouvrir: ficheDe(rs.sujet, actions.fiche) };
           }),
         );
-        const lignes: HTMLElement[] = [croix(actions.carte), creer('h2', {}, d.sorte === 'apprendre' ? remplir(S.titre_apprendre, { serie: nomSerie(d.serie.id) }) : S.titre_revision)];
+        const lignes: HTMLElement[] = [croix(actions.carte), creer('h2', {}, d.sorte === 'apprendre' ? remplir(S.titre_apprendre, { serie: nomSerie(d.serie.id, d.sujet) }) : S.titre_revision)];
         if (!m.garde) lignes.push(creer('p', { class: 'hint seance-avis' }, S.non_garde));
         if (revisions.n) lignes.push(creer('p', { class: 'seance-resume' }, remplir(S.bilan_revisions, { premiers: revisions.premiers, n: revisions.n })));
         if (nouveaux.length) lignes.push(creer('p', { class: 'seance-resume' }, remplir(S.bilan_nouveaux, { noms: nouveaux.join(', ') })));
@@ -617,7 +629,7 @@ export function creerSeances(o: OptionsSeances): Seances {
                     : r.distance_km != null
                       ? remplir(r.ts.rate_km, { nom: r.nom, km: fmtKm(r.distance_km) })
                       : remplir(r.ts.rate_trouver, { nom: r.nom }),
-                  actions.fiche && (() => actions.fiche!(r.terrain, r.id)),
+                  r.ouvrir && (() => r.ouvrir!(r.terrain, r.id)),
                 ),
               ),
             ),

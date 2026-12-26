@@ -11,8 +11,11 @@
 // ses alias (« mer d'Oman » pour la mer d'Arabie), lus à la première frappe
 // (mers.json et mers.fr.json, sans géométrie) ; choisie, une mer est cadrée
 // par son emprise et allumée (explorer.ts : la couche fine posée d'abord).
-// Les villes viendront au J4.
+// Les villes du jeu (J4, étude § 4.4) : une ligne par ville qui n'est pas déjà là comme capitale, avec ses alias (Mumbai
+// pour Bombay), lues à la première frappe ; choisie, son pays et un anneau à son point, comme une capitale.
 import { chargerCapitales, type DonneesCapitales } from '../map/capitales';
+import { chargerVilles, type Ville } from '../map/villes';
+import { VILLES_VISIBLES } from '../visibles';
 import type { DonneesCarte } from '../map/donnees';
 import { chargerInfosMers, type InfosMers } from '../map/mers';
 import { REUNION } from '../map/terrain';
@@ -71,6 +74,24 @@ export function lieuxCapitales(c: DonneesCapitales, nomsPays: Readonly<Record<st
   });
 }
 
+/**
+ * Les villes : « ville (France) », ou le rattachement écrit d'une ville contestée (D622), jamais un pays. Sans celles que
+ * la liste a déjà comme capitales (leur Qid parmi les justes).
+ */
+export function lieuxVilles(villes: readonly Ville[], c: DonneesCapitales, nomsPays: Readonly<Record<string, string>>): LieuTrouve[] {
+  const deja = new Set([...c.parPays.values()].flatMap((p) => p.justes.map((x) => x.q)));
+  return villes
+    .filter((v) => !deja.has(v.id))
+    .map((v) => ({
+      terrain: 'monde' as const,
+      id: v.pays,
+      nom: v.nom,
+      detail: v.rattachement ?? remplir(textes.villes.avec_pays, { pays: nomsPays[v.pays] ?? '' }),
+      alias: v.alias,
+      point: v.point,
+    }));
+}
+
 /** Les océans et mers : une ligne par zone, avec sa sorte (textes.mers.sortes) et ses alias. */
 export function lieuxMers(m: InfosMers): LieuTrouve[] {
   const sortes = textes.mers.sortes as Readonly<Record<string, string>>;
@@ -96,6 +117,8 @@ export function brancherRecherche(o: {
   capitales?: () => Promise<DonneesCapitales>;
   /** Les noms et sortes des mers (tests : un chargeur) ; chargerInfosMers (src/map/mers.ts) par défaut. */
   mers?: () => Promise<InfosMers>;
+  /** Les villes (tests : un chargeur) ; chargerVilles (src/map/villes.ts) par défaut, null tant que le sujet est caché. */
+  villes?: (() => Promise<readonly Ville[]>) | null;
 }): void {
   const { champ } = o;
   const boite = champ.closest('.recherche') ?? champ.parentElement!;
@@ -134,11 +157,14 @@ export function brancherRecherche(o: {
       });
   }
 
+  /** Les capitales lues (une fois) : leurs lignes, et ce que les villes n'ont pas à redire. */
+  let capitalesLues: Promise<DonneesCapitales> | null = null;
   let capitales: Promise<void> | null = null;
   /** Les capitales, à la première frappe : un échec (hors ligne) se retente à la suivante. */
   function chargerLesCapitales(): void {
     if (capitales) return;
-    capitales = (o.capitales ?? (() => chargerCapitales()))()
+    capitalesLues = (o.capitales ?? (() => chargerCapitales()))();
+    capitales = capitalesLues
       .then((c) => {
         lieux = [...lieux, ...lieuxCapitales(c, o.monde.noms)];
         if (!liste.hidden) afficher();
@@ -159,6 +185,21 @@ export function brancherRecherche(o: {
       })
       .catch(() => {
         mers = null;
+      });
+  }
+
+  const lireVilles = o.villes === undefined ? (VILLES_VISIBLES ? () => chargerVilles() : null) : o.villes;
+  let villes: Promise<void> | null = null;
+  /** Les villes, à la première frappe, après les capitales (celles qui y sont déjà) ; un échec des unes ou des autres se retente à la suivante. */
+  function chargerLesVilles(): void {
+    if (villes || !lireVilles || !capitalesLues) return;
+    villes = Promise.all([lireVilles(), capitalesLues])
+      .then(([v, c]) => {
+        lieux = [...lieux, ...lieuxVilles(v, c, o.monde.noms)];
+        if (!liste.hidden) afficher();
+      })
+      .catch(() => {
+        villes = null;
       });
   }
 
@@ -222,6 +263,7 @@ export function brancherRecherche(o: {
     chargerCommunes();
     chargerLesCapitales();
     chargerLesMers();
+    chargerLesVilles();
     afficher();
   });
   champ.addEventListener('blur', fermer);

@@ -70,7 +70,7 @@ import type { EntreeFiche, LieuFiche } from '../navigation';
 import type { Terrain } from '../terrains';
 import type { ApprendreFiche } from './apprendre-lieu';
 import type { CarteMemoire } from './carte-memoire';
-import { ANNEAU_SOUS_PX, anneauZone, creer, LIBELLE_STATUT, merPosee, mersPosees, poserMers, type ContexteVue, type Vue } from './commun';
+import { ANNEAU_SOUS_PX, anneauZone, creer, LIBELLE_STATUT, merPosee, mersPosees, poserMers, poserVilles, type ContexteVue, type Vue } from './commun';
 import type { Feuille } from './fiche';
 import type { SourcePhotos } from './fiche-photos';
 import { rendu, SUJET_CARTE } from './sujets';
@@ -247,7 +247,14 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
   let active = false;
   /** Les terrains dont la carte porte les teintes de la mémoire : à effacer en partant. */
   const teintes = new Set<Terrain>();
-  /** Les pastilles du monde cachées par la mémoire des mers : à rendre en partant. */
+  /** Les villes du monde montrées en points par leur mémoire : à cacher en partant. */
+  let avecVilles = false;
+  function montrerVilles(oui: boolean): void {
+    if (oui === avecVilles) return;
+    avecVilles = oui;
+    ctx.terrains.monde.carte.montrerVilles(oui);
+  }
+  /** Les pastilles du monde cachées par la mémoire des mers ou des villes : à rendre en partant. */
   let sansPastilles = false;
   /** Les pastilles du monde cachées ou rendues ; appelé seulement au changement (sans mémoire, jamais). */
   function cacherPastilles(oui: boolean): void {
@@ -267,10 +274,11 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
     if (seaux) {
       t.carte.teinter(seaux);
       teintes.add(t);
-      // La mémoire des mers : la couche marine posée sur la carte (une fois), puis ses teintes relues.
-      if (m.sujet(t.nom) === 'mers' && t === ctx.terrains.monde) {
+      // La mémoire des mers : la couche marine posée sur la carte (une fois), puis ses teintes relues ; celle des villes, de même.
+      const poserLieux = t !== ctx.terrains.monde ? null : m.sujet(t.nom) === 'mers' ? poserMers : m.sujet(t.nom) === 'villes' ? poserVilles : null;
+      if (poserLieux) {
         const j = jeton;
-        poserMers(ctx)?.then(
+        poserLieux(ctx)?.then(
           () => {
             if (j === jeton && active) teinter();
           },
@@ -282,7 +290,10 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
       }
     } else t.carte.teinter(null);
     // La carte « Mers » : l'eau teintée et les terres neutres, sans les pastilles des micro-États.
-    cacherPastilles(!!seaux && t === ctx.terrains.monde && m.sujet(t.nom) === 'mers');
+    const surLeMonde = seaux && t === ctx.terrains.monde ? m.sujet(t.nom) : null;
+    // La carte « Villes » (étude J4 § 4.4) : un point par ville, teinté, neutre jamais vue ; les disques des micro-États s'y confondraient.
+    cacherPastilles(surLeMonde === 'mers' || surLeMonde === 'villes');
+    montrerVilles(surLeMonde === 'villes');
     const compte = seaux ? m.maitrises(t.nom, t.jouables.length) : null;
     compteMaitrises.textContent = compte ?? '';
     const sujets = compte ? m.sujets(t.nom) : [];
@@ -306,6 +317,7 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
     for (const x of teintes) x.carte.teinter(null);
     teintes.clear();
     cacherPastilles(false);
+    montrerVilles(false);
     legende.hidden = true;
   }
 

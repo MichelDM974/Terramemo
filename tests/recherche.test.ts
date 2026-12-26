@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lireCapitales, type LigneCapitales, type NomsCapitales } from '../src/map/capitales';
 import type { DonneesCarte } from '../src/map/donnees';
 import type { Pays } from '../src/map/types';
+import { lireVilles } from '../src/map/villes';
 import { chercherLieux, MAX_SUGGESTIONS } from '../src/texte';
 import { assemblerInfos, type InfosMers } from '../src/map/mers';
-import { brancherRecherche, lieuxCapitales, lieuxMers, lieuxMonde, lieuxReunion, type LieuTrouve } from '../src/vues/recherche';
+import { brancherRecherche, lieuxCapitales, lieuxMers, lieuxMonde, lieuxReunion, lieuxVilles, type LieuTrouve } from '../src/vues/recherche';
 import { El, installerDom } from './dom-factice';
 
 const lieu = (nom: string) => ({ nom });
@@ -242,6 +243,77 @@ describe('recherche : les océans et mers', () => {
       expect(options().map((o) => o.innerText)).toEqual(['Manchebras de mer']);
       boite.querySelector('#recherche-liste')!.emettre('click', { target: options()[0] });
       expect(choisis).toEqual([{ terrain: 'monde', id: 'manche', nom: 'Manche', detail: 'bras de mer' }]);
+    });
+  });
+});
+
+describe('recherche : les villes (J4, lot 4b, étude § 4.4)', () => {
+  const lire = (f: string) => JSON.parse(readFileSync(`public/geo/${f}`, 'utf8'));
+  const cap = lireCapitales(lire('capitales.json') as LigneCapitales[], lire('capitales.fr.json') as NomsCapitales);
+  const villes = lireVilles(lire('villes.json'), lire('villes.fr.json'));
+  const nomsPays = lire('noms.fr.json') as Record<string, string>;
+  const lieux = lieuxVilles(villes, cap, nomsPays);
+
+  it('une ligne par ville absente des capitales : « ville (France) », la zone de son pays, son point', () => {
+    const lyon = villes.find((v) => v.nom === 'Lyon')!;
+    expect(lieux.find((l) => l.nom === 'Lyon')).toEqual({ terrain: 'monde', id: 'FRA', nom: 'Lyon', detail: 'ville (France)', alias: lyon.alias, point: lyon.point });
+    const capitales = lieuxCapitales(cap, nomsPays);
+    // Aucune ville deux fois : une ligne de ville n'a ni le nom ni le point d'une capitale déjà là.
+    expect(lieux.filter((l) => capitales.some((c) => c.nom === l.nom && c.id === l.id)).map((l) => l.nom)).toEqual([]);
+    expect(lieux.some((l) => ['Paris', 'Jérusalem', 'Tokyo'].includes(l.nom))).toBe(false);
+    for (const v of villes) expect([...lieux, ...capitales].some((l) => l.nom === v.nom), v.nom).toBe(true);
+    for (const l of lieux) expect(l.detail, l.nom).not.toMatch(/Q\d|\(\)|\{/);
+  });
+
+  it('les alias sont cherchés : « Mumbai » trouve Bombay', () => {
+    expect(noms(chercherLieux('mumbai', lieux))).toEqual(['Bombay']);
+  });
+
+  it('une ville contestée (D622) porte son rattachement écrit, jamais un pays', () => {
+    const v = { ...villes.find((x) => x.rattachement !== null)!, id: 'Q0' };
+    expect(lieuxVilles([v], cap, nomsPays)[0]!.detail).toBe(v.rattachement);
+  });
+
+  describe('dans le champ de l’en-tête', () => {
+    beforeEach(() => installerDom());
+    afterEach(() => vi.unstubAllGlobals());
+    const attendre = () => new Promise((r) => setTimeout(r, 0));
+
+    it('rien de chargé au focus ; à la première frappe, une fois, les capitales lues une seule fois ; choisie : son pays et son point ; hors ligne, la frappe suivante relit', async () => {
+      const boite = new El('div');
+      boite.className = 'recherche';
+      const champ = Object.assign(new El('input'), { blur() {} });
+      boite.append(champ);
+      vi.stubGlobal('fetch', async () => {
+        throw new TypeError('hors ligne');
+      });
+      const choisis: LieuTrouve[] = [];
+      const capitales = vi.fn(async () => cap);
+      const lireLesVilles = vi.fn(async () => villes);
+      lireLesVilles.mockRejectedValueOnce(new Error('hors ligne'));
+      const monde = { entites: [{ pays: { id: 'FRA', statut: 'jouable', continent: 'Europe' } }], noms: nomsPays } as unknown as DonneesCarte;
+      brancherRecherche({ champ: champ as unknown as HTMLInputElement, monde, choisir: (l) => void choisis.push(l), capitales, villes: lireLesVilles });
+      const taper = (t: string) => {
+        champ.value = t;
+        champ.emettre('input');
+      };
+      const options = () => boite.querySelectorAll('[role="option"]');
+      champ.emettre('focus');
+      expect(lireLesVilles).not.toHaveBeenCalled();
+      taper('lyo');
+      await attendre();
+      await attendre();
+      expect(options()).toHaveLength(0);
+      taper('lyon');
+      await attendre();
+      await attendre();
+      expect(lireLesVilles).toHaveBeenCalledTimes(2);
+      expect(capitales).toHaveBeenCalledTimes(1);
+      expect(options().map((o) => o.innerText)).toEqual(['Lyonville (France)']);
+      taper('lyon');
+      expect(lireLesVilles).toHaveBeenCalledTimes(2);
+      boite.querySelector('#recherche-liste')!.emettre('click', { target: options()[0]! });
+      expect(choisis).toMatchObject([{ id: 'FRA', nom: 'Lyon', point: villes.find((v) => v.nom === 'Lyon')!.point }]);
     });
   });
 });
