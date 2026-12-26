@@ -134,7 +134,7 @@ export function brancherRecherche(o: {
   // à 384 px ; plus court encore à 360 px et moins (#19), où le champ n'a plus
   // que ~140 px, Jouer réduit à ▶ compris (style.css).
   const etroit = window.matchMedia?.('(max-width: 700px)');
-  const tresEtroit = window.matchMedia?.('(max-width: 360px)');
+  const tresEtroit = window.matchMedia?.('(max-width: 420px)');  // 👥 dans l'en-tête (#9) : ~135 px de recherche à 384 px
   const placeholder = () =>
     (champ.placeholder = tresEtroit?.matches ? T.placeholder_tres_court : etroit?.matches ? T.placeholder_court : T.placeholder);
   placeholder();

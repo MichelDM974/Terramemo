@@ -377,6 +377,8 @@ export interface OptionsComptes {
   maintenant?: () => number;
   /** Le journal et l'envoi de l'appareil (main.ts) ; défaut : rien (tests des lots 1 à 3). */
   appareil?: AppareilComptes;
+  /** Ce que le compte a dans les amis (#9, src/amis/rest.ts, effacerAmis ; main.ts) ; défaut : rien (tests). */
+  effacerAmis?: (s: Service, uid: string) => Promise<void>;
   /** Dans l'APK ? Défaut : dansApk() (pont natif de Capacitor). */
   natif?: () => boolean;
   /**
@@ -1528,6 +1530,8 @@ export function creerComptes(o: OptionsComptes = {}): Comptes {
           }
           // 5. Les lots.
           await supprimerLots(s, uid);
+          // 5 bis. Ses amis, sa présence, ses bilans, chez lui et chez les autres (#9) : après, plus de jeton pour le faire.
+          await o.effacerAmis?.(s, uid);
           // 6. Le compte, dans Auth (le SDK se déconnecte ensuite). Une session révoquée entre-temps
           // (auth/user-token-expired) n'est pas une preuve : la reprise se reconnecte.
           try {

@@ -109,7 +109,7 @@ body { font-variant-numeric: normal; }
   cursor: grab;
 }
 .carte:active { cursor: grabbing; }
-body[data-vue="saisie"] .carte, body[data-vue="compte"] .carte { visibility: hidden; }
+body[data-vue="saisie"] .carte, body[data-vue="compte"] .carte, body[data-vue="amis"] .carte { visibility: hidden; }
 /* Terrains (src/terrains.ts) : un seul hôte visible. visibility, pas display :
    l'hôte caché garde sa taille (pas de retracé ni de clientWidth nul au
    retour) et ne reçoit aucun toucher. */
@@ -297,7 +297,7 @@ body[data-terrain="reunion"] .legende-memoire { top: 44px; }
   border-radius: 4px;
   pointer-events: auto;
 }
-body[data-vue="saisie"] .legende-memoire, body[data-vue="compte"] .legende-memoire { display: none; }
+body[data-vue="saisie"] .legende-memoire, body[data-vue="compte"] .legende-memoire, body[data-vue="amis"] .legende-memoire { display: none; }
 
 /* --- Boutons de zoom (#23, src/zoom-carte.ts) : +, − et « toute la carte »,
    en bas à droite, pour qui n'a pas de molette. Sur ordinateur seulement :
@@ -1245,7 +1245,8 @@ body[data-terrain="reunion"] .essai-bilan {
 body[data-vue="saisie"] .panneau-mesures,
 body[data-vue="credits"] .panneau-mesures,
 body[data-vue="confidentialite"] .panneau-mesures,
-body[data-vue="compte"] .panneau-mesures { display: none; }
+body[data-vue="compte"] .panneau-mesures,
+body[data-vue="amis"] .panneau-mesures { display: none; }
 
 /* --- Saisie --- */
 .vue-saisie {
@@ -1263,13 +1264,13 @@ body[data-vue="compte"] .panneau-mesures { display: none; }
 
 /* --- Compte (⚙ › Compte, J1b) : un panneau, des formulaires sans cadre dedans ; l'accent
    au seul bouton principal de chaque écran. Même place que les Crédits. --- */
-.vue-compte, .vue-a-la-demande {
+.vue-compte, .vue-amis, .vue-a-la-demande {
   position: absolute;
   inset: 0;
   overflow: auto;
   padding: 10px 32px 56px;
 }
-.vue-compte .panel, .vue-a-la-demande .panel { max-width: 480px; margin: 0 auto; }
+.vue-compte .panel, .vue-amis .panel, .vue-a-la-demande .panel { max-width: 480px; margin: 0 auto; }
 .ecrans-compte h3 { margin: 4px 0 10px; font-size: 0.95rem; font-weight: 600; color: var(--text); }
 .compte-form { display: flex; flex-direction: column; gap: 12px; }
 .compte-champ { display: flex; flex-direction: column; gap: 4px; }
@@ -1415,7 +1416,7 @@ body[data-vue="compte"] .panneau-mesures { display: none; }
 .settings-popup .seg { align-self: auto; }
 
 @media (max-width: 700px) {
-  .vue-saisie, .vue-credits, .vue-confidentialite, .vue-compte, .vue-a-la-demande { padding: 10px 16px 40px; }
+  .vue-saisie, .vue-credits, .vue-confidentialite, .vue-compte, .vue-amis, .vue-a-la-demande { padding: 10px 16px 40px; }
   /* Le tableau des données : chaque ligne en bloc, rien ne défile de côté. */
   .document thead { display: none; }
   .document table, .document tbody, .document tr, .document td { display: block; width: 100%; }
@@ -1469,6 +1470,9 @@ body[data-vue="compte"] .panneau-mesures { display: none; }
 .direct-podium .direct-joueur-nom { flex: 1; }
 .direct-podium li.moi { background: var(--accent-soft); font-weight: 600; }
 .direct-podium .rang { width: 1.4em; color: var(--muted); }
+.direct-podium li { flex-wrap: wrap; }
+/* Contre un ami : le bilan sous son nom, aligné dessus. */
+.direct-bilan { flex: 0 0 100%; margin: -6px 0 0 calc(1.4em + 10px); }
 .direct-score { white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Les joueurs pendant la partie : au plus deux lignes à huit, le nom coupé avant le score. */
 .direct-suivi { display: flex; flex-wrap: wrap; gap: 6px; }

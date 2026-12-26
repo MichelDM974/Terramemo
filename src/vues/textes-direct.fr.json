@@ -51,6 +51,7 @@
   "gagne_autre": "{nom} a gagné",
   "egalite": "Égalité !",
   "score": "{justes}/{n} · {temps}",
+  "bilan": "Votre bilan : {moi} – {lui}",
   "encore": "Nouvelle partie",
   "attend_encore": "{hote} peut lancer une nouvelle partie.",
   "quitter": "Quitter"

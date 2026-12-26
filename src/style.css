@@ -37,6 +37,7 @@
   --good: #34c77b;
   --good-soft: rgba(52, 199, 123, 0.14);
   --danger: #f0686b;
+  --en-ligne: #3fb950;  /* un ami en ligne (#9, lot 4) */
   --danger-soft: rgba(240, 104, 107, 0.14);
   /* Carte : terres neutres, frontières en filet, zones contestées hachurées.
      Terre assez claire pour se détacher de la mer en plein soleil (#28, décision
@@ -212,6 +213,43 @@ header .tagline {
   color: var(--muted);
 }
 .icone-btn:hover, .icone-btn[aria-current="page"] { background: var(--panel-2); color: var(--text); }
+.icone-btn[hidden] { display: none; }
+/* Demandes d'ami reçues (#9, lot 4), sur le bouton 👥. */
+#amis-btn { position: relative; }
+.pastille-demandes {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+.pastille-demandes[hidden] { display: none; }
+
+/* Écran « Amis » (#9, lot 4). */
+.vue-amis h3 { margin: 18px 0 4px; font-size: 0.95rem; font-weight: 600; }
+.vue-amis .essai-actions { margin-top: 16px; }
+#amis-avis:empty { display: none; }
+.amis-liste { list-style: none; margin: 0; padding: 0; }
+.ami { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.ami:last-child { border-bottom: 0; }
+.ami-ligne { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.ami-ligne .direct-joueur-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ami-ligne .hint { margin: 0; flex: none; }
+.ami-point { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 1.5px solid var(--muted); }
+.ami-point.la { background: var(--en-ligne); border-color: var(--en-ligne); }
+.ami-bilan { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ami-gerer { flex: none; padding: 4px 10px; }
+.ami-gestes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+#amis-bloques { margin-top: 16px; }
+#amis-bloques summary { cursor: pointer; color: var(--muted); }
 
 #settings-btn {
   background: transparent;
@@ -347,11 +385,13 @@ main {
 
 /* Très petit téléphone (#19, 360 px et moins) : Jouer en ▶ seul, toujours en
    accent plein, son nom gardé pour les lecteurs d'écran ; les ~38 px gagnés
-   vont à la recherche, qui garde 140 px à 320 px, avec un texte d'aide plus
+   vont à la recherche, qui garde ~120 px à 320 px, avec un texte d'aide plus
    court (« Chercher… », src/vues/recherche.ts : « Pays, commune… » en
    demanderait 167). */
 @media (max-width: 360px) {
   .bouton-jouer { padding: 0 11px; margin-right: 0; }
+  /* Quatre boutons depuis 👥 (#9) : « Chercher… » tient entier dans la recherche. */
+  .icone-btn, #settings-btn { width: 30px; }
   .bouton-jouer svg { display: block; width: 16px; height: 16px; }
   .bouton-jouer .jouer-nom {
     position: absolute;

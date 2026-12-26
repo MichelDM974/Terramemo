@@ -55,10 +55,12 @@ class Stockage {
 }
 
 /** Les étapes où une suppression peut être coupée (réseau, appli tuée). */
-type Etape = 'reauth' | 'profil' | 'tombe' | 'lots' | 'compte' | 'apres-compte' | 'effacer';
+type Etape = 'reauth' | 'profil' | 'tombe' | 'lots' | 'amis' | 'compte' | 'apres-compte' | 'effacer';
 const coupure = (quoi: string) => Object.assign(new TypeError(`coupure : ${quoi}`), { code: 'unavailable' });
 
 let napps = 0;
+/** Les comptes dont les amis ont été effacés (src/amis/rest.ts, testé à part : amis-reseau.test.ts). */
+const amisEffaces: string[] = [];
 
 /** Un appareil : ses bases (fake-indexeddb), son Firebase (sa session Auth), son stockage ; `page()` l'ouvre. */
 function appareil(nom: string) {
@@ -143,6 +145,10 @@ function appareil(nom: string) {
       coupee: () => false,
       republier: async () => undefined,
       appareil: appareilComptes,
+      effacerAmis: async (_s, uid) => {
+        couper('amis');
+        amisEffaces.push(uid);
+      },
       google: googleParJeton(async () => JSON.stringify(choisi.claims)),
     });
     envoi = creerEnvoi({
@@ -323,6 +329,8 @@ describe.skipIf(!hoteAuth || !hoteFs)('suppression du compte (émulateurs Auth e
     // « Supprimer », casse et espaces comme au clavier du téléphone.
     await p.comptes.supprimer({ mot: ' Supprimer ', mdp: MDP });
     await toutSupprime(x, p, uid);
+    // Une fois, et pas aux essais refusés plus haut.
+    expect(amisEffaces.filter((u) => u === uid)).toHaveLength(1);
   });
 
   it('la demande porte le pseudo du profil en ligne, celui que pseudoDemande montre (un pseudo de l’appareil pas encore parti y va d’abord)', async () => {
@@ -404,7 +412,7 @@ describe.skipIf(!hoteAuth || !hoteFs)('suppression du compte (émulateurs Auth e
     expect(await lire('demandes', uid)).toBeNull();
   });
 
-  for (const etape of ['reauth', 'profil', 'tombe', 'lots', 'compte', 'effacer'] as const) {
+  for (const etape of ['reauth', 'profil', 'tombe', 'lots', 'amis', 'compte', 'effacer'] as const) {
     it(`reprise après une coupure à l’étape « ${etape} » : la page suivante finit la suppression`, async () => {
       const x = appareil(`reprise-${etape}`);
       const { p, uid } = await compteAvecLots(x, PAGE_SUPPRESSION + 3);

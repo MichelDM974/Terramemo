@@ -55,7 +55,7 @@ import { vueConfidentialite } from './vues/confidentialite';
 import { creerSeances } from './vues/seance';
 import { apprendreLieu, lirePrefere } from './vues/apprendre-lieu';
 import { enregistrerServiceWorker, prendreMiseAJour } from './sw/enregistrer';
-import { textes } from './vues/textes';
+import { remplir, textes } from './vues/textes';
 import { VERSION } from './version';
 
 const debutScript = performance.now();
@@ -128,6 +128,7 @@ const TEXTES_COMPTE = textes.compte;
 /** Les textes de l'attente de l'écran Crédits (chargé à la demande) : `textes` est masqué plus bas par les fichiers lus de la carte. */
 const TEXTES_CREDITS = textes.credits;
 const TEXTES_DIRECT = textes.direct;
+const TEXTES_AMIS = textes.amis;
 const pRendu = params.get('rendu');
 const rendu: Rendu = pRendu === 'g' || pRendu === 'css' || pRendu === 'canvas' || pRendu === 'webgl' ? pRendu : RENDU_DEFAUT;
 const pProj = params.get('projection');
@@ -204,6 +205,8 @@ const lienCompte = document.getElementById('lien-compte');
 if (lienCompte) lienCompte.textContent = TEXTES_COMPTE.lien;
 const reglageCompte = document.getElementById('reglage-compte');
 if (reglageCompte) reglageCompte.hidden = !COMPTES;
+const boutonAmis = document.getElementById('amis-btn');
+if (boutonAmis) boutonAmis.hidden = !COMPTES;
 
 const bouton = document.getElementById('settings-btn');
 const popup = document.getElementById('settings-popup');
@@ -323,11 +326,11 @@ function poserLignes(): void {
 // classements (🏆), la Saisie et les Crédits (⚙). Historique,
 // redirections et « × » : src/navigation.ts. ---
 
-type NomVue = 'carte' | 'jouer' | 'toucher' | 'chrono' | 'quiz' | 'direct' | 'classement' | 'saisie' | 'credits' | 'confidentialite' | 'compte';
+type NomVue = 'carte' | 'jouer' | 'toucher' | 'chrono' | 'quiz' | 'direct' | 'amis' | 'classement' | 'saisie' | 'credits' | 'confidentialite' | 'compte';
 /** #compte n'existe que si les comptes se montrent : sinon l'adresse mène à l'accueil. */
-const VUES: NomVue[] = ['carte', 'jouer', 'toucher', 'chrono', 'quiz', 'direct', 'classement', 'saisie', 'credits', 'confidentialite', ...(COMPTES ? (['compte'] as const) : [])];
+const VUES: NomVue[] = ['carte', 'jouer', 'toucher', 'chrono', 'quiz', 'direct', 'classement', 'saisie', 'credits', 'confidentialite', ...(COMPTES ? (['compte', 'amis'] as const) : [])];
 /** Vues de passage : leur « Retour » ramène à la vue d'avant (leur « × », à la carte). */
-const PASSAGE: NomVue[] = ['jouer', 'classement', 'credits', 'confidentialite', 'compte'];
+const PASSAGE: NomVue[] = ['jouer', 'classement', 'credits', 'confidentialite', 'compte', 'amis'];
 const vues = new Map<string, Vue>();
 /** Le monde et l'île (src/terrains.ts), une fois le monde chargé. */
 let terrains: Terrains | null = null;
@@ -913,6 +916,32 @@ async function demarrer(): Promise<void> {
       versCarte,
     ),
   );
+  // Les amis d'un compte (#9, lot 4) : leur écran, un morceau chargé à la première ouverture.
+  const TA = TEXTES_AMIS;
+  vues.set(
+    'amis',
+    vueALaDemande(
+      ctx,
+      'amis',
+      { titre: TA.nom, chargement: TA.chargement, echec: TA.echec, reessayer: TA.reessayer, retour: TA.retour },
+      async () => {
+        const [{ vueAmis }, { serviceAmis }, mc] = await Promise.all([import('./vues/amis'), import('./amis/service'), chargerComptes()]);
+        return vueAmis(ctx, {
+          service: () => serviceAmis(lesComptes(mc), lirePseudoDe(stockage())),
+          versCarte,
+          aller: nav.pousser,
+          surEtat: (e) => {
+            montrerDemandes(e.demandes.length);
+            // Le premier ami : la présence commence, sans attendre la prochaine ouverture.
+            if (e.amis.length && !amisConnus) void chargerSuiviAmis().then((s) => s.suivre()).catch(noterAmis);
+            amisConnus = e.amis.length > 0;
+          },
+        });
+      },
+      retour,
+      versCarte,
+    ),
+  );
   vues.set('classement', vueGeneral(ctx, { retour, versCarte }));
   vues.set('saisie', vueSaisie(ctx, { versCarte }));
   // Crédits : un morceau chargé à la demande, ses textes avec lui (textes-credits.fr.json) ; rien au premier affichage.
@@ -1032,13 +1061,14 @@ const jetonGoogle = (): Promise<string> => import('./sync/google-apk').then((g) 
 let perdueSuivie = false;
 /** Les comptes de la page, branchés sur l'appareil (le premier appel fixe les options). */
 function lesComptes(m: typeof import('./sync/comptes')): Comptes {
-  const c = m.comptes(VERSION, { appareil: appareilComptes, ...(dansApk() ? { jetonGoogle } : {}) });
+  const c = m.comptes(VERSION, { appareil: appareilComptes, effacerAmis: effacerAmisDuCompte, ...(dansApk() ? { jetonGoogle } : {}) });
   if (!perdueSuivie) {
     perdueSuivie = true;
     // L'écran de connexion suit la session (décision « Écran de connexion », remplacée le 15/11) :
     // perdue en cours de route (onAuthStateChanged(null), etat() relu par les comptes), il revient ;
     // reconnectée ou invitée, il n'est plus dû (sessionPerdue : pas pour une suppression inachevée).
     c.surChangement(() => accueil?.perdue(sessionPerdue(etatCompteConnu(), c.rapport().etat)));
+    c.surChangement(suivreAmis);
   }
   return c;
 }
@@ -1066,11 +1096,89 @@ async function exporterDonnees(): Promise<{ nom: string; contenu: string; comple
       console.warn('Lecture du compte avant l’export :', e);
     }
   }
+  // Hors ligne, ou session perdue : le fichier dit qu'ils manquent (null).
+  const amis = !enLigne.compte
+    ? undefined
+    : await Promise.all([import('./amis/rest'), import('./amis/service')])
+        .then(async ([r, sv]) => {
+          const a = await sv.accesDuCompte(lesComptes(mc));
+          return a && r.exporterAmis(a);
+        })
+        .catch((e: unknown) => (noterAmis(e), null));
   const [evenements, aRelire] = await Promise.all([memoire.tous({ strict: true }), enLigne.compte ? depotARelireIndexedDb().tous(enLigne.compte.uid).catch(() => []) : []]);
   const st = stockage();
   const maintenant = new Date();
-  const e = x.composerExport({ maintenant, ...enLigne, lectureComplete, evenements, aRelire, records: Object.fromEntries(lireRecords(st)), pseudo: lirePseudoDe(st) });
+  const e = x.composerExport({ maintenant, ...enLigne, ...(amis === undefined ? {} : { amis }), lectureComplete, evenements, aRelire, records: Object.fromEntries(lireRecords(st)), pseudo: lirePseudoDe(st) });
   return { nom: x.nomExport(maintenant), contenu: x.texteExport(e), complet: !enLigne.compte || lectureComplete };
+}
+
+// --- Amis (#9, lot 4) : la présence et les demandes reçues d'un compte ---
+
+const noterAmis = (e: unknown) => console.warn('Amis :', e);
+/** L'écran a vu au moins un ami : la présence est déjà demandée. */
+let amisConnus = false;
+
+/** Le nombre de demandes reçues, sur le bouton 👥 ; aucun : pas de pastille. */
+function montrerDemandes(n: number): void {
+  const p = document.getElementById('amis-pastille');
+  if (p) {
+    p.hidden = !n;
+    p.textContent = n > 9 ? '9+' : String(n);
+  }
+  boutonAmis?.setAttribute('aria-label', n ? remplir(TEXTES_AMIS.demandes, { n }) : TEXTES_AMIS.nom);
+}
+
+let suiviAmis: Promise<import('./amis/suivi').Suivi> | null = null;
+/** Un morceau à part, chargé seulement pour un compte ; un échec (hors ligne) n'est pas gardé. */
+function chargerSuiviAmis(): Promise<import('./amis/suivi').Suivi> {
+  const p = (suiviAmis ??= Promise.all([import('./amis/suivi'), import('./amis/rest'), import('./amis/service'), chargerComptes()]).then(([m, r, sv, mc]) =>
+    m.creerSuivi({
+      relever: async () => {
+        const a = await sv.accesDuCompte(lesComptes(mc));
+        return a && r.relever(a);
+      },
+      service: async () => {
+        const s = await sv.serviceAmis(lesComptes(mc), lirePseudoDe(stockage()));
+        return typeof s === 'string' ? null : s;
+      },
+      surDemandes: montrerDemandes,
+      visible: () => document.visibilityState === 'visible',
+    }),
+  ));
+  p.catch(() => {
+    if (suiviAmis === p) suiviAmis = null;
+  });
+  return p;
+}
+
+/** Le pseudo du compte suivi ; null : aucun compte suivi. */
+let amisDe: string | null = null;
+/** À chaque changement des comptes : suivre un compte qui arrive ou change de pseudo, lâcher celui qui part. */
+function suivreAmis(): void {
+  if (etatCompteConnu() !== 'compte') {
+    if (amisDe === null) return;
+    amisDe = null;
+    amisConnus = false;
+    void suiviAmis?.then((s) => s.arreter()).catch(noterAmis);
+    return;
+  }
+  const pseudo = lirePseudoDe(stockage()) ?? '';
+  if (amisDe === pseudo) return;
+  amisDe = pseudo;
+  chargerSuiviAmis()
+    .then((s) => s.suivre())
+    .catch((e: unknown) => {
+      // Hors ligne : repris au retour du réseau, ou au prochain changement.
+      amisDe = null;
+      noterAmis(e);
+    });
+}
+
+/** À la suppression du compte (comptes.ts, étape 5 bis) : hors ligne d'abord, pour que rien ne se réécrive. */
+async function effacerAmisDuCompte(s: import('./sync/firebase').Service, uid: string): Promise<void> {
+  const [r, sv] = await Promise.all([import('./amis/rest'), import('./amis/service')]);
+  await (await suiviAmis?.catch(() => null))?.arreter();
+  await r.effacerAmis(sv.accesRest(s, uid));
 }
 
 function demarrerCompte(): void {
@@ -1093,6 +1201,7 @@ function demarrerCompte(): void {
           accueil?.perdue(sessionPerdue(etatCompteConnu(), e));
           // À l'ouverture : ce qui attend part (séances closes, lots en attente du réseau).
           if (e.etat === 'compte') lancerEnvoi('ouverture');
+          suivreAmis();
         });
     })
     .catch((e: unknown) => console.warn('Compte non relu au démarrage :', e));
@@ -1162,6 +1271,7 @@ function lancerEnvoi(d: Declencheur): void {
 const PREMIER_PLAN_MIN = 5 * 60_000;
 let dernierPremierPlan = 0;
 document.addEventListener('visibilitychange', () => {
+  void suiviAmis?.then((s) => s.plan(), () => undefined);
   // Arrière-plan : le seul moment sûr sur Android, où l'appli est souvent tuée ; la séance en cours part aussi.
   if (document.visibilityState === 'hidden') return lancerEnvoi('fond');
   const t = Date.now();
@@ -1185,7 +1295,10 @@ async function relireSession(): Promise<void> {
   const e = await lesComptes(await comptesCharges).etat();
   accueil?.perdue(sessionPerdue(etatCompteConnu(), e));
 }
-addEventListener('online', () => lancerEnvoi('reseau'));
+addEventListener('online', () => {
+  lancerEnvoi('reseau');
+  suivreAmis();
+});
 
 /** window.terramemo.synchro() : sans Firebase ; l'envoi n'est chargé que pour un compte. */
 async function rapportSynchro(): Promise<RapportSynchro> {

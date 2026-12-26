@@ -15,6 +15,7 @@
 // Pur, sans Firebase : les comptes donnent `compte` et `profil`, main.ts le
 // journal, les lots à relire et l'appareil.
 import { SITE } from '../site';
+import type { AmisExport } from '../amis/rest';
 import type { Evenement } from '../srs/journal';
 import type { FicheARelire } from './depot-lots';
 import type { Fournisseur } from './session';
@@ -55,6 +56,8 @@ export interface ExportTerramemo {
   /** Avec `compte` : `complete` faux si des séances en ligne du compte peuvent manquer au fichier. */
   lecture?: { complete: boolean };
   profil: ProfilExport | null;
+  /** Amis, demandes et blocages du compte (#9) ; null s'ils n'ont pas pu être lus, absent pour un invité. */
+  amis?: AmisExport | null;
   evenements: Evenement[];
   a_relire: LotARelireExport[];
   /** Les records de l'appareil (clé d'épreuve → record). */
@@ -69,6 +72,7 @@ export interface DonneesExport {
   /** La lecture des lots du compte, faite juste avant l'export, est-elle allée au bout ? (ignoré sans compte) */
   lectureComplete?: boolean;
   profil: ProfilExport | null;
+  amis?: AmisExport | null;
   evenements: readonly Evenement[];
   aRelire: readonly FicheARelire[];
   records: Record<string, unknown>;
@@ -83,6 +87,7 @@ export function composerExport(d: DonneesExport): ExportTerramemo {
     exporte_le: d.maintenant.toISOString(),
     ...(d.compte ? { compte: structuredClone(d.compte), lecture: { complete: d.lectureComplete ?? false } } : {}),
     profil: d.profil ? structuredClone(d.profil) : null,
+    ...(d.compte && d.amis !== undefined ? { amis: structuredClone(d.amis) } : {}),
     evenements: d.evenements.map((e) => structuredClone(e)),
     a_relire: d.aRelire.map((f) => ({ id: f.id, fin: new Date(f.fin).toISOString(), doc: structuredClone(f.doc) })),
     records: structuredClone(d.records),

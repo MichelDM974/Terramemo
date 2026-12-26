@@ -7,6 +7,7 @@
 // se montre, à chaque changement reçu (rendre). La réponse d'un joueur part
 // tout de suite, mais la bonne ne s'affiche qu'avec la correction commune.
 import { aZones, CHOIX_DEFAUT, lireChoix, lireQuestions, NOMBRES, SUJETS_DIRECT, tirerChoix, TOUS_SUJETS, type Choix } from '../direct/choix';
+import { noterBilans } from '../amis/reseau';
 import { chargerDirect, creerSalle, entrer, ErreurSalle, type Connexion, type ServiceDirect } from '../direct/reseau';
 import { classement, joue, joueursTries, lireCode, phase, presents, reponseDe, type Salle } from '../direct/salle';
 import { attendreImages } from '../map/drapeaux';
@@ -77,11 +78,11 @@ export interface OptionsDirect {
   /** L'adresse affichée remplacée, sans nouvelle entrée d'historique. */
   canoniser(adresse: string): void;
   /** Le réseau (les tests : un faux). */
-  reseau?: { charger(): Promise<ServiceDirect>; creer: typeof creerSalle; entrer: typeof entrer };
+  reseau?: { charger(): Promise<ServiceDirect>; creer: typeof creerSalle; entrer: typeof entrer; bilans?: typeof noterBilans };
 }
 
 export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
-  const reseau = o.reseau ?? { charger: chargerDirect, creer: creerSalle, entrer };
+  const reseau = o.reseau ?? { charger: chargerDirect, creer: creerSalle, entrer, bilans: noterBilans };
   const t = ctx.terrains.monde;
 
   // La barre de la partie, comme celle du quiz.
@@ -109,6 +110,7 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
   /** Change à chaque entrée ou sortie : une attente du réseau arrivée après ne montre rien. */
   let jeton = 0;
   let cnx: Connexion | null = null;
+  let svc: ServiceDirect | null = null;
   let connecte = true;
   /** Le corps du panneau affiché, pour ne pas le reconstruire sous les doigts (un champ en cours de saisie). */
   let ecran: { nom: 'accueil' | 'salon' | 'attente' | 'podium'; cle: string; maj?(s: Salle): void } | null = null;
@@ -363,18 +365,25 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
         encore.addEventListener('click', () => envoyer(c.salon()));
         bas.append(encore);
       }
-      const liste = creer(
-        'ol',
-        { class: 'direct-podium' },
-        ...lignes.map((l) =>
-          creer(
-            'li',
-            { class: l.uid === c.uid ? 'moi' : '', 'data-uid': l.uid },
-            creer('span', { class: 'rang' }, String(l.rang)),
-            creer('span', { class: 'direct-joueur-nom' }, l.nom),
-            creer('span', { class: 'direct-score' }, remplir(T.score, { justes: l.justes, n: questions.length, temps: fmtTemps(l.temps_ms) })),
-          ),
+      const places = lignes.map((l) =>
+        creer(
+          'li',
+          { class: l.uid === c.uid ? 'moi' : '', 'data-uid': l.uid },
+          creer('span', { class: 'rang' }, String(l.rang)),
+          creer('span', { class: 'direct-joueur-nom' }, l.nom),
+          creer('span', { class: 'direct-score' }, remplir(T.score, { justes: l.justes, n: questions.length, temps: fmtTemps(l.temps_ms) })),
         ),
+      );
+      const liste = creer('ol', { class: 'direct-podium' }, ...places);
+      // Contre chaque ami qui a joué : le point de cette partie, puis le bilan (#9, lot 4). Un échec ne se voit pas : l'autre appareil l'a noté.
+      void reseau.bilans?.(svc!, c.code, s, lignes).then(
+        (b) => {
+          for (const [k, l] of lignes.entries()) {
+            const x = b.get(l.uid);
+            if (x) places[k]!.append(creer('span', { class: 'direct-bilan hint' }, remplir(T.bilan, { moi: x.moi, lui: x.lui })));
+          }
+        },
+        (e: unknown) => console.warn('Partie en direct : bilan non noté', e),
       );
       const quitter = creer('button', { type: 'button', class: 'secondary', id: 'direct-quitter' }, T.quitter);
       quitter.addEventListener('click', () => sortir());
@@ -564,6 +573,7 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
     // Quittée pendant l'entrée : ne pas y laisser un fantôme.
     if (j !== jeton) return envoyer(c.quitter());
     cnx = c;
+    svc = s;
     vue = !!c.salle();
     // Le lien de la salle devient l'adresse : recharger la page y ramène.
     o.canoniser(`direct/${code}`);

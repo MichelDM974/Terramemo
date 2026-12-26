@@ -67,7 +67,8 @@ function monter(hash: string, depart: Partial<Salle> = {}, refus?: ErreurSalle) 
     o = opts;
     return cnx;
   });
-  const v = vueDirect(ctx as never, { versCarte, canoniser, reseau: { charger: async () => ({}) as never, creer: creer as never, entrer: entrer as never } });
+  const bilans = vi.fn(async (..._x: unknown[]) => new Map([['bob', { moi: 5, lui: 3 }]]));
+  const v = vueDirect(ctx as never, { versCarte, canoniser, reseau: { charger: async () => ({}) as never, creer: creer as never, entrer: entrer as never, bilans: bilans as never } });
   const el = (sel: string) => zone.querySelector(sel)!;
   /** Un changement reçu de la base. */
   const recevoir = (x: Partial<Salle>) => {
@@ -75,7 +76,7 @@ function monter(hash: string, depart: Partial<Salle> = {}, refus?: ErreurSalle) 
     o!.surEtat(salle, true);
   };
   const attendre = () => vi.advanceTimersByTimeAsync(1);
-  return { v, zone, el, cnx, ctx, carte, versCarte, canoniser, creer, entrer, recevoir, attendre };
+  return { v, zone, el, cnx, ctx, carte, versCarte, canoniser, creer, entrer, bilans, recevoir, attendre };
 }
 
 beforeEach(() => {
@@ -208,6 +209,10 @@ describe('une partie', () => {
     expect(p.el('#direct-panneau h2').textContent).toBe(T.gagne);
     expect(p.zone.querySelectorAll('.direct-podium li').map((l) => l.dataset.uid)).toEqual([moi, 'bob']);
     expect(p.ctx.finDePartie).toHaveBeenCalledTimes(1);
+    // Le bilan contre l'ami qui a joué, noté une fois ; rien sur sa propre ligne.
+    await p.attendre();
+    expect(p.bilans).toHaveBeenCalledTimes(1);
+    expect(p.zone.querySelectorAll('.direct-bilan').map((x) => x.textContent)).toEqual(['Votre bilan : 5 – 3']);
     p.el('#direct-encore').click();
     expect(p.cnx.salon).toHaveBeenCalledTimes(1);
     p.el('#direct-quitter').click();

@@ -58,6 +58,15 @@ describe('export des données (§ 7.2)', () => {
     expect(x.a_relire).toEqual([{ id: 'lot-v2', fin: '2026-11-07T10:00:00.000Z', doc: A_RELIRE[0]!.doc }]);
   });
 
+  it('les amis d’un compte : ce qui a été lu, null s’ils n’ont pas pu l’être ; jamais pour un invité', () => {
+    const compte = { uid: 'u1', adresse: null, fournisseurs: ['password' as const], cree_le: null };
+    const amis = { amis: [{ nom: 'Bob', depuis: '2026-12-26T10:00:00.000Z', bilan: { moi: 5, lui: 3 } }], demandes_envoyees: [], demandes_recues: [], bloques: ['Eve'] };
+    const base = { maintenant: QUAND, profil: null, evenements: [], aRelire: [], records: {}, pseudo: null };
+    expect(relire(composerExport({ ...base, compte, amis })).amis).toEqual(amis);
+    expect(relire(composerExport({ ...base, compte, amis: null })).amis).toBeNull();
+    expect('amis' in relire(composerExport({ ...base, compte: null, amis }))).toBe(false);
+  });
+
   it('un invité : son journal, sans « compte » ni profil', () => {
     const x = relire(composerExport({ maintenant: QUAND, compte: null, profil: null, evenements: journal(), aRelire: [], records: {}, pseudo: null }));
     expect('compte' in x).toBe(false);

@@ -749,6 +749,14 @@
     "expire_qcm": "Temps écoulé · bonne réponse : {cible}",
     "autre_difficulte": "Autre difficulté"
   },
+  "amis": {
+    "nom": "Amis",
+    "demandes": "Amis, {n} demande(s) reçue(s)",
+    "chargement": "Chargement…",
+    "echec": "Les amis demandent une connexion à Internet.",
+    "reessayer": "Réessayer",
+    "retour": "Retour"
+  },
   "direct": {
     "nom": "En direct",
     "detail": "À plusieurs, la même question au même moment",
