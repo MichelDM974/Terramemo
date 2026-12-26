@@ -96,7 +96,8 @@ l'oublier, jusqu'à tenir des mois.
   Realtime Database, sans serveur (l'appli de l'hôte fait avancer la
   partie) ; ses règles (`database.rules.json`) sont testées sur l'émulateur.
 - Amis d'un compte, par pseudo : présence, blocage et bilan des parties en
-  direct, sur la même base.
+  direct, sur la même base ; invitations à une partie, d'un ami ou d'un joueur
+  par son pseudo.
 - Données libres préparées par un script reproductible : frontières de
   Natural Earth (domaine public), noms du référentiel Unicode CLDR,
   capitales et populations de Wikidata (CC0), drapeaux de flag-icons (MIT).
@@ -115,7 +116,7 @@ src/
   quiz/       génération des questions du quiz général
   epreuve/    épreuves chronométrées, barème, classements
   direct/     partie en direct : tirage, état de la salle, réseau
-  amis/       amis d'un compte : demandes, présence, blocage, bilan
+  amis/       amis d'un compte : demandes, présence, blocage, bilan, invitations
   sync/       comptes Firebase, envoi des séances, suppression du compte
   vues/       écrans de l'appli (accueil, Jouer, compte, crédits…)
   sw/         service worker du site (hors ligne)

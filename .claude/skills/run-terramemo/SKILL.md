@@ -1462,14 +1462,25 @@ export ; `service.ts` le compte), vue `src/vues/amis.ts` (`#amis`, 👥). Tout e
 sur Realtime Database, dont les règles ne savent pas lire Firestore : le pseudo
 d'une demande est confronté à `pseudos/` par l'appli (`verifie`). Une connexion
 par compte **qui a un ami** et au premier plan (100 sur Spark, parties
-comprises) ; les autres lisent leurs demandes par REST, à l'ouverture puis au
-retour au premier plan (5 min). `tenir()` (`src/direct/reseau.ts`) partage la
+comprises) ; les autres lisent demandes et invitations par REST, chaque minute
+au premier plan (`RELEVE_MS`). `tenir()` (`src/direct/reseau.ts`) partage la
 connexion avec la partie en direct : le dernier qui lâche la coupe.
 
 ```bash
 npx firebase emulators:start --only auth,firestore,database --project terramemo-geo   # en arrière-plan, avec vite sur 8070
 python3 .claude/skills/run-terramemo/outils/amis.py   # deux comptes : demande, présence, bilan, suppression (~15 s)
 ```
+
+**Invitations (#9, lot 5)** : `src/amis/invitations.ts` (envoi, 10 min,
+« amis seulement »), bandeau `src/vues/bandeau-invitation.ts` (retenu tant
+qu'une barre de partie est visible), bloc du salon `src/vues/inviter.ts`.
+`invitations/{à qui}/{de qui}` porte le pseudo de qui invite, confronté à
+`pseudos/` par l'appli ; `invitees/{de qui}/{à qui}` est la copie de
+l'expéditeur, de quoi annuler et tout effacer. Un refus de la base (blocage,
+réglage) se dit « envoyée » : pour savoir si une invitation est arrivée, lire la
+base, pas l'écran de l'expéditeur. Règles déployées avant le site. Pilote :
+`outils/invitations.py`, mêmes émulateurs que `amis.py` (~2 min, dont l'attente
+de la relecture chaque minute).
 
 Au tout premier passage, Vite recharge la page en préparant `firebase/database` :
 un échec à ce moment-là se relance.
