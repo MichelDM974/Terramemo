@@ -35,6 +35,7 @@
   "terramemo/sans-compte": "Aucun compte connecté sur cet appareil",
   "terramemo/deja-connecte": "Un compte est déjà connecté sur cet appareil",
   "inattendue": "Erreur inattendue ({code})",
+  "terramemo/pseudo-pris": "Ce pseudo est déjà pris par un autre compte : choisis-en un autre.",
   "terramemo/pseudo-invalide": "Le pseudo fait de 2 à 20 caractères, en lettres ordinaires, sans « / ».",
   "terramemo/profil-trop-gros": "Trop de records pour le compte : ils restent sur cet appareil.",
   "terramemo/effacement-inacheve": "Cet appareil n'a pas pu être vidé : il le sera au prochain démarrage de l'appli.",

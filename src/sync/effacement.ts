@@ -11,13 +11,13 @@ import type { DepotSession, Session } from './session';
 /**
  * Les clés du localStorage qui sont au joueur : pseudo (src/epreuve/chrono.ts),
  * records du Chrono et de ses épreuves, base du pseudo du compte
- * (src/sync/profil.ts), avis d'un pseudo remplacé, file des scores à publier
+ * (src/sync/profil.ts), avis d'un pseudo remplacé ou déjà pris, file des scores à publier
  * (src/vues/classement.ts), places déjà vues au 🏆 (src/vues/general.ts, D52 b),
  * choix de l'écran de connexion (src/vues/accueil.ts :
  * l'appareil vidé le revoit, comme un appareil neuf). tests/sync-fusion.test.ts
  * vérifie qu'après l'effacement les fonctions de ces modules ne les retrouvent plus.
  */
-export const CLES_DU_JOUEUR: readonly string[] = ['terramemo.pseudo', 'terramemo.chrono.records', 'terramemo.pseudo.compte', 'terramemo.pseudo.remplace', 'terramemo.chrono.attente', 'terramemo.classements.vues', 'terramemo.accueil'];
+export const CLES_DU_JOUEUR: readonly string[] = ['terramemo.pseudo', 'terramemo.chrono.records', 'terramemo.pseudo.compte', 'terramemo.pseudo.remplace', 'terramemo.pseudo.pris', 'terramemo.chrono.attente', 'terramemo.classements.vues', 'terramemo.accueil'];
 
 const apresEffacement = new Set<() => void>();
 

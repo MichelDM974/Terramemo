@@ -398,7 +398,7 @@ describe('effacement au démarrage, clés du joueur', () => {
   it('CLES_DU_JOUEUR : les clés des modules qui les écrivent, et plus rien à relire après l’effacement', () => {
     const source = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
     const cles = [
-      ...source('epreuve/chrono.ts').matchAll(/const CLE_(?:RECORDS|PSEUDO|PSEUDO_REMPLACE) = '([^']+)'/g),
+      ...source('epreuve/chrono.ts').matchAll(/const CLE_(?:RECORDS|PSEUDO|PSEUDO_REMPLACE|PSEUDO_PRIS) = '([^']+)'/g),
       ...source('sync/profil.ts').matchAll(/const CLE_PSEUDO_COMPTE = '([^']+)'/g),
       ...source('vues/classement.ts').matchAll(/const CLE_ATTENTE = '([^']+)'/g),
       ...source('vues/general.ts').matchAll(/const CLE_VUES = '([^']+)'/g),

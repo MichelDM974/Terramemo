@@ -134,6 +134,25 @@ describe.skipIf(!hoteAuth || !hoteFs)('profil des comptes (émulateurs Auth et F
     expect(tel.pseudo()).toBe('Michel D');
   });
 
+  it('pseudo unique (#9) : deux comptes qui le veulent en même temps, un seul l’a ; l’autre en change, et la suppression le libère', async () => {
+    const pc = appareil('Michel', { [AMS]: rec(11) });
+    const tel = appareil('MICHEL', { [AFR]: rec(10) });
+    const [a, b] = await Promise.all([pc.comptes.creer(adresse(), 'motdepasse'), tel.comptes.creer(adresse(), 'motdepasse')]);
+    const perdants = [a, b].filter((r) => r.profil.pris);
+    expect(perdants).toHaveLength(1);
+    expect(perdants[0]!.profil).toMatchObject({ etat: 'cree', pseudo: null });
+    const [gagnant, second] = a.profil.pris ? [tel, pc] : [pc, tel];
+    expect(second.pseudo()).toBeNull();
+    expect(second.records().size).toBe(1);
+    await expect(second.comptes.changerPseudo('michel')).rejects.toMatchObject({ code: 'terramemo/pseudo-pris' });
+    expect(await second.comptes.changerPseudo('Zoé')).toMatchObject({ etat: 'ecrit', pseudo: 'Zoé' });
+    // Pris ensuite : l'ancien reste.
+    await expect(second.comptes.changerPseudo('Michel')).rejects.toMatchObject({ code: 'terramemo/pseudo-pris' });
+    expect(second.pseudo()).toBe('Zoé');
+    await gagnant.comptes.supprimer({ mot: 'supprimer', mdp: 'motdepasse' });
+    expect(await second.comptes.changerPseudo('Michel')).toMatchObject({ etat: 'ecrit', pseudo: 'Michel' });
+  });
+
   it('lien d’un invité anonyme : même uid, le profil part avec ; l’anonyme seul ne peut rien écrire', async () => {
     const tel = appareil('Lia', { [AMS]: rec(11) });
     const anonyme = (await authM.signInAnonymously(tel.a)).user.uid;

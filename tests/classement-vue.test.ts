@@ -12,10 +12,12 @@ import { installerDom, installerStockage, type El } from './dom-factice';
 const publier = vi.fn<(epreuve: string, periode: string, pseudo: string, s: ScoreEpreuve) => Promise<boolean>>();
 const placesDuPseudo = vi.fn<(periode: string, pseudo: string) => Promise<Map<string, ScoreEpreuve>>>();
 const lireTableau = vi.fn();
+const pseudoDAutrui = vi.fn<(pseudo: string) => Promise<boolean>>();
 const numeroInvite = vi.fn<() => Promise<string | null>>();
 vi.mock('../src/epreuve/classement', () => ({
   GENERAL: 'general',
   numeroInvite: () => numeroInvite(),
+  pseudoDAutrui: (p: string) => pseudoDAutrui(p),
   publier: (...a: Parameters<typeof publier>) => publier(...a),
   placesDuPseudo: (...a: Parameters<typeof placesDuPseudo>) => placesDuPseudo(...a),
   lireTableau: (...a: unknown[]) => lireTableau(...a),
@@ -45,6 +47,8 @@ beforeEach(() => {
   lireTableau.mockReset();
   lireTableau.mockResolvedValue({ places: [], moi: null, rang: null, joueurs: 0 });
   numeroInvite.mockReset();
+  pseudoDAutrui.mockReset();
+  pseudoDAutrui.mockResolvedValue(false);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -934,5 +938,48 @@ describe('pseudo d’invité : Guest-1000, puis Guest-1001… au premier score p
     expect(erreur.textContent).toBe(T.pseudo_reserve);
     localStorage.setItem('terramemo.pseudo', 'Guest-1000');
     expect(champ.valider()).toBe('Guest-1000');
+  });
+});
+
+describe('pseudo réservé par un compte (décision « Pseudo réservé au classement », #9)', () => {
+  const zone = (b: El) => b.querySelector('.chrono-pseudo')!;
+  const valider = async (b: El, p: string) => {
+    zone(b).querySelector('input')!.value = p;
+    zone(b).querySelectorAll('button').find((x) => x.innerText === T.publier)!.click();
+    await attendre();
+    await attendre();
+  };
+
+  it('un invité qui jouait sous ce pseudo : rien ne part, ses records restent, il en choisit un autre (pas de Guest-N) et tout part sous lui', async () => {
+    localStorage.setItem('terramemo.accueil', 'invite');
+    localStorage.setItem('terramemo.pseudo', 'Michel');
+    publier.mockResolvedValue(true);
+    pseudoDAutrui.mockImplementation(async (p) => p.toLowerCase() === 'michel');
+    const bilan = enregistrerPartie(localStorage, AMS, score(12, 12, 12, 60_000), maintenant);
+    const b = blocClassement(AMS, 'Classement', (p) => publierPartie(p, AMS, bilan)) as unknown as El;
+    await attendre();
+    await attendre();
+    expect(publier).not.toHaveBeenCalled();
+    expect(numeroInvite).not.toHaveBeenCalled();
+    expect(localStorage.getItem('terramemo.pseudo')).toBeNull();
+    expect(localStorage.getItem('terramemo.chrono.records')).toContain(AMS);
+    expect(zone(b).innerText).toContain(T.pseudo_pris);
+    expect(zone(b).querySelector('input')!.value).toBe('Michel');
+    expect(inviteSansPseudo()).toBe(false);
+    await valider(b, 'MICHEL');
+    expect(zone(b).innerText).toContain(T.pseudo_pris);
+    expect(localStorage.getItem('terramemo.pseudo')).toBeNull();
+    await valider(b, 'Michou');
+    expect(localStorage.getItem('terramemo.pseudo')).toBe('Michou');
+    expect(localStorage.getItem('terramemo.pseudo.pris')).toBeNull();
+    expect(new Set(publier.mock.calls.map((c) => c[2]))).toEqual(new Set(['Michou']));
+  });
+
+  it('hors ligne, la vérification ne bloque ni le choix ni les envois', async () => {
+    pseudoDAutrui.mockRejectedValue(Object.assign(new Error('hors ligne'), { code: 'unavailable' }));
+    publier.mockResolvedValue(true);
+    const b = enregistrerPartie(localStorage, AMS, score(12, 12, 12, 60_000), maintenant);
+    await publierPartie('Ana', AMS, b);
+    expect(publier).toHaveBeenCalled();
   });
 });

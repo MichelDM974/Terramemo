@@ -282,11 +282,17 @@ function fauxFirestore() {
     getDoc: (r: { chemin: string }) => lire(r.chemin),
     serverTimestamp: () => 'heure-du-serveur',
     runTransaction: async (_db: unknown, f: (t: unknown) => Promise<unknown>) => {
-      const ecrits: [string, Record<string, unknown>][] = [];
-      const res = await f({ get: (r: { chemin: string }) => lire(r.chemin), set: (r: { chemin: string }, d: Record<string, unknown>) => void ecrits.push([r.chemin, d]) });
+      const ecrits: [string, Record<string, unknown> | null][] = [];
+      const res = await f({
+        get: (r: { chemin: string }) => lire(r.chemin),
+        set: (r: { chemin: string }, d: Record<string, unknown>) => void ecrits.push([r.chemin, d]),
+        update: (r: { chemin: string }, d: Record<string, unknown>) => void ecrits.push([r.chemin, { ...docs.get(r.chemin), ...d }]),
+        delete: (r: { chemin: string }) => void ecrits.push([r.chemin, null]),
+      });
       if (etat.panne) throw err(etat.panne);
       for (const [c, d] of ecrits) {
-        docs.set(c, structuredClone(d));
+        if (d) docs.set(c, structuredClone(d));
+        else docs.delete(c);
         etat.ecritures++;
       }
       return res;
@@ -359,11 +365,89 @@ describe('synchro du profil (faux Firebase)', () => {
     expect(r).toMatchObject({ etat: 'cree', pseudo: 'Michel', envoyes: 1 });
     expect(profilEnLigne(ff)).toMatchObject({ v: 1, pseudo: 'Michel', maj: 'heure-du-serveur' });
     expect(await d.session.lire()).toMatchObject({ profil_a_ecrire: false });
-    // Une lecture, dans la transaction (§ 5.7 : 1 lecture et 1 écriture par record).
-    expect([ff.etat.lectures, ff.etat.ecritures]).toEqual([1, 1]);
+    // La première fois, le pseudo se réserve aussi (#9) : deux lectures et deux écritures de plus.
+    expect([ff.etat.lectures, ff.etat.ecritures]).toEqual([3, 3]);
     // L'ouverture, rien de neuf : une lecture, aucune écriture.
     expect(await d.comptes.synchroniserProfil()).toMatchObject({ etat: 'a_jour' });
-    expect([ff.etat.lectures, ff.etat.ecritures]).toEqual([2, 1]);
+    expect([ff.etat.lectures, ff.etat.ecritures]).toEqual([4, 3]);
+    // Un autre record : une lecture et une écriture, dans la transaction (§ 5.7).
+    d.stockage.setItem('terramemo.chrono.records', JSON.stringify({ [AMS]: rec(12) }));
+    expect(await d.comptes.profilModifie('records')).toMatchObject({ etat: 'ecrit' });
+    expect([ff.etat.lectures, ff.etat.ecritures]).toEqual([5, 4]);
+  });
+
+  describe('pseudo réservé (#9)', () => {
+    const pris = (ff: ReturnType<typeof fauxFirestore>, cle: string, uid = 'autre') => {
+      ff.docs.set(`pseudos/${cle}`, { uid, pseudo: cle });
+      ff.docs.set(`reservations/${uid}`, { cle });
+    };
+
+    it('un compte d’avant la réservation : réservé à sa première ouverture, sans rien d’autre à écrire', async () => {
+      const ff = fauxFirestore();
+      ff.docs.set('joueurs/u1', { v: 1, pseudo: 'Michel' });
+      const d = appareil(ff, { stockage: avecRecords({}, 'Michel', { uid: 'u1', pseudo: 'Michel' }) });
+      expect(await d.comptes.synchroniserProfil()).toMatchObject({ etat: 'a_jour', pseudo: 'Michel' });
+      expect(ff.docs.get('pseudos/michel')).toMatchObject({ uid: 'u1', pseudo: 'Michel' });
+      expect(ff.docs.get('reservations/u1')).toEqual({ cle: 'michel' });
+      const n = ff.etat.lectures;
+      await d.comptes.synchroniserProfil();
+      expect(ff.etat.lectures).toBe(n + 1);
+    });
+
+    it('doublon : le second compte perd le pseudo, en ligne et sur l’appareil, garde ses records, et l’avis reste jusqu’au choix d’un autre', async () => {
+      const ff = fauxFirestore();
+      pris(ff, 'michel');
+      ff.docs.set('joueurs/u1', { v: 1, pseudo: 'MICHEL' });
+      const d = appareil(ff, { stockage: avecRecords({ [AMS]: rec(11) }, 'MICHEL', { uid: 'u1', pseudo: 'MICHEL' }) });
+      const r = await d.comptes.synchroniserProfil();
+      expect(r).toMatchObject({ etat: 'ecrit', pseudo: null, pris: 'MICHEL', ancienPseudo: null });
+      expect(profilEnLigne(ff)).not.toHaveProperty('pseudo');
+      expect(JSON.parse(profilEnLigne(ff)!.records as string)[AMS].points).toBe(11);
+      expect(d.stockage.getItem('terramemo.pseudo')).toBeNull();
+      expect(d.stockage.getItem('terramemo.pseudo.pris')).toBe('MICHEL');
+      expect(ff.docs.get('pseudos/michel')).toMatchObject({ uid: 'autre' });
+      expect(await d.comptes.changerPseudo('Michou')).toMatchObject({ etat: 'ecrit', pseudo: 'Michou' });
+      expect(d.stockage.getItem('terramemo.pseudo.pris')).toBeNull();
+      expect(ff.docs.get('reservations/u1')).toEqual({ cle: 'michou' });
+    });
+
+    it('changer pour un pseudo pris : refusé, l’ancien reste partout ; pour un libre : l’ancien se libère ; pour une autre casse : le même', async () => {
+      const ff = fauxFirestore();
+      pris(ff, 'bob');
+      const d = appareil(ff, { stockage: avecRecords({}, 'Michel') });
+      await d.comptes.profilModifie('pseudo');
+      await expect(d.comptes.changerPseudo('Bob')).rejects.toMatchObject({ code: 'terramemo/pseudo-pris' });
+      expect(d.stockage.getItem('terramemo.pseudo')).toBe('Michel');
+      expect(d.stockage.getItem('terramemo.pseudo.pris')).toBeNull();
+      expect(d.republier).not.toHaveBeenCalledWith('Bob');
+      expect(profilEnLigne(ff)).toMatchObject({ pseudo: 'Michel' });
+      await d.comptes.changerPseudo('MICHEL');
+      expect(ff.docs.get('pseudos/michel')).toMatchObject({ uid: 'u1', pseudo: 'MICHEL' });
+      await d.comptes.changerPseudo('Zoé');
+      expect(ff.docs.has('pseudos/michel')).toBe(false);
+      expect(ff.docs.get('pseudos/zoé')).toMatchObject({ uid: 'u1' });
+      expect(ff.docs.get('reservations/u1')).toEqual({ cle: 'zoé' });
+    });
+
+    it('changé hors ligne, déjà pris au retour du réseau : l’ancien revient, l’avis le dira', async () => {
+      const ff = fauxFirestore();
+      pris(ff, 'bob');
+      const d = appareil(ff, { stockage: avecRecords({}, 'Michel') });
+      await d.comptes.profilModifie('pseudo');
+      ff.etat.panne = 'unavailable';
+      expect(await d.comptes.changerPseudo('Bob')).toMatchObject({ etat: 'echec' });
+      ff.etat.panne = null;
+      expect(await d.comptes.synchroniserProfil('ecrire')).toMatchObject({ pseudo: 'Michel', pris: 'Bob', ancienPseudo: null });
+      expect(d.stockage.getItem('terramemo.pseudo')).toBe('Michel');
+      expect(d.stockage.getItem('terramemo.pseudo.pris')).toBe('Bob');
+    });
+
+    it('Guest-N : au profil, jamais réservé', async () => {
+      const ff = fauxFirestore();
+      const d = appareil(ff, { stockage: avecRecords({}, 'Guest-1000') });
+      expect(await d.comptes.profilModifie('pseudo')).toMatchObject({ etat: 'cree', pseudo: 'Guest-1000' });
+      expect([...ff.docs.keys()]).toEqual(['joueurs/u1']);
+    });
   });
 
   it('hors ligne : le drapeau reste, rien n’est perdu ; la synchro suivante envoie', async () => {

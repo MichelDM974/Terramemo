@@ -8,8 +8,8 @@
 // Firebase n'est chargé qu'à l'ouverture du bloc, ou pour un envoi en attente.
 import type { BilanPartie } from '../epreuve/chrono';
 import { comparerScores, type ScoreEpreuve } from '../epreuve/bareme';
-import { clePseudo, convertirStockage, epreuvesClassees, epreuvesDuGeneral, estPseudoInvite, garderPseudoDans, lirePseudoDe, lireRecords, prendreAvisPseudo, modeEpreuve, periodeSemaine, pseudoValide, recordDe, recordPubliable, totalGeneral, vraisemblable } from '../epreuve/chrono';
-import { GENERAL, lireTableau, numeroInvite, placesDuPseudo, publier, type Place } from '../epreuve/classement';
+import { clePseudo, convertirStockage, epreuvesClassees, epreuvesDuGeneral, estPseudoInvite, garderPseudoDans, lirePseudoDe, lirePseudoPris, perdrePseudo, lireRecords, prendreAvisPseudo, modeEpreuve, periodeSemaine, pseudoValide, recordDe, recordPubliable, totalGeneral, vraisemblable } from '../epreuve/chrono';
+import { GENERAL, lireTableau, numeroInvite, placesDuPseudo, pseudoDAutrui, publier, type Place } from '../epreuve/classement';
 import { erreurReseau } from '../sync/firebase';
 import { comptesVisibles, synchroCoupee } from '../sync/drapeaux';
 import { etatCompteConnu, profilModifie } from '../sync/pont';
@@ -36,6 +36,13 @@ export function lirePseudo(): string | null {
   return lirePseudoDe(stockage());
 }
 
+/** Le pseudo que l'appareil a perdu, réservé par un autre compte (#9), tant qu'aucun autre n'est choisi ; null sinon. */
+export function pseudoPris(): string | null {
+  return lirePseudo() ? null : lirePseudoPris(stockage());
+}
+
+const textePris = () => (etatCompteConnu() === 'compte' ? T.pseudo_pris_compte : T.pseudo_pris);
+
 /**
  * Le pseudo choisi sur l'appareil (formulaire du classement) : gardé, et
  * porté au profil s'il y a un compte (J1b, § 5.4 ; rien pour un invité).
@@ -55,6 +62,8 @@ function garderPseudo(p: string): void {
  * pilote, invité sans pseudo, ne publie rien au vrai projet.
  */
 export function inviteSansPseudo(): boolean {
+  // Son pseudo est à un compte (#9) : il en choisit un autre, le compteur ne tranche pas pour lui.
+  if (pseudoPris()) return false;
   return !lirePseudo() && etatCompteConnu() === 'invite' && lireChoix(stockage()) === 'invite' && !synchroCoupee();
 }
 
@@ -204,8 +213,16 @@ function suivre(epreuve: string, periode: string, r: PromiseSettledResult<boolea
  * d'attente ne bouge que sur la réponse du serveur, ou son absence
  * (suivre). Un score refusé d'avance laisse en place l'envoi qui attendait
  * (le meilleur score publiable de la série, que relancerAttente enverra).
+ * Un pseudo réservé par un autre compte (#9 ; une lecture) : rien ne part,
+ * l'appareil le perd (perdrePseudo) et le bloc du classement en demande un
+ * autre, sous lequel tout partira (publierTout). Pas vérifiable (hors
+ * ligne) : les envois suivent leur cours, les règles trancheront.
  */
 async function envoyer(pseudo: string, envois: readonly Envoi[], generaux: readonly string[]): Promise<Publication> {
+  if ((envois.length || generaux.length) && (await pseudoDAutrui(pseudo).catch(() => false))) {
+    perdrePseudo(stockage(), pseudo);
+    return { refuses: 0, echecs: 0, locaux: 0 };
+  }
   const ecrits = envois.map(([e, , sc]) => vraisemblable(sc, e));
   const res = await Promise.allSettled(envois.map(([e, p, sc], i) => (ecrits[i] ? publier(e, p, pseudo, sc) : Promise.resolve(false))));
   const sorts: Sort[] = [];
@@ -536,7 +553,7 @@ export function blocClassement(
     } else if (inviteSansPseudo()) {
       // Rien à choisir : son pseudo d'invité vient avec son premier score (relancerAttente, plus bas).
       pseudoZone.replaceChildren();
-    } else return formulaire('');
+    } else return formulaire(pseudoPris() ?? '');
     // Le pseudo de l'appareil remplacé par celui du compte (J1b, § 2.3, étape 7) : dit une fois.
     const ancien = pseudo && prendreAvisPseudo(stockage());
     if (ancien) pseudoZone.append(creer('p', { class: 'hint chrono-pseudo-avis', 'aria-live': 'polite' }, remplir(textes.compte.pseudo_du_compte, { pseudo })));
@@ -553,7 +570,7 @@ export function blocClassement(
     const champ = creer('input', { type: 'text', maxlength: '20', placeholder: T.pseudo_placeholder, autocomplete: 'off', 'aria-label': T.pseudo_placeholder });
     champ.value = valeur;
     const ok = creer('button', { type: 'button' }, T.publier);
-    const aide = creer('p', { class: 'hint' }, T.pseudo_aide);
+    const aide = creer('p', { class: 'hint', 'aria-live': 'polite' }, pseudoPris() ? textePris() : T.pseudo_aide);
     const form = creer('div', { class: 'chrono-pseudo-form' }, champ, ok);
     pseudoZone.replaceChildren(aide, form);
     inviterAuCompte();
@@ -564,11 +581,20 @@ export function blocClassement(
         aide.textContent = refus ?? T.pseudo_invalide;
         return;
       }
+      // Réservé par un autre compte (#9) : dit avant de le garder. Hors ligne, la publication le dira.
+      ok.disabled = true;
+      const autrui = await pseudoDAutrui(p).catch(() => false);
+      ok.disabled = false;
+      if (autrui) {
+        aide.textContent = textePris();
+        return;
+      }
       garderPseudo(p);
       afficherPseudo();
       derniere++; // une lecture en cours, d'avant la publication, ne s'affichera pas
       etat.textContent = T.publication;
       direAvis(await publierTout(p));
+      if (lirePseudo() !== p) afficherPseudo();
       await charger();
     };
     ok.addEventListener('click', () => void envoyer());
@@ -600,8 +626,8 @@ export function blocClassement(
     // pas juste après une partie dont un envoi vient d'échouer.
     const attente = pubs.some((p) => p.echecs || p.locaux) ? null : await relancerAttente().catch(() => null);
     if (attente) pubs.push(attente);
-    // Le pseudo d'invité tout juste tiré : « Pseudo : Guest-1000 », et « Changer ».
-    if (!pseudo && lirePseudo()) afficherPseudo();
+    // Le pseudo d'invité tout juste tiré : « Pseudo : Guest-1000 », et « Changer » ; ou celui que l'appareil vient de perdre.
+    if (pseudo !== lirePseudo()) afficherPseudo();
     const somme = (k: keyof Publication) => pubs.reduce((n, p) => n + p[k], 0);
     if (pubs.length) direAvis({ refuses: somme('refuses'), echecs: somme('echecs'), locaux: somme('locaux') });
     await charger();

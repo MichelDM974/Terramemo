@@ -8,7 +8,8 @@ rules_version = '2';
 // n'en vérifient que la vraisemblance (barème 2 : points = justes, taille de l'épreuve,
 // semaine en cours, record qui progresse). Une place par pseudo (décision du
 // même nom) : le document porte le nom du pseudo en minuscules, et tout
-// compte qui joue sous ce pseudo peut l'améliorer. Tests :
+// compte qui joue sous ce pseudo peut l'améliorer, sauf si un compte l'a
+// réservé (pseudos/, #9) : lui seul alors. Tests :
 // tests/regles.test.ts, sur l'émulateur. Tout le reste de la base est fermé.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -308,18 +309,28 @@ service cloud.firestore {
           : autres == horsAscii);
     }
 
+    // Un pseudo réservé par un compte (pseudos/{cle}, #9) n'est écrit au
+    // classement que par lui (décision « Pseudo réservé au classement » du
+    // 26/12/2026). Une lecture de plus par score écrit.
+    function pseudoLibreOuMien(cle) {
+      let p = /databases/$(database)/documents/pseudos/$(cle);
+      return !exists(p) || get(p).data.uid == request.auth.uid;
+    }
+
     // Écrire demande un compte (anonyme suffit). Personne ne retire une place
-    // depuis l'appli : elle est à tous ceux qui jouent ce pseudo.
+    // depuis l'appli : non réservée, elle est à tous ceux qui jouent ce pseudo.
     match /classements/{epreuve}/periodes/{periode}/scores/{cle} {
       allow read: if true;
       allow create: if request.auth != null
         && (periode == 'toujours' || periode == semaineCourante())
         && scoreValide(epreuve, periode, cle)
-        && cleDuPseudo(cle, request.resource.data.pseudo);
+        && cleDuPseudo(cle, request.resource.data.pseudo)
+        && pseudoLibreOuMien(cle);
       allow update: if request.auth != null
         && (periode == 'toujours' || periode == semaineCourante())
         && scoreValide(epreuve, periode, cle) && progresse()
-        && cleDuPseudo(cle, request.resource.data.pseudo);
+        && cleDuPseudo(cle, request.resource.data.pseudo)
+        && pseudoLibreOuMien(cle);
     }
 
     // Toutes les places d'un pseudo, d'une requête de groupe de collections
@@ -463,6 +474,67 @@ service cloud.firestore {
       }
     }
 
+    // Pseudo unique par compte (#9, décision « Multijoueur » du 26/12/2026) :
+    // premier arrivé, premier servi, sans tenir compte des majuscules. Deux
+    // documents, écrits ensemble (src/sync/profil.ts, ecrireProfil), dans la
+    // transaction du profil :
+    // - pseudos/{cle} = `{uid, pseudo, depuis}` : à qui est ce pseudo (cle :
+    //   clePseudo, comme une place du classement). Créé seulement s'il
+    //   n'existe pas : le second est refusé ;
+    // - reservations/{uid} = `{cle}` : le pseudo que tient ce compte, un seul.
+    //   Il ne change qu'en libérant l'ancien dans la même écriture.
+    // Le profil garde sa copie du pseudo : une appli d'avant, qui ne réserve
+    // rien, l'écrit encore, et la suivante réserve à sa première ouverture.
+    // Le document d'un pseudo se lit un par un, sans compte (dire « déjà
+    // pris » à un invité, inviter par pseudo) ; jamais la liste.
+    // « Guest-N » ne se réserve pas : le compteur le donne à un invité.
+    function cheminPseudo(cle) {
+      return /databases/$(database)/documents/pseudos/$(cle);
+    }
+    function cheminReservation(uid) {
+      return /databases/$(database)/documents/reservations/$(uid);
+    }
+    // Après l'écriture, ce pseudo est-il à ce compte ?
+    function pseudoTenuPar(cle, uid) {
+      return existsAfter(cheminPseudo(cle)) && getAfter(cheminPseudo(cle)).data.uid == uid;
+    }
+    function pseudoReservable(cle, pseudo) {
+      return pseudo is string && pseudo.size() >= 2 && pseudo.size() <= 20
+        && formePseudo(pseudo) && cleDuPseudo(cle, pseudo)
+        && !cle.matches('guest-[0-9]+');
+    }
+
+    match /pseudos/{cle} {
+      allow get: if true;
+      allow create: if request.resource.data.keys().hasOnly(['uid', 'pseudo', 'depuis'])
+        && request.resource.data.keys().hasAll(['uid', 'pseudo', 'depuis'])
+        && moi(request.resource.data.uid) && !tombe(request.auth.uid)
+        && request.resource.data.depuis == request.time
+        && pseudoReservable(cle, request.resource.data.pseudo)
+        && existsAfter(cheminReservation(request.auth.uid))
+        && getAfter(cheminReservation(request.auth.uid)).data.cle == cle;
+      // Son écriture seule change (« michel » devient « Michel ») : ni le compte, ni la date.
+      allow update: if moi(resource.data.uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pseudo'])
+        && pseudoReservable(cle, request.resource.data.pseudo);
+      // Libéré : par un changement de pseudo, ou la suppression du compte (§ 7.1).
+      allow delete: if moi(resource.data.uid)
+        && (!existsAfter(cheminReservation(request.auth.uid))
+          || getAfter(cheminReservation(request.auth.uid)).data.cle != cle);
+    }
+
+    match /reservations/{uid} {
+      allow get: if moi(uid);
+      allow create: if moi(uid)
+        && request.resource.data.keys().hasOnly(['cle']) && request.resource.data.cle is string
+        && pseudoTenuPar(request.resource.data.cle, uid);
+      allow update: if moi(uid)
+        && request.resource.data.keys().hasOnly(['cle']) && request.resource.data.cle is string
+        && pseudoTenuPar(request.resource.data.cle, uid)
+        && (request.resource.data.cle == resource.data.cle || !pseudoTenuPar(resource.data.cle, uid));
+      allow delete: if moi(uid) && !pseudoTenuPar(resource.data.cle, uid);
+    }
+
     // Demande de retrait des places du pseudo (D27 b, § 7.1) : écrite par le
     // compte lui-même quand il se supprime, dans le même lot d'écriture que
     // sa pierre tombale (getAfter la voit), puis traitée par l'outil du
@@ -471,9 +543,9 @@ service cloud.firestore {
     // Le pseudo est celui du profil du compte avant le lot (get : l'état
     // d'avant la pierre tombale, qui l'efface) : un compte ne demande pas le
     // retrait d'un pseudo que son profil ne porte pas. Sans pseudo au profil,
-    // pas de demande (l'appli l'omet). Le pseudo n'étant pas réservé (« Une
-    // place par pseudo »), l'outil ne retire rien sans le montrer d'abord
-    // (§ 7.5). Ni lecture, ni mise à jour, ni suppression par le client.
+    // pas de demande (l'appli l'omet). Un pseudo du profil peut n'être pas
+    // réservé (appli d'avant pseudos/) : l'outil ne retire rien sans le
+    // montrer d'abord (§ 7.5). Ni lecture, ni mise à jour, ni suppression par le client.
     function demandeValide(uid) {
       let d = request.resource.data;
       let profil = /databases/$(database)/documents/joueurs/$(uid);

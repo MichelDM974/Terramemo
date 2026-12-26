@@ -362,6 +362,13 @@ describe('vue Compte', () => {
     expect($('#compte-pseudo-actuel')!.innerText).toContain(T.pseudo_aucun);
     expect($('#compte-vers-pseudo')!.textContent).toBe(T.pseudo_choisir);
   });
+  it('pseudo déjà pris par un autre compte (#9) : dit à la place de « Pas encore de pseudo », et à l’écran qui en choisit un autre', async () => {
+    localStorage.setItem('terramemo.pseudo.pris', 'Michel');
+    const c = fauxComptes({ etat: 'compte', uid: 'u1', adresse: 'ana@exemple.fr', verifiee: true, fournisseurs: ['password'] });
+    await ouvrir(c);
+    expect($('#compte-pseudo-actuel')!.innerText).toContain('« Michel » est déjà pris par un autre compte');
+    expect($('#compte-vers-pseudo')!.textContent).toBe(T.pseudo_choisir);
+  });
 
   it('connexion : le pseudo de l’appareil remplacé par celui du compte est dit, une fois', async () => {
     profilConnexion = { ...PROFIL, etat: 'ecrit', pseudo: 'Michel', ancienPseudo: 'Bob' };
@@ -1083,7 +1090,7 @@ describe('vue Compte, lot 5 : suppression du compte', () => {
     expect($('#compte-supprimer-texte')!.textContent).toBe(T.supprimer_texte);
     expect(c.pseudoDemande).toHaveBeenCalledOnce();
     expect($('#compte-supprimer-classement')!.textContent).toBe(
-      "Tes places au classement portent le pseudo de ton compte, Michel : elles seront retirées sous 30 jours, pour tous ceux qui jouent ce pseudo. Celles d'un pseudo que tu as quitté restent.",
+      "Tes places au classement portent le pseudo de ton compte, Michel : elles seront retirées sous 30 jours, et ce pseudo redevient libre. Celles d'un pseudo que tu as quitté restent.",
     );
     // Le texte vient avant le formulaire de confirmation.
     const enfants = $('#compte-contenu')!.enfants as El[];

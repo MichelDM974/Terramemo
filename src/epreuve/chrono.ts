@@ -482,11 +482,47 @@ export function lirePseudoDe(stockage: Pick<Storage, 'getItem'> | null): string 
   }
 }
 
-export function garderPseudoDans(stockage: Pick<Storage, 'setItem'> | null, pseudo: string): void {
+export function garderPseudoDans(stockage: (Pick<Storage, 'setItem'> & Partial<Pick<Storage, 'removeItem'>>) | null, pseudo: string): void {
   try {
     stockage?.setItem(CLE_PSEUDO, pseudo);
+    stockage?.removeItem?.(CLE_PSEUDO_PRIS);
   } catch {
     // Sans stockage, le pseudo vaut pour cette visite.
+  }
+}
+
+/**
+ * Le pseudo que l'appareil voulait et qu'un autre compte a réservé (#9) : dit
+ * là où l'on regarde son pseudo, jusqu'au choix d'un autre (garderPseudoDans
+ * l'efface). L'appareil qui en est resté sans pseudo ne reçoit pas de
+ * « Guest-N » entre-temps (src/vues/classement.ts, inviteSansPseudo).
+ */
+const CLE_PSEUDO_PRIS = 'terramemo.pseudo.pris';
+
+/** `pseudo` est à un autre compte : noté, et retiré de l'appareil s'il y est encore. */
+export function perdrePseudo(stockage: (Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>) | null, pseudo: string): void {
+  try {
+    if (lirePseudoDe(stockage) === pseudo) stockage?.removeItem?.(CLE_PSEUDO);
+    stockage?.setItem(CLE_PSEUDO_PRIS, pseudo);
+  } catch {
+    // Sans stockage, rien à retirer ; le classement refusera encore.
+  }
+}
+
+export function lirePseudoPris(stockage: Pick<Storage, 'getItem'> | null): string | null {
+  try {
+    return stockage?.getItem(CLE_PSEUDO_PRIS) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** L'avis d'un pseudo déjà pris, dit : il ne se redira pas. */
+export function oublierPseudoPris(stockage: Partial<Pick<Storage, 'removeItem'>> | null): void {
+  try {
+    stockage?.removeItem?.(CLE_PSEUDO_PRIS);
+  } catch {
+    // Sans stockage, rien n'était gardé.
   }
 }
 

@@ -4,10 +4,11 @@
 // n'attende jamais le SDK. Règles : firestore.rules. Chemin d'un
 // score : classements/{epreuve}/periodes/{toujours | sNNNN}/scores/{clé du pseudo}.
 // Une place par pseudo (décision du même nom) : tous les appareils qui jouent
-// sous un pseudo partagent sa place, qui garde le meilleur score.
+// sous un pseudo partagent sa place, qui garde le meilleur score ; un pseudo
+// réservé par un compte (#9) n'est qu'à lui (pseudoDAutrui).
 import { charger, compte, type Service } from '../sync/firebase';
 import { comparerScores, type ScoreEpreuve } from './bareme';
-import { BAREME_1, clePseudo, epreuvesDuGeneral, pointsV2, pseudoInvite, VERSION_BAREME } from './chrono';
+import { BAREME_1, clePseudo, epreuvesDuGeneral, estPseudoInvite, pointsV2, pseudoInvite, VERSION_BAREME } from './chrono';
 
 /** Épreuve du classement général (somme des records de toutes les épreuves du Chrono). */
 export const GENERAL = 'general';
@@ -94,6 +95,18 @@ export async function lireEffectifs(periode: string): Promise<Map<string, number
   const r = new Map<string, number>();
   if (n && typeof n === 'object') for (const [e, v] of Object.entries(n)) if (typeof v === 'number' && v >= 0) r.set(e, v);
   return r;
+}
+
+/**
+ * Ce pseudo est-il réservé par un autre compte (pseudos/{cle}, #9) ? Lui seul
+ * écrit alors ses places (firestore.rules, pseudoLibreOuMien). Une lecture ;
+ * aucune pour « Guest-N », qui ne se réserve pas. Lève hors ligne.
+ */
+export async function pseudoDAutrui(pseudo: string): Promise<boolean> {
+  if (estPseudoInvite(pseudo)) return false;
+  const s = await charger();
+  const d = await s.m.fs.getDoc(s.m.fs.doc(s.db, 'pseudos', clePseudo(pseudo)));
+  return d.exists() && d.data().uid !== s.a.currentUser?.uid;
 }
 
 /** Le premier pseudo d'invité est Guest-1000 (firestore.rules, compteurs/invites). */

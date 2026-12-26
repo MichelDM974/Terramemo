@@ -1,6 +1,6 @@
 // Profil d'un compte, `joueurs/{uid}` (J1b, lot 2 ; étude
 // docs/etudes/2026-11-07-j1b-conception.md, § 5.4, D8 a et D21 a) : le
-// pseudo (non réservé, « Une place par pseudo » inchangée) et les records de
+// pseudo (réservé à part, pseudos/ : voir ecrireProfil) et les records de
 // l'appareil, pour qu'ils suivent le compte d'un appareil à l'autre.
 //
 // Document : `{v: 1, pseudo?, records?, maj}` ; `records` est une chaîne JSON
@@ -36,7 +36,7 @@
 // (appliquer), sur ses records du moment : un record fait pendant l'appel
 // n'est pas écrasé.
 import { comparerScores, type ScoreEpreuve } from '../epreuve/bareme';
-import { BAREME_1, ecrireRecords, garder, garderPseudoDans, lirePseudoDe, lireRecords, oublierSemainesPassees, pointsV2, pseudoValide, VERSION_BAREME, type RecordChrono } from '../epreuve/chrono';
+import { BAREME_1, clePseudo, ecrireRecords, estPseudoInvite, garder, garderPseudoDans, lirePseudoDe, lireRecords, oublierSemainesPassees, pointsV2, pseudoValide, VERSION_BAREME, type RecordChrono } from '../epreuve/chrono';
 import type { Service } from './firebase';
 
 /** Le pseudo du compte au dernier envoi réussi depuis cet appareil : la base de la fusion à trois du pseudo. */
@@ -45,12 +45,14 @@ const CLE_PSEUDO_COMPTE = 'terramemo.pseudo.compte';
 export interface BasePseudo {
   uid: string;
   pseudo: string | null;
+  /** Ce pseudo est réservé au compte (pseudos/, #9) : plus à vérifier tant qu'il ne change pas. */
+  reserve?: true;
 }
 
 export function lireBasePseudo(stockage: Pick<Storage, 'getItem'> | null): BasePseudo | null {
   try {
     const b = JSON.parse(stockage?.getItem(CLE_PSEUDO_COMPTE) ?? 'null') as Partial<BasePseudo> | null;
-    return b && typeof b.uid === 'string' && (typeof b.pseudo === 'string' || b.pseudo === null) ? { uid: b.uid, pseudo: b.pseudo } : null;
+    return b && typeof b.uid === 'string' && (typeof b.pseudo === 'string' || b.pseudo === null) ? { uid: b.uid, pseudo: b.pseudo, ...(b.reserve === true ? { reserve: true as const } : {}) } : null;
   } catch {
     return null;
   }
@@ -192,9 +194,11 @@ const pourProfil = (r: RecordChrono) => ({ ...scoreDe(r), date: r.date, bareme: 
 /**
  * La fusion du profil lu et de l'appareil (pure : sans effet, rejouable par
  * une transaction). `pseudoLocal` : le pseudo de l'appareil l'emporte (choisi
- * sur l'appareil, pas encore parti) ; `periode` : la semaine en cours.
+ * sur l'appareil, pas encore parti) ; `periode` : la semaine en cours ;
+ * `impose` : le pseudo que la réservation laisse au compte (ecrireProfil), le
+ * sien d'avant ou aucun, quand celui de la fusion est à un autre.
  */
-export function fusionner(lu: ProfilLu, local: ProfilLocal, o: { pseudoLocal: boolean; periode: string }): Fusion {
+export function fusionner(lu: ProfilLu, local: ProfilLocal, o: { pseudoLocal: boolean; periode: string; impose?: { pseudo: string | null } }): Fusion {
   const distants = lireRecordsProfil(lu.records);
   oublierSemainesPassees(distants, o.periode);
   const locaux = new Map(local.records);
@@ -218,7 +222,7 @@ export function fusionner(lu: ProfilLu, local: ProfilLocal, o: { pseudoLocal: bo
   }
 
   const pd = lu.pseudo === null ? null : pseudoValide(lu.pseudo);
-  const pseudo = o.pseudoLocal && local.pseudo ? local.pseudo : (pd ?? local.pseudo);
+  const pseudo = o.impose ? o.impose.pseudo : o.pseudoLocal && local.pseudo ? local.pseudo : (pd ?? local.pseudo);
   const records = Object.keys(enLigne).length ? JSON.stringify(enLigne) : null;
   const tropGros = (records?.length ?? 0) > RECORDS_MAX;
   const change = !lu.existe || pseudo !== lu.pseudo || records !== lu.records;
@@ -241,7 +245,7 @@ export interface Applique {
  * le pseudo retenu, sauf si l'appareil en a changé depuis (`avant` : ce que
  * la fusion a lu de l'appareil).
  */
-export function appliquer(stockage: Pick<Storage, 'getItem' | 'setItem'> | null, f: Fusion, avant: ProfilLocal, periode: string): Applique {
+export function appliquer(stockage: (Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>) | null, f: Fusion, avant: ProfilLocal, periode: string): Applique {
   const records = lireRecords(stockage);
   let change = oublierSemainesPassees(records, periode);
   for (const [k, r] of Object.entries(f.enLigne)) {
@@ -279,17 +283,89 @@ export async function lireProfil(s: Service, uid: string): Promise<ProfilLu> {
   return profilDe(await s.m.fs.getDoc(ref(s, uid)));
 }
 
+/** Un pseudo qu'un compte peut réserver : tous, sauf « Guest-N », que le compteur donne aux invités. */
+export const reservable = (pseudo: string | null): pseudo is string => pseudo !== null && !estPseudoInvite(pseudo);
+
+/** Le pseudo réservé d'un compte et sa clé, tels qu'en ligne ; null sans réservation. */
+async function reservationDe(s: Service, uid: string, lire: (r: ReturnType<typeof ref>) => Promise<{ exists(): boolean; data(): Record<string, unknown> | undefined }>): Promise<{ cle: string; pseudo: string | null; tenu: boolean } | null> {
+  const r = await lire(refReservation(s, uid));
+  if (!r.exists()) return null;
+  const cle = String(r.data()?.cle ?? '');
+  const p = await lire(refPseudo(s, cle));
+  const tenu = p.exists() && p.data()?.uid === uid;
+  return { cle, tenu, pseudo: tenu ? String(p.data()?.pseudo ?? '') : null };
+}
+
+const refPseudo = (s: Service, cle: string) => s.m.fs.doc(s.db, 'pseudos', cle);
+const refReservation = (s: Service, uid: string) => s.m.fs.doc(s.db, 'reservations', uid);
+
+/**
+ * Dans l'écriture de la pierre tombale (§ 7.1) : le pseudo du compte
+ * supprimé se libère, un autre peut le prendre aussitôt. Deux lectures.
+ */
+export async function libererPseudo(s: Service, uid: string, b: import('firebase/firestore/lite').WriteBatch): Promise<void> {
+  const r = await reservationDe(s, uid, (x) => s.m.fs.getDoc(x));
+  if (!r) return;
+  if (r.tenu) b.delete(refPseudo(s, r.cle));
+  b.delete(refReservation(s, uid));
+}
+
+/** Ce que la réservation du pseudo a donné (ecrireProfil). */
+export interface Reserve {
+  /** Le pseudo voulu, réservé par un autre compte ; null sinon. */
+  pris: string | null;
+  /** Le pseudo retenu est réservé à ce compte. */
+  reserve: boolean;
+}
+
 /**
  * La transaction : le profil relu, `calculer` refait (il peut l'être
  * plusieurs fois, Firestore rejouant une transaction en conflit : il doit
  * rester pur), puis le document écrit d'un coup si `calculer` en rend un.
+ *
+ * Le pseudo retenu y est réservé au compte (#9, firestore.rules, pseudos/ et
+ * reservations/) : libre, il est pris et l'ancien se libère ; déjà à un autre
+ * compte (`pris`), la fusion est refaite avec le pseudo que ce compte
+ * tient encore, ou sans pseudo. `dejaReserve` : ce pseudo l'est déjà (base de
+ * l'appareil), rien à relire. Sinon deux lectures, trois au changement.
  */
-export async function ecrireProfil<T extends { doc: DocProfil | null }>(s: Service, uid: string, calculer: (lu: ProfilLu) => T | null): Promise<T | null> {
+export async function ecrireProfil<T extends { doc: DocProfil | null; pseudo: string | null; tropGros: boolean }>(
+  s: Service,
+  uid: string,
+  calculer: (lu: ProfilLu, impose?: { pseudo: string | null }) => T | null,
+  dejaReserve: (pseudo: string) => boolean = () => false,
+): Promise<(T & Reserve) | null> {
   const { fs } = s.m;
   return fs.runTransaction(s.db, async (t) => {
     const r = ref(s, uid);
-    const fait = calculer(profilDe(await t.get(r)));
-    if (fait?.doc) t.set(r, { ...fait.doc, maj: fs.serverTimestamp() });
-    return fait;
+    const lu = profilDe(await t.get(r));
+    let fait = calculer(lu);
+    if (!fait) return null;
+    let pris: string | null = null;
+    let reserve = false;
+    const voulu = fait.pseudo;
+    if (reservable(voulu) && dejaReserve(voulu)) reserve = true;
+    // Records trop gros : le profil ne s'écrit pas, son pseudo non plus.
+    else if (reservable(voulu) && !fait.tropGros) {
+      const cle = clePseudo(voulu);
+      const place = await t.get(refPseudo(s, cle));
+      const avant = await reservationDe(s, uid, (x) => t.get(x));
+      if (place.exists() && place.data()?.uid !== uid) {
+        pris = voulu;
+        const garde = avant?.pseudo ?? null;
+        reserve = garde !== null;
+        fait = calculer(lu, { pseudo: garde })!;
+      } else {
+        reserve = true;
+        if (!place.exists()) t.set(refPseudo(s, cle), { uid, pseudo: voulu, depuis: fs.serverTimestamp() });
+        else if (place.data()?.pseudo !== voulu) t.update(refPseudo(s, cle), { pseudo: voulu });
+        if (avant?.cle !== cle) {
+          if (avant?.tenu) t.delete(refPseudo(s, avant.cle));
+          t.set(refReservation(s, uid), { cle });
+        }
+      }
+    }
+    if (fait.doc) t.set(r, { ...fait.doc, maj: fs.serverTimestamp() });
+    return { ...fait, pris, reserve };
   });
 }

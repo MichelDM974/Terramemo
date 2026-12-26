@@ -50,7 +50,7 @@
 // « Session expirée » (son accroche la dit), « Effacer cet appareil » en
 // lien ; une reconnexion le ferme en compte, « Continuer sans compte » et
 // l'effacement en invité (fini('invite')).
-import { prendreAvisPseudo } from '../epreuve/chrono';
+import { lirePseudoPris, oublierPseudoPris, prendreAvisPseudo } from '../epreuve/chrono';
 import { MOT_SUPPRESSION, type ChoixFusion, type Comptes, type EtatCompte, type QuestionFusion, type ResultatDeconnexion, type ResultatFusion, type ResultatProfil } from '../sync/comptes';
 import { dansApk } from '../retour-android';
 import { COMPTES_OUVERTS, synchroCoupee } from '../sync/drapeaux';
@@ -59,7 +59,7 @@ import { adresseErreur, codeErreur, traduire } from '../sync/erreurs';
 import { textesErreurs } from './textes-erreurs';
 import { textesCompte } from './textes-compte';
 import { telecharger } from '../sync/export';
-import { champPseudo, lirePseudo } from './classement';
+import { champPseudo, lirePseudo, pseudoPris } from './classement';
 import { creer, croix, type ContexteVue, type Vue } from './commun';
 import { remplir, textes } from './textes';
 
@@ -900,11 +900,12 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
         const lignes: Node[] = [creer('p', { class: 'compte-adresse', id: ident('adresse-connectee') }, nom)];
         // Le pseudo du compte (§ 3.2) : celui du profil, recopié sur l'appareil.
         const pseudo = lirePseudo();
+        const pris = pseudoPris();
         lignes.push(
           creer(
             'p',
             { class: 'hint', id: ident('pseudo-actuel') },
-            `${pseudo ? remplir(T.pseudo, { pseudo }) : T.pseudo_aucun} · `,
+            `${pseudo ? remplir(T.pseudo, { pseudo }) : pris ? remplir(T.pseudo_pris, { pseudo: pris }) : T.pseudo_aucun} · `,
             bouton(ident('vers-pseudo'), pseudo ? T.pseudo_changer : T.pseudo_choisir, () => {
               effacerAvis();
               aller('pseudo');
@@ -1047,7 +1048,15 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
         ];
       }
       case 'pseudo': {
-        const p = champPseudo({ id: ident('pseudo'), libelle: T.pseudo_libelle, aide: T.pseudo_aide, valeur: lirePseudo() ?? '', erreur, entree: 'done' });
+        const pris = pseudoPris();
+        const p = champPseudo({
+          id: ident('pseudo'),
+          libelle: T.pseudo_libelle,
+          aide: pris ? remplir(T.pseudo_pris, { pseudo: pris }) : T.pseudo_aide,
+          valeur: lirePseudo() ?? pris ?? '',
+          erreur,
+          entree: 'done',
+        });
         const envoyer = () => {
           const v = p.valider();
           if (!v) return;
@@ -1324,6 +1333,13 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
       // Un pseudo remplacé par celui du compte à une ouverture de l'appli, que personne n'a lu : dit ici, une fois.
       const ancien = etat.etat === 'compte' && !message.textContent ? prendreAvisPseudo(stockageDeLaPage()) : null;
       if (ancien) dire(remplir(T.pseudo_du_compte, { pseudo: lirePseudo() ?? '' }));
+      // Un pseudo changé hors ligne, déjà pris (#9) : le compte garde celui d'avant. Dit une fois aussi.
+      const garde = etat.etat === 'compte' && !message.textContent ? lirePseudo() : null;
+      const refuse = garde && lirePseudoPris(stockageDeLaPage());
+      if (garde && refuse) {
+        oublierPseudoPris(stockageDeLaPage());
+        dire(remplir(T.pseudo_pris_garde, { pseudo: refuse, garde }));
+      }
       // Un formulaire ouvert reste tel quel, saisie comprise (retour d'une autre appli), sauf
       // si l'état a changé sous lui.
       const formulaireOuvert = ECRANS_GARDES.has(ecran);

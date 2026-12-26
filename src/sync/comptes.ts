@@ -81,7 +81,7 @@
 //
 // Lien, pas copie (décision « Comptes ») : un anonyme devient un compte par
 // linkWithCredential, qui garde son uid ; jamais de signOut avant le lien.
-import { garderPseudoDans, periodeSemaine, poserAvisPseudo, pseudoValide } from '../epreuve/chrono';
+import { garderPseudoDans, oublierPseudoPris, perdrePseudo, periodeSemaine, poserAvisPseudo, pseudoValide } from '../epreuve/chrono';
 import { synchroCoupee } from './drapeaux';
 import { dansApk } from '../retour-android';
 import { charger, compteDisparu, type Service } from './firebase';
@@ -91,7 +91,7 @@ import { APRES_EFFACEMENT, effacerJoueurLocal, FIN_SUPPRESSION } from './effacem
 import type { Marques } from './envoi';
 import { poserEtatCompte, type ChangementProfil } from './pont';
 import type { CompteExport, ProfilExport } from './export';
-import { appliquer, ecrireBasePseudo, ecrireProfil, fusionner, lireBasePseudo, lireLocal, lireProfil, lireRecordsProfil, pseudoChangeIci, V_PROFIL, type Fusion, type ProfilLocal, type ProfilLu } from './profil';
+import { appliquer, ecrireBasePseudo, ecrireProfil, fusionner, libererPseudo, lireBasePseudo, lireLocal, lireProfil, lireRecordsProfil, pseudoChangeIci, reservable, V_PROFIL, type Fusion, type ProfilLocal, type ProfilLu, type Reserve } from './profil';
 import { depotSessionIndexedDb, sessionVide, type DepotSession, type Fournisseur, type Session } from './session';
 
 /** Mot de passe : 8 caractères au moins, sans autre exigence (D17). */
@@ -205,6 +205,8 @@ export interface ResultatProfil {
   pseudo: string | null;
   /** Le pseudo de l'appareil, remplacé par celui du compte : dit une fois (§ 2.3, étape 7). */
   ancienPseudo: string | null;
+  /** Le pseudo voulu, déjà réservé par un autre compte (#9) : `pseudo` est alors celui d'avant, ou null. */
+  pris?: string;
   /** Records de l'appareil battus ou ajoutés par le compte, et l'inverse. */
   recus: number;
   envoyes: number;
@@ -752,8 +754,8 @@ export function creerComptes(o: OptionsComptes = {}): Comptes {
     // venu pendant l'appel a son propre profilModifie, donc sa passe à lui, juste après.
     const local: ProfilLocal = lireLocal(st);
     const base = lireBasePseudo(st);
-    const fini = (etat: ResultatProfil['etat'], f?: Fusion, ancienPseudo: string | null = null): ResultatProfil => {
-      const r = { etat, pseudo: f ? f.pseudo : local.pseudo, ancienPseudo, recus: f?.recus ?? 0, envoyes: f?.envoyes ?? 0, quand: maintenant() };
+    const fini = (etat: ResultatProfil['etat'], f?: Fusion, ancienPseudo: string | null = null, pris: string | null = null): ResultatProfil => {
+      const r = { etat, pseudo: f ? f.pseudo : local.pseudo, ancienPseudo, recus: f?.recus ?? 0, envoyes: f?.envoyes ?? 0, quand: maintenant(), ...(pris ? { pris } : {}) };
       rapport.profil = r;
       return r;
     };
@@ -774,11 +776,17 @@ export function creerComptes(o: OptionsComptes = {}): Comptes {
     // (Pas `connexion` : une question ne se pose que vers un autre compte que celui de la session.)
     if (ses.uid !== u.uid || ses.deconnexion || ses.effacement || ses.suppression) return fini('sans_compte');
     const o = { pseudoLocal: pseudoChangeIci(local.pseudo, base, u.uid), periode };
-    const calculer = (lu: ProfilLu) => (lu.supprime ? null : { ...fusionner(lu, local, o), cree: !lu.existe });
+    const calculer = (lu: ProfilLu, impose?: { pseudo: string | null }) => (lu.supprime ? null : { ...fusionner(lu, local, { ...o, ...(impose ? { impose } : {}) }), cree: !lu.existe });
+    // Réservé au compte à une passe d'avant (#9) : rien à revérifier tant que le pseudo est le même.
+    const dejaReserve = (p: string) => base?.uid === u.uid && base.pseudo === p && base.reserve === true;
     try {
       // La transaction relit le profil et refait la fusion : un autre appareil a pu écrire entre-temps.
-      let f = ecrire ? await ecrireProfil(s, u.uid, calculer) : calculer(await lireProfil(s, u.uid));
-      if (f && !ecrire && f.doc) f = await ecrireProfil(s, u.uid, calculer);
+      let f: (Fusion & { cree: boolean } & Partial<Reserve>) | null = ecrire ? await ecrireProfil(s, u.uid, calculer, dejaReserve) : calculer(await lireProfil(s, u.uid));
+      if (f && !ecrire) {
+        // Un pseudo pas encore réservé (compte d'avant #9, changé par une appli d'avant) l'est à cette ouverture.
+        if (f.doc || (reservable(f.pseudo) && !f.tropGros && !dejaReserve(f.pseudo))) f = await ecrireProfil(s, u.uid, calculer, dejaReserve);
+        else f = { ...f, reserve: reservable(f.pseudo) && dejaReserve(f.pseudo) };
+      }
       if (!f) {
         // Supprimé depuis un autre appareil : la vue Compte le dit (« en cours de suppression »).
         tombeVue = u.uid;
@@ -786,18 +794,21 @@ export function creerComptes(o: OptionsComptes = {}): Comptes {
       }
       if (tombeVue === u.uid) tombeVue = null;
       const a = appliquer(st, f, local, periode);
-      if (a.ancienPseudo) poserAvisPseudo(st, a.ancienPseudo);
+      const pris = f.pris ?? null;
+      // Pris par un autre compte : retiré de l'appareil s'il y est encore, et dit (vue Compte, classement).
+      if (pris) perdrePseudo(st, pris);
+      else if (a.ancienPseudo) poserAvisPseudo(st, a.ancienPseudo);
       if (f.tropGros) {
         noter(new ErreurCompte('terramemo/profil-trop-gros'));
         await ecrireSession({ profil_a_ecrire: true });
       } else {
         // Le compte a maintenant ce pseudo : la base de la prochaine fusion.
-        ecrireBasePseudo(st, { uid: u.uid, pseudo: f.pseudo });
+        ecrireBasePseudo(st, { uid: u.uid, pseudo: f.pseudo, ...(f.reserve ? { reserve: true as const } : {}) });
         await modifierSession(() => (gen === generation ? SANS_PROFIL_A_ECRIRE : null));
       }
       // Un pseudo donné par le compte : les records de l'appareil le rejoignent au classement.
       if (a.pseudoPris && f.pseudo) void republier(f.pseudo).catch(noter);
-      return fini(f.tropGros ? 'trop_gros' : !f.doc ? 'a_jour' : f.cree ? 'cree' : 'ecrit', f, a.ancienPseudo);
+      return fini(f.tropGros ? 'trop_gros' : !f.doc ? 'a_jour' : f.cree ? 'cree' : 'ecrit', f, pris ? null : a.ancienPseudo, pris);
     } catch (e) {
       noter(e);
       // Pas parti : à refaire à la prochaine ouverture, au retour du réseau ou au prochain changement.
@@ -999,6 +1010,8 @@ export function creerComptes(o: OptionsComptes = {}): Comptes {
     if (lu.supprime) return;
     const pseudo = pseudoDuProfil(lu);
     const b = fs.writeBatch(s.db);
+    // Le pseudo réservé se libère avec la pierre tombale (#9).
+    await libererPseudo(s, uid, b);
     if (pseudo) b.set(fs.doc(s.db, 'demandes', uid), { pseudo, cree: fs.serverTimestamp() });
     b.set(fs.doc(s.db, 'joueurs', uid), { v: V_PROFIL, maj: fs.serverTimestamp(), supprime: true });
     await b.commit();
@@ -1579,6 +1592,11 @@ export function creerComptes(o: OptionsComptes = {}): Comptes {
         if (!p) throw new ErreurCompte('terramemo/pseudo-invalide');
         garderPseudoDans(stockage(), p);
         const r = (await profilModifie('pseudo')) ?? (await synchroniserProfil('ecrire'));
+        if (r.pris) {
+          // Dit ici, par l'erreur : l'avis ne reste que pour un compte sans autre pseudo.
+          if (r.pseudo) oublierPseudoPris(stockage());
+          throw new ErreurCompte('terramemo/pseudo-pris');
+        }
         // Le nouveau pseudo prend sa place au classement, comme au formulaire du classement.
         void republier(p).catch(noter);
         return r;

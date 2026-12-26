@@ -18,6 +18,7 @@ vi.mock('../src/epreuve/classement', () => ({
   lireTableau: (...a: unknown[]) => lireTableau(...a),
   publier: vi.fn(),
   placesDuPseudo: vi.fn(),
+  pseudoDAutrui: async () => false,
 }));
 
 const { nomEpreuve, rangSur, titreEpreuve, vueGeneral } = await import('../src/vues/general');

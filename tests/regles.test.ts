@@ -1204,6 +1204,84 @@ describe.skipIf(!hote)('profil joueurs/{uid} (J1b, lot 2 ; essai() ouvert)', () 
     await assertFails(setDoc(doc(db('ana'), 'demandes', 'ana'), { pseudo: 'Michel', cree: serverTimestamp() }));
   });
 
+  describe('pseudos/{cle} et reservations/{uid} (#9) : un pseudo, un compte', () => {
+    const lia = () => db('lia', jetonCompte({ email: 'lia@exemple.fr' }));
+    const pseudoRef = (d: Firestore, cle: string) => doc(d, 'pseudos', cle);
+    const resRef = (d: Firestore, uid: string) => doc(d, 'reservations', uid);
+    const tenu = (uid: string, pseudo: string) => ({ uid, pseudo, depuis: serverTimestamp() });
+    /** Comme l'appli : le pseudo et la réservation du compte d'un coup, `ancien` libéré. */
+    function reserver(d: Firestore, uid: string, pseudo: string, ancien?: string, cle = clePseudo(pseudo)) {
+      const b = writeBatch(d);
+      b.set(pseudoRef(d, cle), tenu(uid, pseudo));
+      if (ancien) b.delete(pseudoRef(d, ancien));
+      b.set(resRef(d, uid), { cle });
+      return b.commit();
+    }
+
+    it('premier arrivé, premier servi, majuscules ignorées ; lu un par un par tous, jamais en liste', async () => {
+      await assertSucceeds(reserver(db('ana'), 'ana', 'Élodie D'));
+      await assertFails(reserver(lia(), 'lia', 'élodie d'));
+      await assertFails(reserver(lia(), 'lia', 'ÉLODIE D'));
+      await assertSucceeds(getDoc(pseudoRef(db(null), 'élodie d')));
+      await assertFails(getDocs(collection(db('ana'), 'pseudos')));
+      await assertSucceeds(getDoc(resRef(db('ana'), 'ana')));
+      await assertFails(getDoc(resRef(lia(), 'ana')));
+    });
+
+    it('un seul pseudo par compte : en changer libère l’ancien dans la même écriture ; sinon refusé', async () => {
+      const d = db('ana');
+      await assertSucceeds(reserver(d, 'ana', 'Michel'));
+      await assertFails(reserver(d, 'ana', 'Zoé')); // garderait les deux
+      await assertFails(setDoc(pseudoRef(d, 'zoé'), tenu('ana', 'Zoé'))); // sans sa réservation
+      await assertFails(deleteDoc(pseudoRef(d, 'michel'))); // encore réservé
+      await assertFails(deleteDoc(resRef(d, 'ana'))); // encore tenu
+      await assertSucceeds(reserver(d, 'ana', 'Zoé', 'michel'));
+      await assertSucceeds(reserver(lia(), 'lia', 'Michel'));
+    });
+
+    it('refusé : pour un autre compte, un invité, sous une autre clé, Guest-N, une forme invalide, un champ de plus ; le pseudo d’un autre ni changé ni libéré', async () => {
+      const d = db('ana');
+      await assertFails(reserver(d, 'lia', 'Michel'));
+      await assertFails(reserver(db('anonyme', jetonCompte({ fournisseur: 'anonymous', identites: {} })), 'anonyme', 'Michel'));
+      await assertFails(reserver(d, 'ana', 'Michel', undefined, 'bob'));
+      await assertFails(reserver(d, 'ana', 'Guest-2000'));
+      await assertFails(reserver(d, 'ana', 'Michel\u200b'));
+      await assertSucceeds(reserver(lia(), 'lia', 'Michel'));
+      await assertFails(updateDoc(pseudoRef(d, 'michel'), { uid: 'ana' }));
+      await assertFails(updateDoc(pseudoRef(d, 'michel'), { pseudo: 'MICHEL' }));
+      await assertFails(deleteDoc(pseudoRef(d, 'michel')));
+      // La titulaire : la casse seule.
+      await assertSucceeds(updateDoc(pseudoRef(lia(), 'michel'), { pseudo: 'MICHEL' }));
+      await assertFails(updateDoc(pseudoRef(lia(), 'michel'), { pseudo: 'Bob' }));
+      await assertFails(updateDoc(pseudoRef(lia(), 'michel'), { uid: 'ana' }));
+    });
+
+    it('suppression du compte : libéré avec la pierre tombale ; ensuite plus rien ne se réserve pour lui', async () => {
+      const d = db('ana');
+      await assertSucceeds(setDoc(moi(d), profil()));
+      await assertSucceeds(reserver(d, 'ana', 'Michel'));
+      const b = writeBatch(d);
+      b.delete(pseudoRef(d, 'michel'));
+      b.delete(resRef(d, 'ana'));
+      b.set(doc(d, 'demandes', 'ana'), { pseudo: 'Michel', cree: serverTimestamp() });
+      b.set(moi(d), { v: 1, maj: serverTimestamp(), supprime: true });
+      await assertSucceeds(b.commit());
+      await assertFails(reserver(d, 'ana', 'Michel'));
+      await assertSucceeds(reserver(lia(), 'lia', 'Michel'));
+    });
+
+    it('classement : la place d’un pseudo réservé n’est écrite que par son compte ; libre, par tous', async () => {
+      const invite = db('anonyme', jetonCompte({ fournisseur: 'anonymous', identites: {} }));
+      await assertSucceeds(setDoc(place(invite), score()));
+      await assertSucceeds(reserver(db('ana'), 'ana', 'Michel'));
+      await assertFails(setDoc(place(invite), score({ points: 12, justes: 12 })));
+      await assertFails(setDoc(place(lia()), score({ points: 12, justes: 12 })));
+      await assertFails(setDoc(place(invite, 'michel', cetteSemaine()), score()));
+      await assertSucceeds(setDoc(place(db('ana')), score({ points: 12, justes: 12 })));
+      await assertSucceeds(setDoc(place(invite, 'michou'), score({ pseudo: 'Michou' })));
+    });
+  });
+
   describe('demandes/{uid} (D27 b) : écrite avec la pierre tombale, en création seule', () => {
     const tombe = () => ({ v: 1, maj: serverTimestamp(), supprime: true });
     const demande = (o: Record<string, unknown> = {}) => ({ pseudo: 'Michel', cree: serverTimestamp(), ...o });
