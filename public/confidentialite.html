@@ -72,6 +72,11 @@
             <td data-titre="Base">Le service que tu demandes (art. 6.1.b)</td>
           </tr>
           <tr>
+            <td>Dans un défi par lien : le nom que tu y écris, ton nombre de bonnes réponses et ton temps, inscrits dans le lien avec ceux des autres joueurs du défi. Qui reçoit le lien peut les lire ; ils ne sont pas envoyés à Terramemo</td>
+            <td data-titre="Pourquoi">Rejouer la même partie entre proches et comparer vos scores</td>
+            <td data-titre="Base">Aucune : ils restent dans le lien que tu envoies et sur vos appareils</td>
+          </tr>
+          <tr>
             <td>Avec un compte, si tu te sers des amis : ton pseudo, tes amis et la date, tes demandes envoyées et reçues, les comptes que tu as bloqués, le nombre de parties en direct où chacun a fini devant l'autre, et si Terramemo est ouvert sur un de tes appareils. Tes amis seuls voient que tu es en ligne ; un compte à qui tu demandes d'être ami voit ton pseudo ; ni un refus ni un blocage n'est annoncé à l'autre</td>
             <td data-titre="Pourquoi">Retrouver tes amis, savoir qui est là pour jouer, votre bilan</td>
             <td data-titre="Base">Le service que tu demandes (art. 6.1.b)</td>
@@ -136,6 +141,9 @@
         d'un pseudo que tu quittes restent, et vont à qui le prend ensuite.</li>
       <li>Parties en direct : une partie est effacée quand son dernier joueur la
         quitte ; si l'appli a été fermée sans la quitter, sous 30 jours.</li>
+      <li>Défis par lien : sur ton appareil, les 100 derniers, jusqu'à ce que tu te
+        déconnectes ou que tu effaces l'appareil. Un lien déjà envoyé reste chez ceux
+        qui l'ont reçu : Terramemo ne peut pas l'effacer.</li>
       <li>Amis, demandes, comptes bloqués et bilans : jusqu'à ce que l'un des deux
         les retire, ou que tu supprimes ton compte. Retirer ou bloquer un ami
         efface votre bilan. À la suppression, tout est effacé aussitôt, sauf ton
@@ -185,7 +193,8 @@
       te connecter.</p>
 
     <h2>7. Stockage sur ton appareil</h2>
-    <p>Terramemo garde ton journal, tes réglages, ton pseudo et tes records dans le
+    <p>Terramemo garde ton journal, tes réglages, ton pseudo, tes records et tes défis (avec les noms
+      et les scores qu'ils portent) dans le
       stockage de ton navigateur ou de l'appli (IndexedDB et localStorage), et
       Firebase y garde ta session de connexion. Ce stockage est strictement
       nécessaire au jeu : sans cookie publicitaire ni mesure d'audience, il n'y a
