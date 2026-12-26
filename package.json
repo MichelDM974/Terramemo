@@ -16,7 +16,7 @@
     "test:regles": "firebase emulators:exec --only firestore --project demo-terramemo \"vitest run tests/regles.test.ts\"",
     "test:comptes": "firebase emulators:exec --only auth,firestore --project demo-terramemo \"vitest run --no-file-parallelism tests/comptes.test.ts tests/google.test.ts tests/profil.test.ts tests/envoi.test.ts tests/suppression.test.ts\"",
     "test:synchro": "firebase emulators:exec --only auth,firestore --project demo-terramemo \"vitest run tests/synchro-emulateurs.test.ts\"",
-    "test:direct": "firebase emulators:exec --only database --project demo-terramemo \"vitest run tests/direct-regles.test.ts tests/direct-reseau.test.ts\"",
+    "test:direct": "firebase emulators:exec --only database --project demo-terramemo \"vitest run tests/direct-regles.test.ts tests/direct-reseau.test.ts tests/amis-regles.test.ts tests/amis-reseau.test.ts\"",
     "test:admin": "firebase emulators:exec --only auth,firestore,database --project demo-terramemo \"vitest run tests/admin.test.ts\"",
     "sim:charge": "SIM_CHARGE=1 vitest run --silent=false tests/sim-charge.test.ts",
     "admin": "node scripts/admin/outil.mjs",

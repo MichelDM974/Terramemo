@@ -24,8 +24,8 @@ export const URL_BASE = 'https://terramemo-geo-default-rtdb.europe-west1.firebas
 
 let base: Promise<Omit<ServiceDirect, 'uid'>> | null = null;
 
-/** Le SDK, la base et le compte du joueur (un invité anonyme est créé s'il n'y en a pas : décision « Comptes »). */
-export async function chargerDirect(): Promise<ServiceDirect> {
+/** Le SDK et la base, en ligne : partagés par la partie en direct et les amis (src/amis/), donc une seule connexion par page. */
+export async function ouvrirBase(): Promise<Omit<ServiceDirect, 'uid'>> {
   const s = await charger();
   base ??= import('firebase/database').then((sdk) => {
     const db = sdk.getDatabase(s.a.app, URL_BASE);
@@ -33,7 +33,33 @@ export async function chargerDirect(): Promise<ServiceDirect> {
     return { sdk, db };
   });
   base.catch(() => (base = null));
-  return { ...(await base), uid: await compte(s) };
+  const b = await base;
+  b.sdk.goOnline(b.db);
+  return b;
+}
+
+/** Le SDK, la base et le compte du joueur (un invité anonyme est créé s'il n'y en a pas : décision « Comptes »). */
+export async function chargerDirect(): Promise<ServiceDirect> {
+  const uid = await compte(await charger());
+  return { ...(await ouvrirBase()), uid };
+}
+
+const teneurs = new WeakMap<object, number>();
+/**
+ * Garde la connexion ouverte ; la fonction rendue la lâche. Le dernier qui
+ * lâche la coupe : l'offre Spark en a 100 à la fois, pour tous les joueurs.
+ */
+export function tenir({ sdk, db }: Pick<ServiceDirect, 'sdk' | 'db'>): () => void {
+  teneurs.set(db, (teneurs.get(db) ?? 0) + 1);
+  sdk.goOnline(db);
+  let tenue = true;
+  return () => {
+    if (!tenue) return;
+    tenue = false;
+    const n = teneurs.get(db)! - 1;
+    teneurs.set(db, n);
+    if (!n) sdk.goOffline(db);
+  };
 }
 
 export type Refus = NonNullable<ReturnType<typeof refusEntree>>;
@@ -91,6 +117,7 @@ export async function entrer(s: ServiceDirect, code: string, nom: string, o: Opt
   if (refus) throw new ErreurSalle(refus);
   if (!lue!.joueurs[uid]) await sdk.set(moi, neuf(sdk, nom));
 
+  const lacher = tenir(s);
   let etat: Salle | null = null;
   let connecte = false;
   let decalage = 0;
@@ -151,8 +178,8 @@ export async function entrer(s: ServiceDirect, code: string, nom: string, o: Opt
     ),
   ];
 
-  async function quitter(): Promise<void> {
-    if (fini) return;
+  const quitter = (): Promise<void> => (fini ? Promise.resolve() : partir().finally(lacher));
+  async function partir(): Promise<void> {
     fini = true;
     clearTimeout(minuterie);
     for (const a of arrets) a();
@@ -177,6 +204,7 @@ export async function entrer(s: ServiceDirect, code: string, nom: string, o: Opt
     fini = true;
     for (const a of arrets) a();
     await sdk.remove(moi);
+    lacher();
     throw new ErreurSalle('pleine');
   }
 

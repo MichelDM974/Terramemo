@@ -75,6 +75,91 @@
         },
         "$autre": { ".validate": false }
       }
+    },
+
+    // --- Amis (#9, lot 4 ; src/amis/) : comptes seulement -------------------
+    // Ici et pas dans Firestore : la présence d'un compte ne se lit que par ses amis, et ces règles ne savent
+    // lire que cette base. Un compte (identities, comme compte() de firestore.rules) a d'abord son nom ici
+    // (noms/) ; tout le reste le demande : un invité, sans nom, n'écrit donc rien. L'outil du propriétaire
+    // retire ce que laisse un compte parti (scripts/admin/, amis).
+
+    // Le pseudo montré aux amis et à qui l'on demande : l'appli le confronte à pseudos/ (Firestore) avant d'accepter.
+    "noms": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('amis').child($uid).child(auth.uid).exists() || root.child('demandes').child(auth.uid).child($uid).exists())",
+        ".write": "auth != null && auth.uid === $uid && (!newData.exists() || auth.token.firebase.identities['google.com'] != null || auth.token.firebase.identities['email'] != null)",
+        ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 20"
+      }
+    },
+    // En ligne : une ligne par onglet ou téléphone ouvert, retirée par le serveur à la coupure. Ses amis seulement la lisent.
+    "presence": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('amis').child($uid).child(auth.uid).exists())",
+        ".write": "auth != null && auth.uid === $uid && !newData.exists()",
+        "$connexion": {
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('noms').child($uid).exists())",
+          ".validate": "newData.val() === true && $connexion.length <= 40"
+        }
+      }
+    },
+    // amis/{a}/{b} et amis/{b}/{a}, écrits ensemble par qui accepte la demande de l'autre ; chacun des deux peut les retirer.
+    "amis": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$ami": {
+          ".write": "auth != null && (auth.uid === $uid || auth.uid === $ami) && (!newData.exists() || (!data.exists() && root.child('noms').child(auth.uid).exists() && ((auth.uid === $uid && root.child('demandes').child($uid).child($ami).exists()) || (auth.uid === $ami && root.child('demandes').child($ami).child($uid).exists()))))",
+          ".validate": "newData.val() === now && newData.parent().parent().child($ami).child($uid).exists()"
+        }
+      }
+    },
+    // demandes/{à qui}/{de qui} : refusée par la règle si l'on est bloqué ; l'appli n'en dit rien.
+    "demandes": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$de": {
+          ".write": "auth != null && ((!newData.exists() && (auth.uid === $uid || auth.uid === $de)) || (newData.exists() && auth.uid === $de && $de !== $uid && root.child('noms').child($de).exists() && !root.child('blocages').child($uid).child($de).exists() && !root.child('amis').child($uid).child($de).exists()))",
+          ".validate": "newData.val() === now && $uid.matches(/^[A-Za-z0-9]+$/) && $uid.length <= 40"
+        }
+      }
+    },
+    // Ce que l'on a demandé, pour soi : reste « en attente » après un refus ou un blocage. Retiré par l'autre s'il accepte.
+    "envoyees": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$a": {
+          ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('noms').child($uid).exists())) || (auth.uid === $a && !newData.exists()))",
+          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 20 && $a.matches(/^[A-Za-z0-9]+$/) && $a.length <= 40"
+        }
+      }
+    },
+    // Les comptes bloqués et leur pseudo d'alors : lus de celui qui bloque seulement.
+    "blocages": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !newData.exists()",
+        "$bloque": {
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('noms').child($uid).exists())",
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20 && $bloque.matches(/^[A-Za-z0-9]+$/) && $bloque.length <= 40 && $bloque !== $uid"
+        }
+      }
+    },
+    // bilans/{a}/{b}, a avant b : les parties en direct où chacun a fini devant l'autre. Le premier des deux
+    // appareils l'écrit : un point de plus, pour une partie finie que les deux ont jouée, une seule fois (fin croissante).
+    "bilans": {
+      "$a": {
+        "$b": {
+          ".read": "auth != null && (auth.uid === $a || auth.uid === $b)",
+          ".write": "auth != null && (auth.uid === $a || auth.uid === $b) && (!newData.exists() || root.child('amis').child($a).child($b).exists())",
+          ".validate": "$a < $b && newData.hasChildren(['a', 'b', 'fin', 'salle']) && newData.child('a').val() + newData.child('b').val() === (data.exists() ? data.child('a').val() + data.child('b').val() : 0) + 1",
+          "a": { ".validate": "newData.isNumber() && newData.val() >= (data.exists() ? data.val() : 0)" },
+          "b": { ".validate": "newData.isNumber() && newData.val() >= (data.exists() ? data.val() : 0)" },
+          "fin": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() > data.val())" },
+          "salle": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-HJKMNP-Z2-9]{8}$/) && root.child('salles').child(newData.val()).child('etat').val() === 'fini' && root.child('salles').child(newData.val()).child('tour/fin').val() === newData.parent().child('fin').val() && root.child('salles').child(newData.val()).child('partants').child($a).exists() && root.child('salles').child(newData.val()).child('partants').child($b).exists()"
+          },
+          "$autre": { ".validate": false }
+        }
+      }
     }
   }
 }
