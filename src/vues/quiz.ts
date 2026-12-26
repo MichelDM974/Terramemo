@@ -37,30 +37,26 @@ import { PartieQuiz } from '../epreuve/quiz';
 import { capitalesChargees } from '../map/capitales';
 import { attendreImages, drapeauxCharges, type ChargerImage } from '../map/drapeaux';
 import { nomsMersCharges } from '../map/mers';
-import type { Lieu } from '../map/types';
 import { chargerDonneesQuiz, donneesQuizChargees } from '../quiz/donnees';
 import { generateurs, type DonneesGenerateurs } from '../quiz/generateurs';
 import { tirerPartie } from '../quiz/tirage';
-import type { Difficulte, Generateur, Question, SujetQuiz } from '../quiz/types';
+import type { Difficulte, Generateur, Question } from '../quiz/types';
 import { profilModifie } from '../sync/pont';
 import { NIVEAU_QUIZ, adresse, nomDifficulte, nomQuiz, nomSujet } from './arbre';
 import { ANNONCE_MS, ATTENTE_IMAGE_MS, CHARGEMENT_VU_MS } from './chrono';
 import { blocClassement, lirePseudo, publierPartie } from './classement';
-import { anneauSiPetite, anneauZone, chargementSujet, creer, croix, etiqueterFaute, etiqueterJuste, ficheDe, ligneFiche, mersPosees, optionsNoter, pastillesPour, pointTouche, poserContenu, poserEnonce, RAYON_TOUCHE_PX, rendreFocusLigne, texteAdmis, texteBilanFaux, texteFauxEpreuve, zonesDuSujet, type ContexteVue, type Vue } from './commun';
+import { chargementSujet, creer, croix, ficheDe, ligneFiche, mersPosees, pastillesPour, rendreFocusLigne, texteBilanFaux, type ContexteVue, type Vue } from './commun';
 import { creerJauge } from './jauge';
-import { allumerZone } from './nommer';
-import { NB_CHOIX } from './qcm';
 import { fmtJustes, fmtTemps, scoreCourt, scoreLong } from './scores';
+import { creerAfficheur, type Repondu } from './question';
 import { creerSuite } from './suite';
-import { rendu, silhouettesChargees, type Contenu, type RenduSujet } from './sujets';
+import { silhouettesChargees } from './sujets';
 import { SILHOUETTES_VISIBLES, VILLES_VISIBLES } from '../visibles';
 import { remplir, textes } from './textes';
 
 const Q = textes.quiz;
 const T = textes.chrono;
-const E = textes.epreuves;
 const TT = textes.toucher;
-const D = textes.drapeaux;
 /** Durée de la rétroaction d'une réponse juste avant la question suivante (ms), hors du temps compté : celle du Chrono. Une erreur attend le toucher (suite.ts). */
 const PAUSE_JUSTE_MS = 900;
 /** Les difficultés du quiz dans Jouer : où ramènent « Autre difficulté » et un abandon pendant le chargement. */
@@ -195,17 +191,12 @@ export interface OptionsQuiz {
   avis?: (texte: string) => void;
 }
 
-/** Les images de ces éléments pas encore chargées (une <img> pas complète) ; [] sans image. */
-function imagesEnAttente(els: readonly HTMLElement[]): HTMLImageElement[] {
-  return els.flatMap((el) => Array.from(el.querySelectorAll('img'))).filter((img) => img.complete === false && typeof img.decode === 'function');
-}
-
 export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
-  const consigne = creer('div', { class: 'essai-consigne' });
   const compte = creer('span', { class: 'essai-compte' });
   const jauge = creerJauge();
-  const boutons = Array.from({ length: NB_CHOIX }, () => creer('button', { type: 'button', class: 'secondary nommer-choix' }));
-  const grille = creer('div', { class: 'nommer-grille' }, ...boutons);
+  const t = ctx.terrains.monde;
+  const affiche = creerAfficheur(ctx, t, () => barre, (id) => choisir(id));
+  const { consigne, grille } = affiche;
   const retro = creer('div', { class: 'essai-retro', 'aria-live': 'polite' });
   const chargement = creer('div', { class: 'chrono-chargement', id: 'quiz-chargement', 'aria-live': 'polite' });
   const abandonner = creer('button', { type: 'button', class: 'secondary', id: 'quiz-abandonner' }, T.abandonner);
@@ -223,7 +214,6 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
   reessayer.hidden = true;
   ctx.zone.append(barre, bilan);
 
-  const t = ctx.terrains.monde;
   const maintenant = o.maintenant ?? (() => Date.now());
   // Une partie laissée en cours par la page d'avant compte d'abord (D55 a), et l'accueil le dit (o.avis).
   const interrompue = reprendrePartieInterrompue(stockage(), maintenant());
@@ -231,9 +221,6 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
   const tirer = o.tirer ?? ((d: Difficulte) => tirerPartie(generateursQuiz(ctx), d));
   let difficulte: Difficulte = 'facile';
   let partie: PartieQuiz | null = null;
-  /** Le rendu de chaque sujet de la partie, en épreuve (le même pour tous), la capitale montrée étant celle du tirage. */
-  let rendus = new Map<SujetQuiz, RenduSujet>();
-  let zones: Record<'monde' | 'mers' | 'villes', ReturnType<typeof zonesDuSujet>> | null = null;
   /** Change à chaque départ ou sortie : un chargement d'images ou un décodage arrivé après ne lance rien. */
   let jeton = 0;
   let enChargement = false;
@@ -253,15 +240,10 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
    * jamais montrée.
    */
   let posee = 0;
-  /** La zone d'un QCM est petite à l'écran : un anneau l'entoure, aussi à la réponse. */
-  let petite = false;
-  /** La question QCM en cours montre un dessin (une silhouette, RenduSujet.question) au lieu de la zone allumée. */
-  let dessinee: Contenu | null = null;
   let messageRetour = '';
   let bilanAuRetour = false;
 
-  const rs = (q: Question): RenduSujet => rendus.get(q.sujet)!;
-  const zonesDe = (q: Question) => zones![q.sujet === 'mers' || q.sujet === 'villes' ? q.sujet : 'monde'];
+  const rs = affiche.rendu;
 
   function arreterMinuteries(): void {
     clearTimeout(minuterie);
@@ -321,28 +303,13 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     ctx.terrains.montrer('monde');
   }
 
-  /** Les adresses des images de ces questions : le drapeau d'un énoncé, ceux des choix d'un QCM. */
-  function imagesDe(questions: readonly Question[]): string[] {
-    return questions.flatMap((q) => {
-      const r = rs(q);
-      if (!r.visuel) return [];
-      if (q.forme === 'toucher') return r.imageEnonce(q.cible) ?? [];
-      return (q.choix ?? []).flatMap((c) => {
-        const x = r.choix(c, q.cible);
-        return 'image' in x ? [x.image] : [];
-      });
-    });
-  }
-
   /** Une partie neuve de cette difficulté : le tirage, ses images attendues, puis la première question. */
   function demarrer(d: Difficulte): void {
     arreter();
     const j = jeton;
     difficulte = d;
     const questions = tirer(d);
-    const capitales = new Map(questions.filter((q) => q.sujet === 'capitales' && q.indice).map((q) => [q.cible, q.indice!]));
-    rendus = new Map([...new Set(questions.map((q) => q.sujet))].map((s) => [s, rendu(s, t.donnees, { epreuve: true, capitale: (id) => capitales.get(id) })]));
-    zones = { monde: zonesDuSujet('pays', t), mers: zonesDuSujet('mers', t), villes: zonesDuSujet('villes', t) };
+    affiche.preparer(questions);
     const commencer = () => {
       if (j !== jeton) return;
       arreterMinuteries();
@@ -355,7 +322,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     let dit = '';
     const attendre = (vu: boolean) => {
       const attente = attendreImages(
-        imagesDe(questions),
+        affiche.images(questions),
         (n, total) => {
           dit = remplir(T.chargement_images, { n, total });
           if (j === jeton && !chargement.hidden) dire(dit);
@@ -385,60 +352,25 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
 
   function poser(): void {
     arreterMinuteries();
-    t.carte.effacerMarques();
     const q = partie?.question;
     if (!partie || !q) return finir();
-    // Question par question : sans les pastilles des micro-États pour une mer, avec pour un autre sujet (décision du 16/11).
-    pastillesPour(ctx, q.sujet);
-    const r = rs(q);
-    const id = q.cible;
     posee = partie.numero;
     retro.textContent = '';
     retro.className = 'essai-retro';
-    consigne.dataset.cible = id;
-    consigne.dataset.forme = q.forme;
     afficherCompte(false);
     barre.hidden = false;
-    petite = false;
-    // Un QCM qui montre un dessin (les silhouettes) : la consigne et le dessin, la carte au monde entier, rien d'allumé.
-    dessinee = q.forme === 'qcm' ? r.question(id) : null;
-    if (q.forme === 'qcm') {
-      consigne.replaceChildren(q.nomme ? (r.consigneNommee(id) ?? r.consigneQcm(id)) : r.consigneQcm(id));
-      consigne.classList.remove('consigne-deux-lignes', 'consigne-image');
-      if (dessinee) poserEnonce(consigne, { invite: r.consigneQcm(id), objet: dessinee });
-      grille.hidden = false;
-      grille.classList.toggle('nommer-grille-images', r.visuel);
-      boutons.forEach((b, k) => {
-        const c = q.choix?.[k] ?? '';
-        poserContenu(b, c ? r.choix(c, id) : { texte: '' });
-        b.dataset.id = c;
-        b.className = r.visuel ? 'secondary nommer-choix nommer-choix-image' : 'secondary nommer-choix';
-        // Une image n'a pas de texte : un nom neutre, jamais celui du pays (sujets.ts).
-        if (r.visuel) b.setAttribute('aria-label', remplir(D.choix, { n: k + 1 }));
-        else b.removeAttribute('aria-label');
-        b.disabled = true;
-      });
-      const z = zonesDe(q);
-      if (dessinee) t.carte.vueEntiere();
-      else petite = allumerZone(t.carte, id, z.lieux.get(id), z.formes.get(id), barre, false);
-    } else {
-      // La vue du monde, avant que le temps ne coure : celle d'un QCM montrerait la réponse.
-      grille.hidden = true;
-      poserEnonce(consigne, r.enonce(id));
-      t.carte.vueEntiere();
-    }
+    const imgs = affiche.poser(q);
     const p = partie;
     const ouvrir = () => {
       if (partie !== p || p.question !== q) return;
       debut = performance.now();
       ouverte = true;
-      for (const b of boutons) b.disabled = false;
+      affiche.activer(true);
       p.montrer();
       garder(p);
       jauge.partir(q.delai_ms, debut);
       minuterie = window.setTimeout(expirer, q.delai_ms);
     };
-    const imgs = imagesEnAttente(q.forme === 'qcm' ? [consigne, grille] : [consigne]);
     if (!imgs.length) return ouvrir();
     // Filet : une image pas encore là (préchargée au départ, mais le réseau traîne). La jauge pleine attend, rien ne
     // compte ; le décodage, son échec ou ATTENTE_IMAGE_MS ouvrent la question, une fois.
@@ -470,28 +402,17 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     ouverte = false;
     clearTimeout(minuterie);
     jauge.figer();
-    for (const b of boutons) b.disabled = true;
+    affiche.activer(false);
     afficherCompte(true);
     if (q.juste) pause = window.setTimeout(poser, PAUSE_JUSTE_MS);
     else suite.attendre(poser);
   }
 
-  /** Le bouton du bon choix en vert, celui du mauvais en rouge. */
-  function marquerChoix(id: string, choisi: string | null): void {
-    for (const b of boutons) {
-      if (b.dataset.id === id) b.classList.add('juste');
-      else if (choisi !== null && b.dataset.id === choisi) b.classList.add('faux');
-    }
-  }
-
-  /** La bonne réponse sur la carte : la zone en vert (et son anneau si elle est petite). */
-  function marquerJuste(q: Question): void {
-    const carte = t.carte;
-    carte.effacerMarques();
-    carte.marquer(q.cible, 'juste');
-    if (q.forme === 'qcm' && !dessinee) {
-      if (petite) anneauZone(carte, q.cible, zonesDe(q).lieux.get(q.cible) as Lieu | undefined, 'juste');
-    } else anneauSiPetite(t, q.cible, 'juste');
+  /** La correction sur la carte et les boutons, et la rétroaction. */
+  function corriger(q: Question, r: Repondu): void {
+    const { juste, texte } = affiche.corriger(q, r);
+    retro.className = `essai-retro ${juste ? 'juste' : 'faux'}`;
+    retro.textContent = texte;
   }
 
   /** Le délai de la question est écoulé : une erreur. */
@@ -500,14 +421,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     if (!partie || !q || !ouverte) return;
     const j = partie.expirer();
     jauge.vide();
-    marquerJuste(q);
-    retro.className = 'essai-retro faux';
-    if (q.forme === 'qcm') {
-      marquerChoix(q.cible, null);
-      const r = rs(q);
-      retro.textContent = remplir(Q.expire_qcm, { cible: r.retro(q.cible) || r.nomChoix(q.cible, q.cible) });
-    } else retro.textContent = rs(q).expire(q.cible);
-    etiqueterFaute(t.carte, rs(q), null, q.cible);
+    corriger(q, { expire: true });
     apres(j);
   }
 
@@ -518,44 +432,9 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     const temps_ms = performance.now() - debut;
     if (temps_ms >= q.delai_ms) return expirer();
     const j = partie.repondreChoix(choisi, temps_ms);
-    const r = rs(q);
-    const id = q.cible;
-    marquerChoix(id, choisi);
-    marquerJuste(q);
-    if (!j.juste) {
-      t.carte.marquer(choisi, 'faux');
-      etiqueterFaute(t.carte, r, choisi, id);
-    } else etiqueterJuste(t.carte, r, id);
-    retro.className = `essai-retro ${j.juste ? 'juste' : 'faux'}`;
-    // Le lieu de la question, que la consigne ne nommait pas (« La Paz, siège du gouvernement (Bolivie) ») ; des choix
-    // en images : la région aria-live dit aussi celui qu'on a pris, que rien d'autre ne nomme.
-    const lieu = r.retro(id);
-    retro.textContent = j.juste
-      ? `${remplir(E.juste, { admis: '' })}${lieu ? ` · ${lieu}` : ''}`
-      : r.visuel
-        ? remplir(D.faux, { cible: lieu || r.nomChoix(id, id), choisi: r.nomChoix(choisi, id) })
-        : remplir(TT.nommer_faux, { cible: lieu || r.nomChoix(id, id) });
+    corriger(q, { choisi, juste: j.juste });
     apres(j);
   }
-
-  for (const b of boutons)
-    b.addEventListener('click', () => {
-      if (b.dataset.id) choisir(b.dataset.id);
-    });
-  // Touches 1 à 4 pour des choix en images (les drapeaux, comme Reconnaître : nommer.ts), hors d'un champ de saisie ;
-  // la touche physique (ev.code : la rangée du haut d'un AZERTY sans Maj), le pavé numérique par ev.key.
-  document.addEventListener('keydown', (e) => {
-    const ev = e as KeyboardEvent;
-    const q = partie?.question;
-    if (barre.hidden || grille.hidden || !q || q.forme !== 'qcm' || !rs(q).visuel || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if ((ev.target as Element | null)?.closest?.('input, textarea, select')) return;
-    const parCode = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(ev.code);
-    const k = parCode >= 0 ? parCode : ['1', '2', '3', '4'].indexOf(ev.key);
-    const b = boutons[k];
-    if (k < 0 || !b || b.disabled) return;
-    ev.preventDefault?.();
-    b.click();
-  });
 
   /** Une ligne des ratés du bilan : le lieu, puis ce qui a été répondu (ou rien). */
   function rate(q: Question, j: QuestionJouee | undefined): string {
@@ -683,27 +562,13 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
       // Un QCM ignore la carte : on répond par la grille.
       if (!partie || !q || !ouverte || q.forme !== 'toucher') return;
       if (performance.now() - debut >= q.delai_ms) return expirer();
-      const r = rs(q);
       const id = q.cible;
       ctx.mesures.toucher(ev, x, y, () => {
         const temps_ms = performance.now() - debut;
-        const note = t.carte.noter(id, x, y, optionsNoter(r, t, id));
+        const note = affiche.noter(q, x, y);
         const pick = note.pick;
         const j = partie!.repondre(pick?.id ?? null, note.juste, note.distance_km, temps_ms);
-        marquerJuste(q);
-        const doigt = pointTouche(r, note);
-        if (doigt) t.carte.anneauEn(doigt, 'choisi', RAYON_TOUCHE_PX);
-        if (j.juste) {
-          etiqueterJuste(t.carte, r, id);
-          retro.className = 'essai-retro juste';
-          const lieu = r.retro(id, note.distance_km);
-          retro.textContent = `${remplir(E.juste, { admis: texteAdmis(r, id, note.admis) })}${lieu ? ` · ${lieu}` : ''}`;
-        } else {
-          if (pick && pick.id !== id) t.carte.marquer(pick.id, 'faux');
-          etiqueterFaute(t.carte, r, pick?.id ?? null, id);
-          retro.className = 'essai-retro faux';
-          retro.textContent = texteFauxEpreuve(r, id, pick?.id ?? null, note.distance_km);
-        }
+        corriger(q, { touche: pick?.id ?? null, juste: j.juste, note });
         apres(j);
         return { pick, cible: id, juste: note.juste, distance_km: note.distance_km };
       });
