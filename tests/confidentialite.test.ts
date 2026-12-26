@@ -35,7 +35,7 @@ describe('pages statiques (public/)', () => {
     expect(sansCommentaires(html).match(/<main\b/g)).toHaveLength(1);
     expect(html).toMatch(/<title>Terramemo — [^<]+<\/title>/);
     // Une date de version par page : la politique a changé à l'ouverture des comptes (11/11), la page de suppression non.
-    expect(html).toContain(`<p class="version">Version du ${{ confidentialite: '26/12/2026', suppression: '07/11/2026' }[nom]}</p>`);
+    expect(html).toContain(`<p class="version">Version du ${{ confidentialite: '26/12/2026', suppression: '26/12/2026' }[nom]}</p>`);
     expect(nom).toBeTruthy();
   });
 
