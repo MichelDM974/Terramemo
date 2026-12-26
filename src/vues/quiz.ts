@@ -33,12 +33,14 @@
 // relancerait un tirage sans rien compter.
 import type { ScoreEpreuve } from '../epreuve/bareme';
 import { difficulteQuiz, enregistrerPartie, idQuiz, modeEpreuve, vraisemblable, type BilanPartie, type QuestionJouee } from '../epreuve/chrono';
+import { tirerGraine, type PartieDefi } from '../epreuve/graine';
 import { PartieQuiz } from '../epreuve/quiz';
 import { capitalesChargees } from '../map/capitales';
 import { attendreImages, drapeauxCharges, type ChargerImage } from '../map/drapeaux';
 import { nomsMersCharges } from '../map/mers';
 import { chargerDonneesQuiz, donneesQuizChargees } from '../quiz/donnees';
 import { generateurs, type DonneesGenerateurs } from '../quiz/generateurs';
+import { graine as hasardDe } from '../quiz/hasard';
 import { tirerPartie } from '../quiz/tirage';
 import type { Difficulte, Generateur, Question } from '../quiz/types';
 import { profilModifie } from '../sync/pont';
@@ -46,6 +48,7 @@ import { NIVEAU_QUIZ, adresse, nomDifficulte, nomQuiz, nomSujet } from './arbre'
 import { ANNONCE_MS, ATTENTE_IMAGE_MS, CHARGEMENT_VU_MS } from './chrono';
 import { blocClassement, lirePseudo, publierPartie } from './classement';
 import { chargementSujet, creer, croix, ficheDe, ligneFiche, mersPosees, pastillesPour, rendreFocusLigne, texteBilanFaux, type ContexteVue, type Vue } from './commun';
+import { boutonDefier } from './defier';
 import { creerJauge } from './jauge';
 import { fmtJustes, fmtTemps, scoreCourt, scoreLong } from './scores';
 import { creerAfficheur, type Repondu } from './question';
@@ -172,8 +175,8 @@ export function generateursQuiz(ctx: Pick<ContexteVue, 'donnees'>): Generateur[]
 }
 
 export interface VueQuiz extends Vue {
-  /** Une partie de cette difficulté, ses données chargées (preparerQuiz) : un nouveau tirage. */
-  lancer(d: Difficulte): void;
+  /** Une partie de cette difficulté, ses données chargées (preparerQuiz) : un nouveau tirage, ou celui d'un défi reçu. */
+  lancer(d: Difficulte, defi?: PartieDefi): void;
 }
 
 export interface OptionsQuiz {
@@ -186,7 +189,7 @@ export interface OptionsQuiz {
   /** Ce qui charge et décode les images d'une partie avant son départ (défaut : drapeaux.ts ; les tests : des images factices). */
   chargerImage?: ChargerImage;
   /** Le tirage d'une partie (défaut : tirerPartie sur generateursQuiz ; les tests : des questions fixées). */
-  tirer?: (d: Difficulte) => Question[];
+  tirer?: (d: Difficulte, hasard: () => number) => Question[];
   /** Dire au joueur qu'une partie laissée en cours a compté au démarrage (l'accueil : VueExplorer.avis). */
   avis?: (texte: string) => void;
 }
@@ -218,9 +221,12 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
   // Une partie laissée en cours par la page d'avant compte d'abord (D55 a), et l'accueil le dit (o.avis).
   const interrompue = reprendrePartieInterrompue(stockage(), maintenant());
   if (interrompue) o.avis?.(avisInterrompue(interrompue));
-  const tirer = o.tirer ?? ((d: Difficulte) => tirerPartie(generateursQuiz(ctx), d));
+  const tirer = o.tirer ?? ((d: Difficulte, hasard: () => number) => tirerPartie(generateursQuiz(ctx), d, hasard));
   let difficulte: Difficulte = 'facile';
   let partie: PartieQuiz | null = null;
+  /** La graine de la partie (graine.ts), et le défi qu'elle relève (null : une partie comme les autres). */
+  let graine = 0;
+  let defi: PartieDefi | null = null;
   /** Change à chaque départ ou sortie : un chargement d'images ou un décodage arrivé après ne lance rien. */
   let jeton = 0;
   let enChargement = false;
@@ -304,11 +310,13 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
   }
 
   /** Une partie neuve de cette difficulté : le tirage, ses images attendues, puis la première question. */
-  function demarrer(d: Difficulte): void {
+  function demarrer(d: Difficulte, df: PartieDefi | null = null): void {
     arreter();
+    defi = df;
+    graine = df?.graine ?? tirerGraine();
     const j = jeton;
     difficulte = d;
-    const questions = tirer(d);
+    const questions = tirer(d, hasardDe(graine));
     affiche.preparer(questions);
     const commencer = () => {
       if (j !== jeton) return;
@@ -394,7 +402,9 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
 
   /** La partie en cours dans le stockage, à son score acquis : relue au démarrage si la page se ferme avant le bilan. */
   function garder(p: PartieQuiz): void {
-    if (p.compte) garderEnCours(stockage(), { epreuve: idQuiz(difficulte), score: p.score() });
+    if (!p.compte) return;
+    if (defi) defi.noter(p.score());
+    else garderEnCours(stockage(), { epreuve: idQuiz(difficulte), score: p.score() });
   }
 
   function apres(q: QuestionJouee): void {
@@ -462,12 +472,6 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     const d = difficulte;
     const epreuve = idQuiz(d);
     const score = p.score();
-    const bp = enregistrerPartie(stockage(), epreuve, score, maintenant());
-    garderEnCours(stockage(), null);
-    // Un record nouveau va au profil du compte (rien pour un invité).
-    if (bp.toujours.nouveau || bp.semaine.nouveau) profilModifie('records');
-    const b = bp.toujours;
-    const s = bp.semaine;
     const detail = [...p.parSujet()].map(([su, x]) => remplir(Q.par_sujet, { sujet: nomSujet(su), justes: x.justes, n: x.questions })).join(' · ');
     // Une erreur touchée : la fiche de la cible, sur le monde (#34, lot F6).
     const rates = p.questions.flatMap((q, i) => {
@@ -476,6 +480,33 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
       return j?.juste ? [] : [ligneFiche(q.cible, rs(q).lieu(q.cible), rate(q, j), ouvrir && (() => ouvrir(t.nom, q.cible)))];
     });
     const versCarte = o.versCarte;
+    const df = defi;
+    /** Une partie comme les autres : ses records, « Rejouer », le défi à lancer, son classement. */
+    const suiteNormale = (): HTMLElement[] => {
+      const bp = enregistrerPartie(stockage(), epreuve, score, maintenant());
+      garderEnCours(stockage(), null);
+      // Un record nouveau va au profil du compte (rien pour un invité).
+      if (bp.toujours.nouveau || bp.semaine.nouveau) profilModifie('records');
+      const b = bp.toujours;
+      const s = bp.semaine;
+      return [
+        creer(
+          'p',
+          { class: b.nouveau ? 'chrono-record nouveau' : 'chrono-record' },
+          b.nouveau ? (b.ancien ? remplir(T.nouveau_record_bat, { score: scoreLong(epreuve, b.ancien) }) : Q.premier_record) : remplir(T.record_a_battre, { score: scoreLong(epreuve, b.record) }),
+        ),
+        // Le record de la semaine, s'il n'est pas celui de toujours (il repart le lundi).
+        ...(!s.nouveau || b.nouveau ? [] : [creer('p', { class: 'chrono-record nouveau quiz-semaine' }, remplir(Q.record_semaine, { score: scoreLong(epreuve, s.record) }))]),
+        creer(
+          'div',
+          { class: 'essai-actions' },
+          creer('button', { type: 'button', id: 'quiz-rejouer' }, T.rejouer),
+          creer('button', { type: 'button', class: 'secondary', id: 'quiz-autre' }, Q.autre_difficulte),
+        ),
+        boutonDefier({ epreuve, graine, questions: p.questions, score }),
+        blocClassement(epreuve, T.classement_titre, (pseudo) => publierPartie(pseudo, epreuve, bp)),
+      ];
+    };
     bilan.replaceChildren(
       ...(versCarte
         ? [
@@ -490,20 +521,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
       creer('p', { class: 'hint' }, remplir(T.bilan_detail, { temps: fmtTemps(score.temps_ms) })),
       ...(p.finie ? [] : [creer('p', { class: 'hint quiz-abandon' }, remplir(Q.abandonne, { n: posee }))]),
       creer('p', { class: 'hint quiz-sujets' }, detail),
-      creer(
-        'p',
-        { class: b.nouveau ? 'chrono-record nouveau' : 'chrono-record' },
-        b.nouveau ? (b.ancien ? remplir(T.nouveau_record_bat, { score: scoreLong(epreuve, b.ancien) }) : Q.premier_record) : remplir(T.record_a_battre, { score: scoreLong(epreuve, b.record) }),
-      ),
-      // Le record de la semaine, s'il n'est pas celui de toujours (il repart le lundi).
-      ...(!s.nouveau || b.nouveau ? [] : [creer('p', { class: 'chrono-record nouveau quiz-semaine' }, remplir(Q.record_semaine, { score: scoreLong(epreuve, s.record) }))]),
-      creer(
-        'div',
-        { class: 'essai-actions' },
-        creer('button', { type: 'button', id: 'quiz-rejouer' }, T.rejouer),
-        creer('button', { type: 'button', class: 'secondary', id: 'quiz-autre' }, Q.autre_difficulte),
-      ),
-      blocClassement(epreuve, T.classement_titre, (pseudo) => publierPartie(pseudo, epreuve, bp)),
+      ...(df ? [df.bilan(score)] : suiteNormale()),
       ...(rates.length ? [creer('ul', { class: 'essai-rates' }, ...rates)] : []),
     );
     bilan.querySelector('#quiz-rejouer')?.addEventListener('click', () => demarrer(d));
@@ -522,15 +540,16 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
   abandonner.addEventListener('click', () => {
     if (partie?.compte) return finir();
     arreter();
+    if (defi) return defi.revenir();
     o.versJouer(DIFFICULTES_JOUER, Q.abandon_chargement);
   });
   reessayer.addEventListener('click', () => reprendreChargement?.());
 
   return {
-    lancer(d) {
+    lancer(d, df) {
       messageRetour = '';
       bilanAuRetour = false;
-      demarrer(d);
+      demarrer(d, df);
     },
     aMontrer: () => bilanAuRetour,
     redirection() {

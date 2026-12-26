@@ -33,6 +33,8 @@ interface Montage {
   echecs?: number;
   /** « Continuer sans compte » des comptes, quand leurs écrans ne viennent pas (session perdue). */
   sansCompte?: () => Promise<void>;
+  /** Ce que l'adresse retenue attend (un lien de défi, #9). */
+  annonce?: () => Promise<string | null> | null;
 }
 
 /** Le panneau sur le DOM factice ; `echecs` : les premiers montages des comptes qui échouent (hors ligne). */
@@ -71,6 +73,7 @@ function monter(m: Montage = {}) {
     etatCompte: () => etatCompte,
     parties: ['toucher', 'chrono', 'quiz'],
     ...(m.sansCompte ? { sansCompte: m.sansCompte } : {}),
+    ...(m.annonce ? { annonce: m.annonce } : {}),
   });
   return {
     a,
@@ -115,6 +118,15 @@ describe('le choix gardé', () => {
 });
 
 describe('démarrage', () => {
+  it('un lien de défi (#9) : le panneau dit qui défie, avant l’accroche ; rien pour une autre adresse', async () => {
+    await demarrer(monter({ annonce: async () => 'Michel te défie : Chrono · Afrique.' }));
+    expect([$('#accueil-annonce')!.hidden, $('#accueil-annonce')!.textContent]).toEqual([false, 'Michel te défie : Chrono · Afrique.']);
+    $('#accueil')!.remove();
+    localStorage.removeItem(CLE_ACCUEIL);
+    await demarrer(monter({ annonce: () => null }));
+    expect($('#accueil-annonce')!.hidden).toBe(true);
+  });
+
   it('première ouverture : l’en-tête inerte dès la création (attente), puis le panneau par-dessus la carte', async () => {
     const m = monter();
     expect(m.a.etat()).toBe('attente');

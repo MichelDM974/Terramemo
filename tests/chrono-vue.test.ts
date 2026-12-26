@@ -17,6 +17,7 @@ import { calculerPastilles } from '../src/map/pastilles';
 import { noter } from '../src/map/pick';
 import { creerProjection } from '../src/map/projection';
 import { idEpreuve, lireRecords } from '../src/epreuve/chrono';
+import { ordonner } from '../src/epreuve/graine';
 import type { Pays } from '../src/map/types';
 import { continuer, ditsPar, installerDom, installerStockage, El } from './dom-factice';
 import { code, FACTICE, sansBrut } from './sujet-factice';
@@ -107,7 +108,7 @@ function contexte(maintenant?: () => number, noms: Record<string, string> = { RU
     v.activer();
     v.lancer({ branche: 'classe', sujet, serie, mode }, s, monde as never, [...s.ids]);
   };
-  return { v, zone, consigne, versJouer, lancer, finDePartie, carte };
+  return { v, zone, consigne, versJouer, lancer, finDePartie, carte, terrain: monde };
 }
 
 beforeEach(() => {
@@ -1108,5 +1109,49 @@ describe('le sujet Drapeaux en épreuve', () => {
       expect(d.retros.get('TCD')).toBe('Juste (même drapeau que la Roumanie) · Tchad');
       expect(lireRecords(localStorage).get(idEpreuve('Africa', 'chrono', 'drapeaux'))).toMatchObject({ justes: 54, questions: 54 });
     });
+  });
+});
+
+describe('une partie de défi (#9)', () => {
+  const jouer = (mode: 'chrono' | 'sansfaute' = 'chrono') => {
+    const c = contexte();
+    const s = catalogue(pays).find((x) => x.id === AMS)!;
+    const defi = { graine: 42, noter: vi.fn(), bilan: vi.fn(() => new El('div')), revenir: vi.fn() };
+    c.v.activer();
+    c.v.lancer({ branche: 'classe', sujet: 'pays', serie: AMS, mode }, s, c.terrain as never, [...s.ids], defi as never);
+    return { ...c, defi, ids: s.ids };
+  };
+
+  it("l'ordre est celui de sa graine ; finie, elle n'écrit ni record ni classement", () => {
+    const { v, consigne, defi, ids, zone } = jouer();
+    const vus: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      vi.advanceTimersByTime(i ? 1_000 : 0);
+      vus.push(consigne()!);
+      v.toucher?.(0, 0, {} as PointerEvent);
+    }
+    vi.advanceTimersByTime(1_000);
+    expect(vus).toEqual(ordonner(ids, 42));
+    expect(defi.bilan).toHaveBeenCalledTimes(1);
+    expect(defi.noter).toHaveBeenCalledTimes(13);
+    expect(lireRecords(localStorage).size).toBe(0);
+    expect(blocClassement).not.toHaveBeenCalled();
+    expect(zone.querySelector('.defier')).toBeNull();
+  });
+
+  it.each(['chrono', 'sansfaute'] as const)('%s abandonné, ou quitté : il compte dès sa première question, le score acquis', (mode) => {
+    const a = jouer(mode);
+    expect(a.defi.noter).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(500);
+    a.v.toucher?.(0, 0, {} as PointerEvent);
+    vi.advanceTimersByTime(1_000);
+    a.zone.querySelector('#chrono-abandonner')!.click();
+    expect(a.defi.bilan).toHaveBeenCalledWith(expect.objectContaining({ justes: 1, temps_ms: 500, ...(mode === 'chrono' ? { questions: 12 } : {}) }));
+    expect(a.zone.querySelector('#chrono-bilan')!.innerText).toContain('question 2');
+    expect(a.versJouer).not.toHaveBeenCalled();
+    const b = jouer(mode);
+    b.v.desactiver();
+    expect(b.defi.bilan).toHaveBeenCalledTimes(1);
+    expect(b.v.aMontrer?.()).toBe(true);
   });
 });

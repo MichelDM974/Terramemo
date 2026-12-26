@@ -87,4 +87,11 @@ describe('le morceau principal', () => {
     expect(direct.filter((f) => !existsSync(f))).toEqual([]);
     expect(direct.filter((f) => vus.has(f))).toEqual([]);
   });
+
+  it('ne porte du défi par lien (#9) que la graine et le bouton du bilan : la vue, le lien et ses textes viennent à la demande', () => {
+    expect(['src/epreuve/graine.ts', 'src/vues/defier.ts'].filter((f) => !vus.has(f))).toEqual([]);
+    const defi = ['src/vues/defi.ts', 'src/epreuve/defi.ts', 'src/vues/textes-defi.ts', 'src/vues/textes-defi.fr.json'];
+    expect(defi.filter((f) => !existsSync(f))).toEqual([]);
+    expect(defi.filter((f) => vus.has(f))).toEqual([]);
+  });
 });

@@ -128,6 +128,7 @@ const TEXTES_COMPTE = textes.compte;
 /** Les textes de l'attente de l'écran Crédits (chargé à la demande) : `textes` est masqué plus bas par les fichiers lus de la carte. */
 const TEXTES_CREDITS = textes.credits;
 const TEXTES_DIRECT = textes.direct;
+const TEXTES_DEFI = textes.defi;
 const TEXTES_AMIS = textes.amis;
 const pRendu = params.get('rendu');
 const rendu: Rendu = pRendu === 'g' || pRendu === 'css' || pRendu === 'canvas' || pRendu === 'webgl' ? pRendu : RENDU_DEFAUT;
@@ -326,9 +327,9 @@ function poserLignes(): void {
 // classements (🏆), la Saisie et les Crédits (⚙). Historique,
 // redirections et « × » : src/navigation.ts. ---
 
-type NomVue = 'carte' | 'jouer' | 'toucher' | 'chrono' | 'quiz' | 'direct' | 'amis' | 'classement' | 'saisie' | 'credits' | 'confidentialite' | 'compte';
+type NomVue = 'carte' | 'jouer' | 'toucher' | 'chrono' | 'quiz' | 'defi' | 'direct' | 'amis' | 'classement' | 'saisie' | 'credits' | 'confidentialite' | 'compte';
 /** #compte n'existe que si les comptes se montrent : sinon l'adresse mène à l'accueil. */
-const VUES: NomVue[] = ['carte', 'jouer', 'toucher', 'chrono', 'quiz', 'direct', 'classement', 'saisie', 'credits', 'confidentialite', ...(COMPTES ? (['compte', 'amis'] as const) : [])];
+const VUES: NomVue[] = ['carte', 'jouer', 'toucher', 'chrono', 'quiz', 'defi', 'direct', 'classement', 'saisie', 'credits', 'confidentialite', ...(COMPTES ? (['compte', 'amis'] as const) : [])];
 /** Vues de passage : leur « Retour » ramène à la vue d'avant (leur « × », à la carte). */
 const PASSAGE: NomVue[] = ['jouer', 'classement', 'credits', 'confidentialite', 'compte', 'amis'];
 const vues = new Map<string, Vue>();
@@ -366,6 +367,8 @@ const accueil: Accueil | null = COMPTES
         const [{ accueilCompte }, mc] = await chargerVueCompte();
         return accueilCompte({ ...a, comptes: async () => lesComptes(mc), envoi: chargerEnvoi, exporter: exporterDonnees, prechauffer: () => void charger().catch(() => undefined) });
       },
+      // Un lien de défi sur un appareil neuf (#9) : une ligne dit qui défie, avant de choisir.
+      annonce: () => (location.hash.startsWith('#defi/') ? import('./vues/defi').then((m) => m.annonceDefi(location.hash)) : null),
       rendre: () => nav.router(),
       etatCompte: etatCompteConnu,
       sansCompte: async () => lesComptes(await chargerComptes()).continuerSansCompte(),
@@ -904,6 +907,35 @@ async function demarrer(): Promise<void> {
   vues.set('toucher', essai);
   vues.set('chrono', epreuve);
   vues.set('quiz', quiz);
+  // Un défi reçu par lien (#9) : sa vue à la demande ; la partie se joue dans les vues des épreuves, sans devenir « Rejouer ».
+  const TDF = TEXTES_DEFI;
+  vues.set(
+    'defi',
+    vueALaDemande(
+      ctx,
+      'defi',
+      { titre: TDF.titre, chargement: TDF.chargement, echec: TDF.echec, reessayer: TDF.reessayer, retour: TDF.retour },
+      () =>
+        import('./vues/defi').then(({ vueDefi }) =>
+          vueDefi(ctx, {
+            versCarte,
+            versJouer: () => nav.pousser('jouer'),
+            revenir: () => nav.remonter('defi'),
+            serie: (sujet, id) => arbre?.serie(sujet, id),
+            lancerEpreuve: (l, s, t, ids, p) => {
+              nav.ouvrirPartie('chrono');
+              epreuve.lancer(l, s, t, ids, p);
+            },
+            lancerQuiz: (d, p) => {
+              nav.ouvrirPartie('quiz');
+              quiz.lancer(d, p);
+            },
+          }),
+        ),
+      retour,
+      versCarte,
+    ),
+  );
   // Une partie en direct (#9) : sa vue et le SDK temps réel, des morceaux chargés à la première ouverture.
   const TD = TEXTES_DIRECT;
   vues.set(

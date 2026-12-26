@@ -14,10 +14,11 @@ import type { DepotSession, Session } from './session';
  * (src/sync/profil.ts), avis d'un pseudo remplacé ou déjà pris, file des scores à publier
  * (src/vues/classement.ts), places déjà vues au 🏆 (src/vues/general.ts, D52 b),
  * choix de l'écran de connexion (src/vues/accueil.ts :
- * l'appareil vidé le revoit, comme un appareil neuf). tests/sync-fusion.test.ts
+ * l'appareil vidé le revoit, comme un appareil neuf), défis joués et nom qu'on y
+ * porte (src/epreuve/defi.ts, src/vues/defi.ts). tests/sync-fusion.test.ts
  * vérifie qu'après l'effacement les fonctions de ces modules ne les retrouvent plus.
  */
-export const CLES_DU_JOUEUR: readonly string[] = ['terramemo.pseudo', 'terramemo.chrono.records', 'terramemo.pseudo.compte', 'terramemo.pseudo.remplace', 'terramemo.pseudo.pris', 'terramemo.chrono.attente', 'terramemo.classements.vues', 'terramemo.accueil'];
+export const CLES_DU_JOUEUR: readonly string[] = ['terramemo.pseudo', 'terramemo.chrono.records', 'terramemo.pseudo.compte', 'terramemo.pseudo.remplace', 'terramemo.pseudo.pris', 'terramemo.chrono.attente', 'terramemo.classements.vues', 'terramemo.accueil', 'terramemo.defis', 'terramemo.defi.nom'];
 
 const apresEffacement = new Set<() => void>();
 

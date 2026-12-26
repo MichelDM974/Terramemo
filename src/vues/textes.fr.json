@@ -757,6 +757,14 @@
     "reessayer": "Réessayer",
     "retour": "Retour"
   },
+  "defi": {
+    "titre": "Défi",
+    "chargement": "Chargement…",
+    "echec": "Le défi ne se charge pas (hors ligne ?).",
+    "reessayer": "Réessayer",
+    "retour": "Retour",
+    "defier": "Défier un proche"
+  },
   "direct": {
     "nom": "En direct",
     "detail": "À plusieurs, la même question au même moment",

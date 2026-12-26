@@ -16,6 +16,7 @@ import { chargerCapitales, oublierCapitales } from '../src/map/capitales';
 import { chargerDrapeaux, oublierDrapeaux, type ChargerImage } from '../src/map/drapeaux';
 import { chargerMers, oublierMers } from '../src/map/mers';
 import type { Pays } from '../src/map/types';
+import { graine } from '../src/quiz/hasard';
 import { REGLES } from '../src/quiz/regles';
 import type { Difficulte, Question, SujetQuiz } from '../src/quiz/types';
 import { El, installerDom, installerStockage, continuer } from './dom-factice';
@@ -209,7 +210,7 @@ describe('une partie du quiz', () => {
     expect(p.finDePartie.mock.results.map((r) => r.value)).toEqual([false]);
     p.el('#quiz-rejouer').click();
     expect(p.tire).toHaveBeenCalledTimes(2);
-    expect(p.tire).toHaveBeenLastCalledWith('expert');
+    expect(p.tire).toHaveBeenLastCalledWith('expert', expect.any(Function));
     expect(p.montree()).toBe(true);
     expect(p.el('#quiz-bilan').hidden).toBe(true);
     // 6 s au QCM en expert.
@@ -570,5 +571,33 @@ describe('pastilles des micro-États et questions de mer (décision du 16/11)', 
       else p.v.desactiver();
       expect(p.cachees(), fin).toBe(false);
     }
+  });
+});
+
+describe('une partie de défi (#9)', () => {
+  it('le tirage vient de sa graine ; ni record, ni classement, ni partie en cours ; un abandon va au bilan du défi, le score acquis', () => {
+    const p = contexte(partiePays);
+    const bilanDefi = new El('div');
+    const defi = { graine: 42, noter: vi.fn(), bilan: vi.fn(() => bilanDefi), revenir: vi.fn() };
+    p.v.activer();
+    p.v.lancer('moyen', defi as never);
+    const hasard = p.tire.mock.calls[0] as unknown as [string, () => number];
+    expect(hasard[1]()).toBe(graine(42)());
+    p.repondre(true, 1_000);
+    p.suivante();
+    expect(localStorage.getItem('terramemo.quiz.en_cours')).toBeNull();
+    p.el('#quiz-abandonner').click();
+    expect(defi.noter).toHaveBeenLastCalledWith({ points: 1, justes: 1, questions: 20, temps_ms: 1_000 });
+    expect(defi.bilan).toHaveBeenCalledWith({ points: 1, justes: 1, questions: 20, temps_ms: 1_000 });
+    expect(lireRecords(localStorage).size).toBe(0);
+    expect(blocClassement).not.toHaveBeenCalled();
+    expect(p.zone.querySelector('#quiz-rejouer')).toBeNull();
+    expect(p.zone.querySelector('.defier')).toBeNull();
+    // La partie suivante redevient une partie comme les autres, qu'on peut lancer en défi.
+    p.v.lancer('moyen');
+    p.repondre(true, 1_000);
+    p.el('#quiz-abandonner').click();
+    expect(lireRecords(localStorage).size).toBeGreaterThan(0);
+    expect(p.zone.querySelector('.defier')).not.toBeNull();
   });
 });

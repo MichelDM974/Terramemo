@@ -40,15 +40,17 @@
 // répondue et l'écart (« Nigeria → 150 millions d'habitants, 1,6 fois trop peu »).
 import { DELAI_CHRONO_MS, type ScoreEpreuve } from '../epreuve/bareme';
 import { enregistrerPartie, idEpreuve, PartieChrono, PartieSansFaute, type ModeEpreuve, type QuestionJouee } from '../epreuve/chrono';
+import { ordonner, tirerGraine, type PartieDefi } from '../epreuve/graine';
 import type { ChargerImage } from '../map/drapeaux';
 import { estDomaine } from '../srs/fiches';
 import { profilModifie } from '../sync/pont';
 import type { Terrain } from '../terrains';
 import { adresse, estEpreuve, niveauDe, type Lancement } from './arbre';
-import { melanger, type Serie } from './cibles';
+import type { Serie } from './cibles';
 import { blocClassement, publierPartie } from './classement';
 import { creerJauge } from './jauge';
 import { anneauSiPetite, attendreEnonces, cadrerVilles, creer, croix, etiqueterFaute, ficheDe, idsSerie, ligneFiche, optionsNoter, pastillesPour, pointTouche, poserEnonce, RAYON_TOUCHE_PX, rendreFocusLigne, texteAdmis, texteBilanFaux, texteFauxEpreuve, type ContexteVue, type Vue } from './commun';
+import { boutonDefier } from './defier';
 import { nomEpreuve } from './general';
 import { fmtJustes, fmtTemps, nomMode, scoreCourt, scoreEntier, scoreLong } from './scores';
 import { creerSuite } from './suite';
@@ -104,8 +106,8 @@ function stockage(): Storage | null {
 }
 
 export interface VueChrono extends Vue {
-  /** Une partie de cette épreuve sur cette série (choisie dans Jouer), son terrain chargé et ses cibles. */
-  lancer(l: Lancement, s: Serie, t: Terrain, ids: string[]): void;
+  /** Une partie de cette épreuve sur cette série (choisie dans Jouer), son terrain chargé et ses cibles ; `defi` : celle d'un défi reçu. */
+  lancer(l: Lancement, s: Serie, t: Terrain, ids: string[], defi?: PartieDefi): void;
 }
 
 export interface OptionsChrono {
@@ -157,6 +159,9 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
   /** Change à chaque départ ou sortie : un chargement d'île (ou ses deux images) arrivé après ne lance rien. */
   let jeton = 0;
   let partie: PartieChrono | null = null;
+  /** La graine de la partie (graine.ts), et le défi qu'elle relève (null : une partie comme les autres). */
+  let graine = 0;
+  let defi: PartieDefi | null = null;
   /** Les Voisins : la question à plusieurs touchers en cours ; null pour les autres sujets. */
   let qv: QuestionCarte | null = null;
   /** Les grandeurs : la question au curseur en cours ; null pour les autres sujets. */
@@ -258,9 +263,11 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
     ctx.terrains.montrer('monde');
   }
 
-  /** Une partie neuve de l'épreuve sur cette série (un nouveau tirage). */
-  function demarrer(s: Serie, terrain: Terrain, ids: string[]): void {
+  /** Une partie neuve de l'épreuve sur cette série (un nouveau tirage, ou celui du défi). */
+  function demarrer(s: Serie, terrain: Terrain, ids: string[], d: PartieDefi | null = null): void {
     arreter();
+    defi = d;
+    graine = d?.graine ?? tirerGraine();
     const j = jeton;
     serie = s;
     t = terrain;
@@ -284,7 +291,7 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
       cadrerVilles(t, r.sujet, ids, barre);
     };
     const lancer = () => {
-      const cibles = melanger(ids);
+      const cibles = ordonner(ids, graine);
       /** Le dernier progrès du chargement (« Chargement des drapeaux… 3 / 14 »), dit dès que la barre le montre. */
       let dit = '';
       // Les images de toute la partie (les drapeaux), demandées d'un coup dans l'ordre de ses questions et attendues
@@ -334,6 +341,7 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
     t.carte.effacerMarques();
     const id = partie?.courante;
     if (!partie || partie.finie || !id) return finir();
+    if (!partie.jouees.length) defi?.noter(scoreDe(partie));
     // Une épreuve des mers : sans les pastilles des micro-États (décision du 16/11).
     pastillesPour(ctx, rs.sujet);
     qv = rs.sujet === 'voisins' ? voisinsCharges()!.question(t, id, rs) : null;
@@ -387,7 +395,14 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
     );
   }
 
+  /** Le score de la partie ; celui d'un défi, qui compte même abandonné, se lit toujours sur toutes ses questions. */
+  function scoreDe(p: PartieChrono): ScoreEpreuve {
+    const s = p.score();
+    return defi && mode === 'chrono' ? { ...s, questions: p.cibles.length } : s;
+  }
+
   function apres(q: QuestionJouee): void {
+    if (partie) defi?.noter(scoreDe(partie));
     ouverte = false;
     clearTimeout(minuterie);
     jauge.figer();
@@ -450,19 +465,17 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
 
   function finir(): void {
     arreterMinuteries();
+    // La question à l'écran : en rétroaction, la partie est déjà à la suivante.
+    const posee = partie ? Math.max(1, partie.jouees.length + (ouverte ? 1 : 0)) : 0;
     ouverte = false;
     barre.hidden = true;
     t.carte.effacerMarques();
     pastillesPour(ctx, null);
     if (!partie || !serie) return arreter();
     const r = rs;
-    const score = partie.score();
+    const score = scoreDe(partie);
     // L'épreuve du sujet lancé (étude J2 § 3.2) : pays et communes gardent leur id.
     const epreuve = idEpreuve(serie.id, mode, lancement && estDomaine(lancement.sujet) ? lancement.sujet : 'pays');
-    const bp = enregistrerPartie(stockage(), epreuve, score, maintenant());
-    // Un record nouveau va au profil du compte (J1b, § 5.4 ; rien pour un invité).
-    if (bp.toujours.nouveau || bp.semaine.nouveau) profilModifie('records');
-    const b = bp.toujours;
     const manquees = partie.jouees.filter((q) => !q.juste);
     const ligne = (q: QuestionJouee) =>
       q.temps_ms == null
@@ -478,6 +491,34 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
     const terrain = t.nom;
     const ouvrir = ficheDe(r.sujet, ctx.ouvrirFiche);
     const versCarte = o.versCarte;
+    const d = defi;
+    const { cibles, finie } = partie;
+    /** Une partie comme les autres : son record, « Rejouer », le défi à lancer, son classement. */
+    const suiteNormale = (): HTMLElement[] => {
+      const bp = enregistrerPartie(stockage(), epreuve, score, maintenant());
+      // Un record nouveau va au profil du compte (J1b, § 5.4 ; rien pour un invité).
+      if (bp.toujours.nouveau || bp.semaine.nouveau) profilModifie('records');
+      const b = bp.toujours;
+      return [
+        creer(
+          'p',
+          { class: b.nouveau ? 'chrono-record nouveau' : 'chrono-record' },
+          b.nouveau
+            ? b.ancien
+              ? remplir(T.nouveau_record_bat, { score: scoreLong(epreuve, b.ancien) })
+              : T.premier_record
+            : remplir(T.record_a_battre, { score: scoreLong(epreuve, b.record) }),
+        ),
+        creer(
+          'div',
+          { class: 'essai-actions' },
+          creer('button', { type: 'button', id: 'chrono-rejouer' }, T.rejouer),
+          creer('button', { type: 'button', class: 'secondary', id: 'chrono-autre' }, T.autre_serie),
+        ),
+        boutonDefier({ epreuve, graine, questions: cibles, score }),
+        blocClassement(epreuve, T.classement_titre, (pseudo) => publierPartie(pseudo, epreuve, bp)),
+      ];
+    };
     bilan.replaceChildren(
       // « × » : le bilan fermé pour de bon (comme « Autre série »), puis la carte.
       ...(versCarte
@@ -492,22 +533,8 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
       creer('h2', {}, remplir(T.bilan_titre, { mode: nomMode(mode), serie: nomEpreuve(epreuve) })),
       creer('p', { class: 'chrono-score' }, ligneScore),
       creer('p', { class: 'hint' }, detail),
-      creer(
-        'p',
-        { class: b.nouveau ? 'chrono-record nouveau' : 'chrono-record' },
-        b.nouveau
-          ? b.ancien
-            ? remplir(T.nouveau_record_bat, { score: scoreLong(epreuve, b.ancien) })
-            : T.premier_record
-          : remplir(T.record_a_battre, { score: scoreLong(epreuve, b.record) }),
-      ),
-      creer(
-        'div',
-        { class: 'essai-actions' },
-        creer('button', { type: 'button', id: 'chrono-rejouer' }, T.rejouer),
-        creer('button', { type: 'button', class: 'secondary', id: 'chrono-autre' }, T.autre_serie),
-      ),
-      blocClassement(epreuve, T.classement_titre, (pseudo) => publierPartie(pseudo, epreuve, bp)),
+      ...(d && !finie ? [creer('p', { class: 'hint' }, remplir(textes.quiz.abandonne, { n: posee }))] : []),
+      ...(d ? [d.bilan(score)] : suiteNormale()),
       ...(manquees.length
         ? [creer('ul', { class: 'essai-rates' }, ...manquees.map((q) => ligneFiche(q.id, r.lieu(q.id), ligne(q), ouvrir && (() => ouvrir(terrain, q.id)))))]
         : []),
@@ -526,20 +553,22 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
   // La dernière réponse donnée (pause de sa rétroaction) : il n'y a plus rien
   // à abandonner, la partie va au bilan comme à la fin de la pause. Sinon,
   // retour aux exercices de la série dans Jouer, qui dit l'abandon.
+  // Un défi compte dès sa première question : son abandon va au bilan, le score acquis.
   abandonner.addEventListener('click', () => {
-    if (partie?.finie) return finir();
+    if (partie && (partie.finie || defi)) return finir();
     arreter();
+    if (defi) return defi.revenir();
     o.versJouer(exercices(), T.abandon);
   });
   reessayer.addEventListener('click', () => reprendreChargement?.());
 
   return {
-    lancer(l, s, terrain, ids) {
+    lancer(l, s, terrain, ids, d) {
       lancement = l;
       mode = estEpreuve(l.mode) ? l.mode : 'chrono';
       messageRetour = '';
       bilanAuRetour = false;
-      demarrer(s, terrain, ids);
+      demarrer(s, terrain, ids, d);
     },
     // Sans bilan à remontrer : la partie quittée est abandonnée, Jouer le dit
     // aux exercices de sa série ; atteinte sans partie, Jouer tout court.
@@ -562,7 +591,7 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
     desactiver() {
       // La dernière réponse donnée (pause de sa rétroaction) : la partie est
       // finie, elle va au bilan (record, publication) comme sans la sortie.
-      if (partie?.finie) finir();
+      if (partie && (partie.finie || defi)) finir();
       bilanAuRetour = !bilan.hidden;
       // Le temps ne se met pas en pause : une partie quittée est abandonnée (de même pendant le chargement de ses images).
       const enCours = partie !== null || enChargement;

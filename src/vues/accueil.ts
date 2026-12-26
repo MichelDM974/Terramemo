@@ -142,6 +142,8 @@ export interface OptionsAccueil {
   sansCompte?(): Promise<void>;
   /** Les vues d'une partie (et de son bilan) : une session perdue y attend la fin de la partie (finDePartie) ou la vue suivante. */
   parties?: readonly string[];
+  /** Ce que l'adresse retenue attend, dit au premier affichage (« Michel te défie : … », #9) ; null : rien à dire. */
+  annonce?(): Promise<string | null> | null;
   /** La navigation rend l'adresse affichée (nav.router) : le panneau ouvert ou fermé. */
   rendre(): void;
   /** L'état du compte connu de la page (src/sync/pont.ts) : un compte connecté ne revoit pas le panneau. */
@@ -254,6 +256,17 @@ export function creerAccueil(o: OptionsAccueil): Accueil {
     const perdue = mode === 'perdue';
     const accroche = creer('p', { class: 'accueil-accroche', id: 'accueil-accroche' }, perdue ? textes.compte.perdue_aucune : T.accroche);
 
+    const annonce = creer('p', { class: 'accueil-annonce', id: 'accueil-annonce', role: 'status' });
+    annonce.hidden = true;
+    if (!perdue)
+      void o.annonce?.()?.then(
+        (texte) => {
+          annonce.textContent = texte ?? '';
+          annonce.hidden = !texte;
+        },
+        (e: unknown) => console.warn('Écran de connexion : défi non lu', e),
+      );
+
     // Les comptes : « Chargement… », puis leurs écrans ; s'ils ne viennent pas, un avis et « Réessayer ».
     const avis = creer('p', { class: 'hint', id: 'accueil-comptes-avis', 'aria-live': 'polite' }, T.chargement);
     const reessayer = creer('button', { type: 'button', class: 'secondary', id: 'accueil-comptes-reessayer' }, T.reessayer);
@@ -270,7 +283,7 @@ export function creerAccueil(o: OptionsAccueil): Accueil {
 
     const lien = creer('a', { href: '#confidentialite', id: 'accueil-confidentialite' }, textes.confidentialite.lien);
     const pied = creer('p', { class: 'accueil-liens', id: 'accueil-pied' }, lien);
-    const panneau = creer('div', { class: 'panel accueil-panneau' }, titre, accroche, choix, pied);
+    const panneau = creer('div', { class: 'panel accueil-panneau' }, titre, annonce, accroche, choix, pied);
     const s = creer('section', { class: 'accueil ecrans-compte', id: 'accueil', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'accueil-titre', 'aria-describedby': 'accueil-accroche' }, panneau);
 
     invite.addEventListener('click', () => {

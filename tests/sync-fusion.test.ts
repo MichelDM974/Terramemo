@@ -403,6 +403,8 @@ describe('effacement au démarrage, clés du joueur', () => {
       ...source('vues/classement.ts').matchAll(/const CLE_ATTENTE = '([^']+)'/g),
       ...source('vues/general.ts').matchAll(/const CLE_VUES = '([^']+)'/g),
       ...source('vues/accueil.ts').matchAll(/const CLE_ACCUEIL = '([^']+)'/g),
+      ...source('epreuve/defi.ts').matchAll(/const CLE_DEFIS = '([^']+)'/g),
+      ...source('vues/defi.ts').matchAll(/const CLE_NOM = '([^']+)'/g),
     ].map((x) => x[1]);
     expect([...cles].sort()).toEqual([...CLES_DU_JOUEUR].sort());
     const st = new Stockage();
