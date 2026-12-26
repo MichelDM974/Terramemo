@@ -45,7 +45,7 @@ def question(p, barre, n):
     """La question `n` ouverte (son compte affiché, la rétroaction vide)."""
     def lue():
         q = p.js(QUESTION % json.dumps(barre))
-        return q if q and q["ouverte"] and q["cible"] and q["compte"].startswith(f"{n} / ") else None
+        return q if q and q["ouverte"] and q.get("cible") and q["compte"].startswith(f"{n} / ") else None
     return jusqua(p, lue, f"question {n}")
 
 
