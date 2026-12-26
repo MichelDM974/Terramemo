@@ -782,7 +782,7 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
     const base = getDatabaseWithUrl(URL_BASE, app);
     const existant = 'presente';
     await auth.createUser({ uid: existant, email: 'presente@x.fr', password: 'motdepasse' });
-    const noeuds = ['noms', 'presence', 'amis', 'demandes', 'envoyees', 'blocages', 'bilans'];
+    const noeuds = ['noms', 'presence', 'amis', 'demandes', 'envoyees', 'blocages', 'bilans', 'invitations', 'invitees', 'reglages'];
     for (const n of noeuds) await base.ref(n).remove();
     await base.ref().update({
       [`noms/${existant}`]: 'Presente',
@@ -791,6 +791,9 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
       [`amis/${existant}/plusla`]: 1,
       [`amis/plusla/${existant}`]: 1,
       [`blocages/${existant}/plusla`]: 'Parti',
+      [`invitees/${existant}/plusla`]: { salle: 'ABCDEFGH', nom: 'Parti', le: 1 },
+      [`invitations/plusla/${existant}`]: { salle: 'ABCDEFGH', nom: 'Presente', le: 1 },
+      'reglages/plusla/amis_seulement': true,
       'demandes/plusla/plusla2': 1,
       [`bilans/${existant}/plusla`]: { a: 1, b: 0, fin: 1, salle: 'ABCDEFGH' },
     });
@@ -800,7 +803,7 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
     const fait = await lancer(['amis', '--appliquer', '--attendu', blanc.taches[0]!.empreinte!]);
     expect(fait.code, fait.stderr).toBe(0);
     const reste = await Promise.all(noeuds.map(async (n) => (await base.ref(n).get()).val() as unknown));
-    expect(reste).toEqual([{ [existant]: 'Presente' }, null, null, null, null, null, null]);
+    expect(reste).toEqual([{ [existant]: 'Presente' }, null, null, null, null, null, null, null, null, null]);
     expect((JSON.parse((await lancer(['amis', '--json'])).stdout) as Rendu).taches[0]!.actions).toEqual([]);
   }, 60_000);
 
@@ -808,14 +811,17 @@ describe.skipIf(!hoteAuth || !hoteFs)('outil du propriétaire (émulateurs Auth 
     const base = getDatabaseWithUrl(URL_BASE, app);
     const salle = (cree: number) => ({ v: 1, cree, hote: 'a', etat: 'salon', choix: { sujet: 'tout', zone: 'tous', difficulte: 'facile', n: 10 }, joueurs: { a: { nom: 'Ana', arrive: cree, la: false } } });
     await base.ref('salles').set({ VIEVXABC: salle(T - 2 * JOUR), RECENTEA: salle(T - HEURE) });
+    await base.ref('invitations/b').set({ a: { salle: 'VIEVXABC', nom: 'Ana', le: T - 2 * JOUR }, c: { salle: 'RECENTEA', nom: 'Cleo', le: T - HEURE } });
     const blanc = JSON.parse((await lancer(['salles', '--json'])).stdout) as Rendu;
-    expect(blanc.taches[0]!.actions).toMatchObject([{ type: 'salle', chemin: 'salles/VIEVXABC' }]);
+    expect(blanc.taches[0]!.actions).toMatchObject([{ type: 'salle', chemin: 'salles/VIEVXABC' }, { type: 'salle', chemin: 'invitations/b/a' }]);
     expect(Object.keys((await base.ref('salles').get()).val() as object).sort()).toEqual(['RECENTEA', 'VIEVXABC']);
     const fait = await lancer(['salles', '--appliquer', '--attendu', blanc.taches[0]!.empreinte!]);
     expect(fait.code, fait.stderr).toBe(0);
     expect(Object.keys((await base.ref('salles').get()).val() as object)).toEqual(['RECENTEA']);
+    expect(Object.keys((await base.ref('invitations/b').get()).val() as object)).toEqual(['c']);
     const encore = JSON.parse((await lancer(['salles', '--json'])).stdout) as Rendu;
     expect(encore.taches[0]!.actions).toEqual([]);
     await base.ref('salles').remove();
+    await base.ref('invitations').remove();
   }, 30_000);
 });

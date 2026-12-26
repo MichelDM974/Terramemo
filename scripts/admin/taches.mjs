@@ -166,7 +166,7 @@ async function lireDocs(db, chemins) {
  *   pre}`) ;
  * - `{type: 'salle', chemin}` : effacer cette salle de Realtime Database ;
  * - `{type: 'amis', uid, chemins}` : effacer ensemble ces chemins de Realtime
- *   Database (amis, demandes, blocages, bilans, nom et présence d'un compte parti).
+ *   Database (amis, demandes, blocages, bilans, invitations, nom, présence et réglage d'un compte parti).
  */
 export function decrire(a) {
   switch (a.type) {
@@ -193,7 +193,7 @@ export function decrire(a) {
     case 'amis':
       return `effacer des amis ce qui reste du compte ${a.uid} (${a.detail} : ${a.chemins.join(', ')})`;
     case 'salle':
-      return `effacer la salle ${a.chemin} (${a.detail})`;
+      return `effacer ${a.chemin.startsWith('salles/') ? 'la salle' : "l'invitation"} ${a.chemin} (${a.detail})`;
     default:
       throw new Error(`action inconnue : ${a.type}`);
   }
@@ -309,7 +309,9 @@ function dansDelai(p) {
  * Parties en direct (#9) créées il y a plus d'un jour : effacées, avec les
  * noms et les réponses qu'elles portent (la politique promet 30 jours au
  * plus). Une partie dure quelques minutes ; les règles laissent d'ailleurs
- * quiconque a le code effacer une salle de cet âge.
+ * quiconque a le code effacer une salle de cet âge. De même les invitations
+ * (lot 5), reçues et envoyées : elles valent 10 minutes, et ne restent que si
+ * l'appli s'est fermée sans quitter la salle.
  */
 export async function salles({ salles: base, maintenant }) {
   const rtdb = await base();
@@ -320,7 +322,13 @@ export async function salles({ salles: base, maintenant }) {
     const n = s.child('joueurs').numChildren();
     actions.push({ type: 'salle', chemin: `salles/${s.key}`, detail: `du ${iso(new Date(s.child('cree').val()))}, ${des(n, 'joueur')}` });
   });
-  return { actions, notes: [`${des(actions.length, 'salle')} de plus d'un jour.`] };
+  const nb = actions.length;
+  for (const n of ['invitations', 'invitees']) {
+    for (const [x, l] of Object.entries((await dansDelai(rtdb.ref(n).once('value'))).val() ?? {})) {
+      for (const [y, i] of Object.entries(l)) if (i.le < maintenant.getTime() - JOUR_MS) actions.push({ type: 'salle', chemin: `${n}/${x}/${y}`, detail: `du ${iso(new Date(i.le))}` });
+    }
+  }
+  return { actions, notes: [`${des(nb, 'salle')} et ${des(actions.length - nb, 'invitation')} de plus d'un jour.`] };
 }
 
 /**
@@ -750,16 +758,16 @@ export async function pseudos({ auth, db }) {
 }
 
 /** Les nœuds des amis (#9, database.rules.json) à une personne par ligne, puis ceux à deux. */
-const AMIS_UN = ['noms', 'presence'];
-const AMIS_DEUX = ['amis', 'demandes', 'envoyees', 'blocages', 'bilans'];
+const AMIS_UN = ['noms', 'presence', 'reglages'];
+const AMIS_DEUX = ['amis', 'demandes', 'envoyees', 'blocages', 'bilans', 'invitations', 'invitees'];
 
 /**
  * Amis (#9, lot 4) : ce que laisse dans Realtime Database un compte absent
  * d'Auth, supprimé (pierre tombale : une appli d'avant les amis ne les
  * effaçait pas) ou bloqué sans profil (`abus`). L'appli efface tout à la
  * suppression, sauf ce que ce compte ne peut pas voir : chez les autres, son
- * pseudo parmi les bloqués, ou dans une demande qu'il avait refusée. Les
- * cinq listes sont lues en entier ; un compte bien là n'est jamais touché.
+ * pseudo parmi les bloqués, ou dans une demande ou une invitation qu'il avait
+ * refusée. Les listes sont lues en entier ; un compte bien là n'est jamais touché.
  */
 export async function amis({ auth, db, salles: base }) {
   const rtdb = await base();

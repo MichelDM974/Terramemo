@@ -31,8 +31,8 @@ Commandes :
   effectifs             joueurs classés de chaque épreuve (toujours et la semaine en cours) recomptés, et
                         effectifs/{période} réécrit s'il s'en écarte (places retirées, appli d'avant le compteur) ;
                         après demandes appliquée
-  salles                parties en direct de plus d'un jour, laissées par une appli fermée sans quitter : effacées
-  amis                  amis, demandes, blocages, bilans, nom et présence laissés par un compte parti : effacés
+  salles                parties en direct et invitations de plus d'un jour, laissées par une appli fermée sans quitter : effacées
+  amis                  amis, demandes, blocages, bilans, invitations, nom, présence et réglage laissés par un compte parti : effacés
   tournee [--trimestrielle]
                         à blanc seulement : demandes, tombes, orphelins, reperes, effectifs, salles, amis, relevé (et
                         inactifs si --trimestrielle)
