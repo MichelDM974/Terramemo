@@ -4194,7 +4194,11 @@ def position_mer(p, ident, barre="#barre-essai", sans_pays=False):
     """Où toucher la zone marine `ident` pour qu'elle soit notée juste, dans
     la partie visible de la carte (au-dessus de la barre) : son point
     d'étiquette (ecran) si noter() l'y dit juste, sinon le premier point
-    d'une grille de 12 px où il l'est ; None sinon. La couche marine doit
+    d'une grille de 12 px où il l'est, dans son tracé d'abord, « au plus près »
+    (le halo de 12 px, dont la rétroaction ne dit pas « dans … ») à défaut ;
+    None sinon. Seule la place de la barre est exclue, pas toute la largeur :
+    en PC elle n'en couvre que 560 px, et l'océan Austral, tout en bas, se
+    touche à côté d'elle (26/12/2026). La couche marine doit
     être posée (une partie ou une séance de mers : noter lève avant).
     sans_pays : à l'accueil, où un pays l'emporte sur la mer, aussi aucun
     pays au point (pick n'y rend rien, ou la mer elle-même) : le point
@@ -4203,23 +4207,31 @@ def position_mer(p, ident, barre="#barre-essai", sans_pays=False):
     return p.js(f"""(() => {{
       const c = window.terramemo.carte, r = c.rect();
       const b = document.querySelector({json.dumps(barre)});
-      const bas = b && !b.hidden ? b.getBoundingClientRect().top : r.y + r.hauteur;
-      const dans = q => q && q.x >= r.x && q.x <= r.x + r.largeur && q.y >= r.y && q.y <= bas;
-      const juste = q => {{ try {{ return c.noter("{ident}", q.x, q.y).juste && {libre}; }} catch (e) {{ return false; }} }};
+      const bas = r.y + r.hauteur, rb = b && !b.hidden ? b.getBoundingClientRect() : null;
+      const sousBarre = q => rb && q.y > rb.top - 6 && q.x > rb.left - 6 && q.x < rb.right + 6;
+      const surCarte = q => {{ const e = document.elementFromPoint(q.x, q.y); return !!e && !e.closest('button, .carte-barre, header'); }};
+      const dans = q => q && q.x >= r.x && q.x <= r.x + r.largeur && q.y >= r.y && q.y <= bas && !sousBarre(q) && surCarte(q);
+      const note = q => {{ try {{ const n = c.noter("{ident}", q.x, q.y); return n.juste && {libre} ? n.via : null; }} catch (e) {{ return null; }} }};
       const q = c.ecran("{ident}");
-      if (dans(q) && juste(q)) return q;
+      if (dans(q) && note(q) === 'trace') return {{x: q.x, y: q.y, via: 'trace'}};
+      let proche = dans(q) && note(q) ? {{x: q.x, y: q.y, via: note(q)}} : null;
       for (let y = r.y + 6; y < bas; y += 12)
-        for (let x = r.x + 6; x < r.x + r.largeur; x += 12)
-          if (juste({{x, y}})) return {{x, y}};
-      return null; }})()""")
+        for (let x = r.x + 6; x < r.x + r.largeur; x += 12) {{
+          if (!dans({{x, y}})) continue;
+          const v = note({{x, y}});
+          if (!v || (v !== 'trace' && proche)) continue;
+          if (v === 'trace') return {{x, y, via: v}};
+          proche = {{x, y, via: v}};
+        }}
+      return proche; }})()""")
 
 
 def toucher_mer(p, ident, barre="#barre-essai"):
     """Touche la zone marine `ident` là où elle est juste ; la carte cadrée
-    sur elle d'abord (zoomerSur : son emprise) si elle n'est pas à l'écran."""
+    sur elle d'abord (zoomerSur : son emprise) si son tracé n'est pas à l'écran."""
     p.pause(PAUSE_AVANT_TOUCHER_MS)
     pt = position_mer(p, ident, barre)
-    if not pt:
+    if not pt or pt["via"] == "proche":
         p.js(f'window.terramemo.carte.zoomerSur("{ident}")')
         attendre_fin_vol(p)
         pt = position_mer(p, ident, barre)
