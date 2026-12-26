@@ -5660,8 +5660,11 @@ def attendre_fiche(p, condition, quoi, delai_s=8):
 def toucher_element(p, selecteur):
     """Un toucher (ou un clic hors tactile) au centre de l'élément, après la pause de règle. La position est
     lue après la pause : lue avant, elle pouvait dater d'une animation en cours (la fiche qui monte), et le
-    doigt tombait à côté (le voisin France de l'Espagne, sur l'A37, le 16/11)."""
+    doigt tombait à côté (le voisin France de l'Espagne, sur l'A37, le 16/11). Hors de l'écran (les voisins, sous
+    les photos de la fiche, à 1280 × 800), il est amené d'abord, comme un joueur défile."""
     p.pause(PAUSE_AVANT_TOUCHER_MS)
+    if p.js(f"(() => {{ const e = document.querySelector({json.dumps(selecteur)}); if (!e) return false; const r = e.getBoundingClientRect(), y = r.y + r.height / 2; if (y >= 0 && y <= innerHeight) return false; e.scrollIntoView({{ block: 'center', behavior: 'instant' }}); return true; }})()"):
+        p.pause(200)
     r = p.js(f"(() => {{ const e = document.querySelector({json.dumps(selecteur)}); if (!e) return null; const r = e.getBoundingClientRect(); return {{x: r.x + r.width / 2, y: r.y + r.height / 2}}; }})()")
     if not r:
         raise RuntimeError(f"rien à toucher : {selecteur}")
