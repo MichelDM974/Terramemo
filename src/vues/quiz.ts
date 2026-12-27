@@ -39,7 +39,7 @@ import { capitalesChargees } from '../map/capitales';
 import { attendreImages, drapeauxCharges, type ChargerImage } from '../map/drapeaux';
 import { nomsMersCharges } from '../map/mers';
 import { chargerDonneesQuiz, donneesQuizChargees } from '../quiz/donnees';
-import { generateurs, type DonneesGenerateurs } from '../quiz/generateurs';
+import { duQuizGeneral, generateurs, type DonneesGenerateurs } from '../quiz/generateurs';
 import { graine as hasardDe } from '../quiz/hasard';
 import { tirerPartie } from '../quiz/tirage';
 import type { Difficulte, Generateur, Question } from '../quiz/types';
@@ -143,12 +143,12 @@ export function avisInterrompue(p: PartieInterrompue): string {
  * Ce que le quiz doit charger avant sa partie (étude J2 § 9.3, « Préparation ») :
  * sa notoriété et ses paires de drapeaux proches (quiz/donnees.ts), les
  * capitales, le manifeste des drapeaux (sans les images : la vue les attend
- * au départ), le morceau des silhouettes quand elles sont visibles
- * (src/visibles.ts), les villes et la couche marine, posées sur la carte du monde ; null si tout
- * est déjà là. Jouer l'appelle (statut, échec hors ligne : jouer.ts).
+ * au départ), les villes et la couche marine, posées sur la carte du monde ; `avecSilhouettes` (la
+ * partie en direct, qui peut les poser) : leur morceau aussi, quand elles sont visibles (src/visibles.ts) ;
+ * null si tout est déjà là. Jouer l'appelle (statut, échec hors ligne : jouer.ts).
  */
-export function preparerQuiz(ctx: Pick<ContexteVue, 'carte' | 'donnees'>): Promise<unknown> | null {
-  const sujets = ['capitales', 'drapeaux', ...(SILHOUETTES_VISIBLES ? (['silhouettes'] as const) : []), ...(VILLES_VISIBLES ? (['villes'] as const) : []), 'mers'] as const;
+export function preparerQuiz(ctx: Pick<ContexteVue, 'carte' | 'donnees'>, avecSilhouettes = false): Promise<unknown> | null {
+  const sujets = ['capitales', 'drapeaux', ...(avecSilhouettes && SILHOUETTES_VISIBLES ? (['silhouettes'] as const) : []), ...(VILLES_VISIBLES ? (['villes'] as const) : []), 'mers'] as const;
   const attentes = [donneesQuizChargees() ? null : chargerDonneesQuiz(), ...sujets.map((s) => chargementSujet(s, ctx))].filter(
     (p): p is Promise<unknown> => p !== null,
   );
@@ -188,7 +188,7 @@ export interface OptionsQuiz {
   maintenant?: () => number;
   /** Ce qui charge et décode les images d'une partie avant son départ (défaut : drapeaux.ts ; les tests : des images factices). */
   chargerImage?: ChargerImage;
-  /** Le tirage d'une partie (défaut : tirerPartie sur generateursQuiz ; les tests : des questions fixées). */
+  /** Le tirage d'une partie (défaut : tirerPartie sur duQuizGeneral ; les tests : des questions fixées). */
   tirer?: (d: Difficulte, hasard: () => number) => Question[];
   /** Dire au joueur qu'une partie laissée en cours a compté au démarrage (l'accueil : VueExplorer.avis). */
   avis?: (texte: string) => void;
@@ -221,7 +221,7 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
   // Une partie laissée en cours par la page d'avant compte d'abord (D55 a), et l'accueil le dit (o.avis).
   const interrompue = reprendrePartieInterrompue(stockage(), maintenant());
   if (interrompue) o.avis?.(avisInterrompue(interrompue));
-  const tirer = o.tirer ?? ((d: Difficulte, hasard: () => number) => tirerPartie(generateursQuiz(ctx), d, hasard));
+  const tirer = o.tirer ?? ((d: Difficulte, hasard: () => number) => tirerPartie(duQuizGeneral(generateursQuiz(ctx)), d, hasard));
   let difficulte: Difficulte = 'facile';
   let partie: PartieQuiz | null = null;
   /** La graine de la partie (graine.ts), et le défi qu'elle relève (null : une partie comme les autres). */

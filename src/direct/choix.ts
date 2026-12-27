@@ -4,13 +4,14 @@
 // lisent, ils ne refont pas le tirage. Deux versions de l'appli n'ont donc pas
 // à tirer pareil ; il suffit que chacune connaisse les lieux posés, ce que
 // lireQuestions vérifie avant de jouer.
+import { duQuizGeneral } from '../quiz/generateurs';
 import { tirerDirect } from '../quiz/tirage';
 import { DIFFICULTES, type Difficulte, type Generateur, type Question, type SujetQuiz } from '../quiz/types';
 import { SERIE_TOUS } from '../vues/cibles';
 
 export const TOUS_SUJETS = 'tout';
 export const NOMBRES = [10, 20] as const;
-/** Les sujets qu'un direct peut poser : ceux du quiz, dans l'ordre de Jouer. */
+/** Les sujets qu'un direct peut poser, dans l'ordre de Jouer : ceux du quiz général, et les silhouettes si l'hôte les choisit. */
 export const SUJETS_DIRECT: readonly SujetQuiz[] = ['pays', 'capitales', 'drapeaux', 'silhouettes', 'villes', 'mers'];
 
 export interface Choix {
@@ -38,7 +39,7 @@ export function lireChoix(x: unknown): Choix | null {
 
 /** Les générateurs réduits au choix ; `continentDe` rend le continent d'un pays ou d'une ville, undefined pour une mer. */
 export function generateursDuChoix(gens: readonly Generateur[], c: Choix, continentDe: (id: string) => string | undefined): Generateur[] {
-  const duSujet = gens.filter((g) => c.sujet === TOUS_SUJETS || g.sujet === c.sujet);
+  const duSujet = c.sujet === TOUS_SUJETS ? duQuizGeneral(gens) : gens.filter((g) => g.sujet === c.sujet);
   if (c.zone === SERIE_TOUS) return duSujet;
   return duSujet
     .filter((g) => aZones(g.sujet))

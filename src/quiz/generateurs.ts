@@ -419,3 +419,10 @@ export function generateurs(d: DonneesGenerateurs): Generateur[] {
     (g): g is Generateur => g !== null,
   );
 }
+
+/**
+ * Les générateurs du quiz général : sans les silhouettes (décision du 27/12/2026, « pas marrant » quand on ne les a
+ * pas choisies). Elles gardent leur générateur : une partie en direct peut les choisir seules, et lit celles d'un hôte
+ * resté sur une version d'avant.
+ */
+export const duQuizGeneral = (gens: readonly Generateur[]): Generateur[] => gens.filter((g) => g.sujet !== 'silhouettes');

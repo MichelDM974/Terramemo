@@ -57,9 +57,8 @@ l'oublier, jusqu'à tenir des mois.
   justes (« 190/195 · 97 % »), le temps départage ; chacune avec son
   record dans la série et ses classements ; le 🏆 les montre toutes.
   **Rejouer**, au bilan de chaque partie, relance la même d'une touche.
-- Le **Quiz général** : 20 questions tirées à parts égales dans tous les
-  sujets (pays, capitales, drapeaux, silhouettes, villes, océans et
-  mers), en quatre
+- Le **Quiz général** : 20 questions tirées à parts égales dans cinq
+  sujets (pays, capitales, drapeaux, villes, océans et mers), en quatre
   difficultés, de Facile (lieux très connus, 20 questions à 4 choix) à
   Expert (tous les lieux, voisins et sosies en leurres, 12 questions sur
   la carte, 6 et 10 s) ; le score est la part de justes (« 17/20 ·

@@ -15,6 +15,7 @@ import type { ScoreEpreuve } from '../epreuve/bareme';
 import { difficulteQuiz, estPseudoInvite, modeEpreuve, sujetEpreuve, type ModeEpreuve } from '../epreuve/chrono';
 import { classer, defiGarde, ecrireDefi, empreinte, garderDefi, lignesAEnvoyer, lireDefi, lireNom, NOM_MAX, placer, scoreDe, unir, type Defi, type LigneDefi } from '../epreuve/defi';
 import { ordonner, type PartieDefi } from '../epreuve/graine';
+import { duQuizGeneral } from '../quiz/generateurs';
 import { graine as hasardDe } from '../quiz/hasard';
 import { tirerPartie } from '../quiz/tirage';
 import type { Difficulte, Question } from '../quiz/types';
@@ -211,7 +212,7 @@ export function vueDefi(ctx: ContexteVue, o: OptionsDefi): Vue {
     if (difficulte) {
       await preparerQuiz(ctx);
       try {
-        return { questions: tirerPartie(generateursQuiz(ctx), difficulte, hasardDe(d.graine)), lancer: (p) => o.lancerQuiz(difficulte, p) };
+        return { questions: tirerPartie(duQuizGeneral(generateursQuiz(ctx)), difficulte, hasardDe(d.graine)), lancer: (p) => o.lancerQuiz(difficulte, p) };
       } catch {
         return null;
       }

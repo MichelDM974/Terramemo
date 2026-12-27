@@ -6,7 +6,7 @@ import { assemblerInfos, parenteMer } from '../src/map/mers';
 import type { Pays } from '../src/map/types';
 import { lireNotoriete, lireProches } from '../src/quiz/donnees';
 import { lireVilles } from '../src/map/villes';
-import { generateurs, RANGS_VILLES, type DonneesGenerateurs } from '../src/quiz/generateurs';
+import { duQuizGeneral, generateurs, RANGS_VILLES, type DonneesGenerateurs } from '../src/quiz/generateurs';
 import { graine } from '../src/quiz/hasard';
 import { REGLES } from '../src/quiz/regles';
 import { parts, tirerPartie } from '../src/quiz/tirage';
@@ -370,36 +370,32 @@ describe('générateur des villes', () => {
   });
 });
 
-// La fin du J4 (lot 5 ; étude § 7.4, D604 a) : les six sujets du quiz ensemble, silhouettes et villes comprises.
-describe('à six sujets', () => {
+// Le quiz général à cinq sujets (J4, étude § 7.4 ; les silhouettes, tirées aussi du 26 au 27/12/2026, en sont sorties).
+describe('le quiz général sur toutes les données', () => {
   const villes = lireVilles(lire('public/geo/villes.json'), lire('public/geo/villes.fr.json'));
-  const SIX = generateurs({ ...D, villes, silhouettes: prochesDe(lireSilhouettes(lire('public/geo/silhouettes.json'))) });
-  const SUJETS = ['pays', 'capitales', 'drapeaux', 'silhouettes', 'villes', 'mers'];
+  const TOUS = generateurs({ ...D, villes, silhouettes: prochesDe(lireSilhouettes(lire('public/geo/silhouettes.json'))) });
+  const CINQ = duQuizGeneral(TOUS);
+  const SUJETS = ['pays', 'capitales', 'drapeaux', 'villes', 'mers'];
 
-  it('silhouettes et villes ont chacune leur générateur, dans l’ordre de Jouer', () => {
-    expect(SIX.map((g) => g.sujet)).toEqual(SUJETS);
+  it('dans l’ordre de Jouer, sans les silhouettes, qui gardent leur générateur (partie en direct)', () => {
+    expect(TOUS.map((g) => g.sujet)).toEqual(['pays', 'capitales', 'drapeaux', 'silhouettes', 'villes', 'mers']);
+    expect(CINQ.map((g) => g.sujet)).toEqual(SUJETS);
   });
 
-  it('parts : 20 en tout, 3 ou 4 chacun, deux sujets seulement à 4, pas toujours les mêmes', () => {
-    for (const g of GRAINES) expect([...parts(6, graine(g))].sort()).toEqual([3, 3, 3, 3, 4, 4]);
-    const aQuatre = new Set(GRAINES.flatMap((g) => parts(6, graine(g)).flatMap((n, i) => (n === 4 ? [i] : []))));
-    expect(aQuatre.size).toBe(6);
-  });
-
-  it.each(DIFFICULTES)('%s : la partie suit ces parts, les formes de la difficulté, jamais deux fois la même entité ; même graine, même partie', (d) => {
+  it.each(DIFFICULTES)('%s : 4 questions par sujet, les formes de la difficulté, jamais deux fois la même entité ; même graine, même partie', (d) => {
     const formes = new Set<string>();
     for (const s of GRAINES) {
-      const p = tirerPartie(SIX, d, graine(s));
+      const p = tirerPartie(CINQ, d, graine(s));
       expect(p).toHaveLength(20);
-      expect(SUJETS.map((x) => p.filter((q) => q.sujet === x).length).sort()).toEqual([3, 3, 3, 3, 4, 4]);
+      expect(SUJETS.map((x) => p.filter((q) => q.sujet === x).length)).toEqual([4, 4, 4, 4, 4]);
       expect(p.filter((q) => q.forme === 'qcm')).toHaveLength(REGLES[d].qcm);
-      const vues = p.flatMap((q) => SIX.find((g) => g.sujet === q.sujet)!.entites(q.cible));
+      const vues = p.flatMap((q) => CINQ.find((g) => g.sujet === q.sujet)!.entites(q.cible));
       expect(new Set(vues).size).toBe(vues.length);
       for (const q of p) formes.add(`${q.sujet} ${q.forme}`);
     }
     // Aucun sujet n'a de forme réservée : chacun a toutes celles de la difficulté.
     const attendues = [...(REGLES[d].qcm > 0 ? ['qcm'] : []), ...(REGLES[d].qcm < 20 ? ['toucher'] : [])];
     expect(formes).toEqual(new Set(SUJETS.flatMap((x) => attendues.map((f) => `${x} ${f}`))));
-    expect(tirerPartie(SIX, d, graine(7))).toEqual(tirerPartie(SIX, d, graine(7)));
+    expect(tirerPartie(CINQ, d, graine(7))).toEqual(tirerPartie(CINQ, d, graine(7)));
   });
 });

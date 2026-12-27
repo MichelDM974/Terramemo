@@ -49,6 +49,7 @@ describe('tirage du direct', () => {
             expect(q.length, cas).toBeGreaterThanOrEqual(5);
             expect(q.length, cas).toBeLessThanOrEqual(n);
             if (zone === 'tous') expect(q.length, cas).toBe(n);
+            if (sujet === 'tout') expect(q.some((x) => x.sujet === 'silhouettes'), cas).toBe(false);
             if (sujet !== 'tout') expect(q.every((x) => x.sujet === sujet), cas).toBe(true);
             if (zone !== 'tous') expect(q.every((x) => continentDe(x.cible) === zone), cas).toBe(true);
             expect(new Set(q.map((x) => x.cible)).size, cas).toBe(q.length);

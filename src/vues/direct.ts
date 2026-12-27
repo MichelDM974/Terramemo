@@ -563,7 +563,7 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
 
   async function ouvrirSalle(code: string, nom: string): Promise<void> {
     const j = jeton;
-    const [s] = await dansDelai(Promise.all([reseau.charger(), preparerQuiz(ctx)]));
+    const [s] = await dansDelai(Promise.all([reseau.charger(), preparerQuiz(ctx, true)]));
     if (j !== jeton) return;
     let vue = false;
     const c = await dansDelai(
