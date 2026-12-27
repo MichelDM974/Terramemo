@@ -5468,7 +5468,8 @@ def ui_quiz(p, capturer, defauts, base, parametres=""):
 
     barre = "#barre-quiz"
     cible = f'document.querySelector("{barre} .essai-consigne").dataset.cible'
-    ouverte = f'(() => {{ const b = document.querySelector("{barre}"); const c = b && b.querySelector(".nommer-choix"); return !!b && !b.hidden && !!c && !c.disabled; }})()'
+    # offsetParent : pendant « Chargement des drapeaux… » (en ligne), la grille est cachée, ses boutons pas désactivés.
+    ouverte = f'(() => {{ const b = document.querySelector("{barre}"); const c = b && b.querySelector(".nommer-choix"); return !!b && !b.hidden && !!c && !c.disabled && c.offsetParent !== null; }})()'
     bilan_vu = '!document.getElementById("quiz-bilan").hidden'
 
     def attendre(expression, quoi, delai_s=20):
@@ -5502,8 +5503,8 @@ def ui_quiz(p, capturer, defauts, base, parametres=""):
     racine, branches = lire("data-racine"), lire("data-branche")
     tuile = texte(p, '#jouer-panneau [data-racine="quiz"]')
     dire(f"  Jouer : {racine} {branches}, tuile {tuile!r}")
-    if racine != ["quiz"] or branches != ["entrainement", "classe"] or "Quiz général" not in tuile:
-        defauts.append(f"Jouer : {racine} {branches} (Quiz général, Entraînement, Classé attendus), tuile {tuile!r}")
+    if racine != ["quiz", "direct"] or branches != ["entrainement", "classe"] or "Quiz général" not in tuile:
+        defauts.append(f"Jouer : {racine} {branches} (Quiz général, Partie en direct, Entraînement, Classé attendus), tuile {tuile!r}")
     if not p.js("document.querySelector('#jouer-panneau [data-racine=\"quiz\"]').classList.contains('jouer-large')"):
         defauts.append("Jouer : la tuile du quiz n'est pas pleine largeur (jouer-large)")
     if ressources_quiz(p):
