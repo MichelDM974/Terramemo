@@ -116,7 +116,9 @@ describe.skipIf(!hote)('amis (émulateur)', () => {
   it.concurrent('présence : en ligne tant que la connexion tient, hors ligne à la coupure ou à l’arrêt ; sans ami, aucune connexion', async () => {
     const { a, b } = await amis();
     const demandes: number[] = [];
-    const service = vi.fn(async () => ({ ...b.s, db: env.authenticatedContext(b.uid, COMPTE).database() as unknown as sdk.Database }));
+    // Pas de vi.fn ici : Vitest en efface les appels au départ de chaque test (clearMocks), et ceux-ci tournent ensemble.
+    let db: sdk.Database | undefined;
+    const service = async () => ({ ...b.s, db: (db = env.authenticatedContext(b.uid, COMPTE).database() as unknown as sdk.Database) });
     const suivi = creerSuivi({ relever: () => relever(b.acces), service, confirmer: async () => true, surInvitations: () => {}, surDemandes: (x) => demandes.push(x), visible: () => true });
     await suivi.suivre();
     await quand(() => a.etat().amis[0]!.enLigne);
@@ -124,13 +126,14 @@ describe.skipIf(!hote)('amis (émulateur)', () => {
     await quand(() => !a.etat().amis[0]!.enLigne);
     await suivi.suivre();
     await quand(() => a.etat().amis[0]!.enLigne);
-    sdk.goOffline((await service.mock.results.at(-1)!.value).db);
+    sdk.goOffline(db!);
     await quand(() => !a.etat().amis[0]!.enLigne);
     const seul = compte('Seul');
-    const jamais = vi.fn(async () => seul.s);
+    let appels = 0;
+    const jamais = async () => (appels++, seul.s);
     const s = creerSuivi({ relever: () => relever(seul.acces), service: jamais, confirmer: async () => true, surInvitations: () => {}, surDemandes: () => {}, visible: () => true });
     await s.suivre();
-    expect(jamais).not.toHaveBeenCalled();
+    expect(appels).toBe(0);
     await s.arreter();
   });
 
