@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { geoEqualEarth } from 'd3-geo';
 import { describe, expect, it } from 'vitest';
 import { indexLieux } from '../src/map/lieux';
-import { noter, noterPoint, SEUIL_VILLE_KM, type ContexteCarte } from '../src/map/pick';
+import { noter, noterPoint, SEUIL_VILLE_KM, SEUIL_VILLE_QUIZ_KM, type ContexteCarte } from '../src/map/pick';
 import { versEcran } from '../src/map/geo';
 import { chargerVilles, estIdVille, IDS_VILLES, lireVilles, oublierVilles, paysDeVille, villesChargees, VILLES_CONTINENT, villesVues } from '../src/map/villes';
 
@@ -60,10 +60,10 @@ describe('les villes jouables (D608, D622)', () => {
 
 describe('noterPoint (D610 : à 100 km au plus, et la plus proche du doigt)', () => {
   const contexte = (lon = 0): ContexteCarte => ({ proj: geoEqualEarth().rotate([-lon, 0]).scale(200).translate([400, 300]), t: { k: 8, x: -2800, y: -2100 }, entites: [], pastilles: [], villes });
-  const toucher = (ctx: ContexteCarte, cible: string, lon: number, lat: number) => {
+  const toucher = (ctx: ContexteCarte, cible: string, lon: number, lat: number, seuil?: number) => {
     const b = ctx.proj([lon, lat])!;
     const [x, y] = versEcran(ctx.t, b[0], b[1]);
-    return noterPoint(ctx, cible, x, y);
+    return noter(ctx, cible, x, y, seuil === undefined ? {} : { seuil_ville_km: seuil });
   };
   const LYON = villes.find((v) => v.nom === 'Lyon')!;
   /** Un degré de latitude : ≈ 111,2 km. */
@@ -77,6 +77,17 @@ describe('noterPoint (D610 : à 100 km au plus, et la plus proche du doigt)', ()
     const f = toucher(ctx, LYON.id, LYON.point[0], auNord(105));
     expect(f).toMatchObject({ juste: false, via: null, pick: null });
     expect(f.distance_km).toBeGreaterThan(SEUIL_VILLE_KM);
+  });
+
+  it('à 200 km au quiz difficile et expert : juste à 190 km, faux à 210 km ou si une autre ville est plus près', () => {
+    const ctx = contexte();
+    const brazza = villes.find((v) => v.nom === 'Brazzaville')!.point;
+    const au = (km: number, seuil?: number) => toucher(ctx, id('Brazzaville'), brazza[0], brazza[1] + km / 111.195, seuil);
+    expect(au(190, SEUIL_VILLE_QUIZ_KM)).toMatchObject({ juste: true, pick: { id: id('Brazzaville') } });
+    expect(au(210, SEUIL_VILLE_QUIZ_KM)).toMatchObject({ juste: false, pick: null });
+    expect(au(190).juste).toBe(false);
+    const paris = villes.find((v) => v.nom === 'Paris')!.point;
+    expect(toucher(ctx, id('Bruxelles'), paris[0], paris[1] + 0.9, SEUIL_VILLE_QUIZ_KM)).toMatchObject({ juste: false, pick: { id: id('Paris') } });
   });
 
   it('Rotterdam (ou La Haye) demandée, le doigt près d’Amsterdam : faux, plus près d’Amsterdam, quoique à moins de 100 km', () => {

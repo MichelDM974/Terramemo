@@ -314,6 +314,8 @@ export interface OptionsNoter {
    * toujours, même avec false (l'Atlantique et la mer des Sargasses).
    */
   acceptes?: boolean | Acceptes;
+  /** Une ville : la distance au doigt (km) jusqu'où elle est juste (défaut : SEUIL_VILLE_KM). */
+  seuil_ville_km?: number;
 }
 
 /**
@@ -337,7 +339,7 @@ export interface OptionsNoter {
 export function noter(ctx: ContexteCarte, cible: string, x: number, y: number, options: OptionsNoter = {}): Note {
   const sorte = couche(ctx, cible);
   if (sorte === 'mers') return noterMer(ctx, cible, x, y, options);
-  if (sorte === 'villes') return noterPoint(ctx, cible, x, y);
+  if (sorte === 'villes') return noterPoint(ctx, cible, x, y, options.seuil_ville_km);
   const e = ctx.entites.find((en) => en.pays.id === cible);
   if (!e) throw new Error(`cible inconnue : ${cible}`);
   const ll = versLonLat(ctx.proj, ctx.t, x, y);
@@ -406,6 +408,9 @@ function couche(ctx: ContexteCarte, cible: string): CoucheLieu {
 /** D610 : une ville est juste à cette distance du doigt au plus, si aucune autre ville de la liste n'en est plus près. */
 export const SEUIL_VILLE_KM = 100;
 
+/** Le même seuil au quiz et en direct, en difficile et en expert (utilisateur, 31/12/2026) : la carte part du monde entier, où 100 km font moins qu'un doigt. */
+export const SEUIL_VILLE_QUIZ_KM = 200;
+
 /**
  * Deux villes à cette distance l'une de l'autre au plus sont jumelles (31/12/2026) : Kinshasa et Brazzaville (7 km), La
  * Haye et Rotterdam (21 km). Moins de deux pixels les séparent sur la carte d'un continent : le doigt ne les distingue
@@ -415,15 +420,15 @@ export const JUMELLES_KM = 25;
 
 /**
  * Notation d'une ville (étude J4 § 4.2, D610, D611) : juste si elle est à
- * SEUIL_VILLE_KM du doigt au plus et la plus proche de lui parmi celles de la
+ * `seuil_km` (SEUIL_VILLE_KM) du doigt au plus et la plus proche de lui parmi celles de la
  * carte (sinon toucher Amsterdam pour Rotterdam serait juste), ses jumelles
  * (JUMELLES_KM) mises à part. La distance est géodésique, au point de la
  * ville, rendue juste comme fausse ; `pick` est la ville touchée, jamais un
- * pays ni une pastille : la plus proche du doigt, à SEUIL_VILLE_KM au plus ;
+ * pays ni une pastille : la plus proche du doigt, à `seuil_km` au plus ;
  * null au-delà (à 924 km de Brazzaville, « plus près de Kinshasa » ferait
  * croire à une confusion). Hors du globe : faux, sans distance ni ville.
  */
-export function noterPoint(ctx: ContexteCarte, cible: string, x: number, y: number): Note {
+export function noterPoint(ctx: ContexteCarte, cible: string, x: number, y: number, seuil_km = SEUIL_VILLE_KM): Note {
   const villes = ctx.villes ?? [];
   const c = villes.find((v) => v.id === cible);
   if (!c) throw new Error(`ville inconnue : ${cible}`);
@@ -437,7 +442,7 @@ export function noterPoint(ctx: ContexteCarte, cible: string, x: number, y: numb
     const dv = km(v);
     if (dv < d && geoDistance(v.point, c.point) * RAYON_TERRE_KM > JUMELLES_KM) [proche, d] = [v, dv];
   }
-  const touchee = d <= SEUIL_VILLE_KM;
+  const touchee = d <= seuil_km;
   const juste = proche === c && touchee;
   return { juste, via: juste ? 'trace' : null, distance_km, admis: null, lonlat: ll, pick: touchee ? { id: proche.id, via: 'trace', distance_px: 0 } : null };
 }

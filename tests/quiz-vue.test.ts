@@ -648,6 +648,7 @@ describe('une ville dont le pays suffit (Question.auPays : facile et moyen)', ()
   it('sans auPays (difficile, expert) : la ville, notée seule', () => {
     const p = partie({ [brazza.id]: note({ distance_km: 924 }) }, {});
     expect(p.consigneDite).toBe('Touche : Brazzaville');
+    expect(p.carte.noter.mock.calls).toEqual([[brazza.id, 0, 0, { acceptes: true, seuil_ville_km: 200 }]]);
     expect(p.retro()).toMatch(/^À 924\s?km$/);
     expect(p.marques()).toEqual([`${brazza.id}:juste`]);
   });

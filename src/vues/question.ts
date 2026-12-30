@@ -3,7 +3,7 @@
 // consigne (le rendu du sujet, sujets.ts), la grille 2 × 2 des choix, la zone
 // allumée ou la vue du monde, puis la correction sur la carte et sur les
 // boutons, et son texte.
-import type { Note } from '../map/pick';
+import { SEUIL_VILLE_QUIZ_KM, type Note } from '../map/pick';
 import type { Lieu, Ville } from '../map/types';
 import { paysDeVille } from '../map/villes';
 import type { Question, SujetQuiz } from '../quiz/types';
@@ -194,7 +194,8 @@ export function creerAfficheur(ctx: ContexteVue, t: Terrain, barre: () => HTMLEl
     },
     noter(q, x, y) {
       const v = villeAuPays(q);
-      return v ? noterAuPays((id) => t.carte.noter(id, x, y), v) : t.carte.noter(q.cible, x, y, optionsNoter(rs(q), t, q.cible));
+      if (v) return noterAuPays((id) => t.carte.noter(id, x, y), v);
+      return t.carte.noter(q.cible, x, y, { ...optionsNoter(rs(q), t, q.cible), ...(q.sujet === 'villes' ? { seuil_ville_km: SEUIL_VILLE_QUIZ_KM } : {}) });
     },
     corriger(q, rep) {
       const r = rsCorrige(q);

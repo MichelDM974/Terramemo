@@ -378,7 +378,7 @@ export const RANGS_VILLES: readonly [number, number] = [65, 130];
 
 /**
  * Les villes (étude J4 § 4 et § 7.4, D604 a) : la cible est la ville ; un point allumé et quatre noms, ou son nom et l'on
- * touche, à 100 km près (au facile et au moyen, son pays suffit : Question.auPays). Leur niveau vient de leur rang de notoriété, celui qui a fait la liste (D608). Leurres : au
+ * touche, à 200 km près (au facile et au moyen, son pays suffit : Question.auPays). Leur niveau vient de leur rang de notoriété, celui qui a fait la liste (D608). Leurres : au
  * facile et au moyen, des villes connues du même continent (une du même pays au moyen), jamais un nom proche ; au-delà,
  * ceux de l'Entraînement, les plus proches du même pays d'abord (D612). Une ville capitale bloque son pays dans la
  * partie : « la capitale de la France » et Paris allumée se répondraient.
