@@ -108,11 +108,8 @@ export interface CarteMemoire {
    * sans l'état qu'il change) ; la mémoire doit être lue.
    */
   details(t: NomTerrain, id: string, jouable: boolean, malgreReglage?: boolean): string[] | null;
-  /**
-   * Le réglage est-il actif et la mémoire lue ? La barre de l'accueil réserve
-   * alors la place de sa ligne de la mémoire (fiche d'un lieu, § 4.1).
-   */
-  actif(): boolean;
+  /** Les seules lignes de details() déjà vues, pour la barre de l'accueil ([] : rien de vu ; le reste est dans la fiche). */
+  vus(t: NomTerrain, id: string, jouable: boolean): string[];
 }
 
 export interface OptionsCarteMemoire {
@@ -137,24 +134,26 @@ export function carteMemoire(m: Memoire, actif: () => boolean, o: OptionsCarteMe
     return d ? seauxEntites(m.etat(), d) : new Map<string, Seau>();
   };
   /** detail() en liste, une ligne par sujet. */
-  const details = (t: NomTerrain, id: string, jouable: boolean, malgreReglage = false): string[] | null => {
+  const details = (t: NomTerrain, id: string, jouable: boolean, malgreReglage = false, vusSeuls = false): string[] | null => {
     const d = sujet(t);
     if (!(malgreReglage ? m.charge : pret()) || !jouable || !d) return null;
     const ligne = (x: Domaine) => {
       const e = memoireEntite(m.etat(), x, id, m.jour());
       return e ? `${remplir(e.vu > 1 ? M.vu : M.vu_une, { n: e.vu })} · ${quand(e.dans)}` : M.jamais_vu;
     };
+    const seule = (x: Domaine) => (vusSeuls && !memoireEntite(m.etat(), x, id, m.jour()) ? [] : [ligne(x)]);
     // Une zone marine : sa mémoire des mers (« Vu 2 fois · revient demain »), quel que soit le sujet montré.
-    if (estIdMer(id)) return jouables.includes('mers') ? [ligne('mers')] : null;
-    if (estIdVille(id)) return jouables.includes('villes') ? [ligne('villes')] : null;
+    if (estIdMer(id)) return jouables.includes('mers') ? seule('mers') : null;
+    if (estIdVille(id)) return jouables.includes('villes') ? seule('villes') : null;
     // Les sujets qui jouent cette zone : sur le monde, le pays, sa capitale, son drapeau, ses voisins s'il en a (J4) ; les
     // mers et les villes ont leurs propres lieux.
     const ici = jouablesDu(t, jouables).filter((x) => x !== 'mers' && x !== 'villes' && (x !== 'voisins' || aVoisins(id)));
     // Un seul sujet : la ligne d'avant, telle quelle (celui de la zone, si le sujet montré est celui des mers ou des villes).
-    if (ici.length < 2) return [ligne(d === 'mers' || d === 'villes' ? (ici[0] ?? d) : d)];
-    return ici.map((x) => {
+    if (ici.length < 2) return seule(d === 'mers' || d === 'villes' ? (ici[0] ?? d) : d);
+    return ici.flatMap((x) => {
       const ts = textesSujet(x).memoire;
       const e = memoireEntite(m.etat(), x, id, m.jour());
+      if (vusSeuls && !e) return [];
       const detail = e ? `${remplir(e.vu > 1 ? ts.vu : ts.vu_une, { n: e.vu })} · ${quand(e.dans)}` : ts.jamais;
       return remplir(M.detail_sujet, { sujet: ts.nom, detail });
     });
@@ -186,7 +185,7 @@ export function carteMemoire(m: Memoire, actif: () => boolean, o: OptionsCarteMe
     detail(t, id, jouable) {
       return details(t, id, jouable)?.join(' · ') ?? null;
     },
-    details,
-    actif: pret,
+    details: (t, id, jouable, malgreReglage) => details(t, id, jouable, malgreReglage),
+    vus: (t, id, jouable) => details(t, id, jouable, false, true) ?? [],
   };
 }

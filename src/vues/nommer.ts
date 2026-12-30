@@ -19,7 +19,7 @@ import { anneauPrincipal, empriseEcran, versEcran, type Emprise } from '../map/g
 import type { Forme, Lieu } from '../map/types';
 import { tailleEcranPx } from '../map/pastilles';
 import type { Terrain } from '../terrains';
-import { ANNEAU_SOUS_PX, anneauZone, creer, etiqueterFaute, etiqueterJuste, fmtS, ficheDe, ligneFiche, pastillesPour, poserComparaison, poserContenu, prechargerSujet, zonesDuSujet, type ContexteVue } from './commun';
+import { ajouterLigneSeance, ANNEAU_SOUS_PX, anneauZone, creer, ecrireRetro, etiqueterFaute, etiqueterJuste, fmtS, ficheDe, ligneFiche, pastillesPour, poserComparaison, poserContenu, prechargerSujet, zonesDuSujet, type ContexteVue } from './commun';
 import { choix, doitCadrer, NB_CHOIX, PartieNommer } from './qcm';
 import { creerSuite } from './suite';
 import { rendu, type RenduSujet } from './sujets';
@@ -313,16 +313,17 @@ export function vueNommer(ctx: ContexteVue, o: { bilan: HTMLElement; actions: ()
     // Le pays de la question, que la consigne ne nommait pas (« La Paz, siège du gouvernement (Bolivie) ») : rs.retro.
     const lieu = rs.retro(id);
     // Des choix en images : la région aria-live dit aussi celui qu'on a pris (« tu avais choisi : Roumanie »), que rien d'autre ne nomme.
-    retro.textContent = juste
+    const texte = juste
       ? remplir(lieu ? T.nommer_juste_lieu : T.nommer_juste, { lieu, temps: fmtS(temps_ms) })
       : rs.visuel
         ? remplir(D.faux, { cible: lieu || rs.nomChoix(id, id), choisi: rs.nomChoix(choisi, id) })
         : remplir(T.nommer_faux, { cible: lieu || rs.nomChoix(id, id) });
+    ecrireRetro(retro, texte, !juste);
     // Les deux silhouettes nommées, côte à côte (D621 a) ; rien pour un sujet sans dessin.
     poserComparaison(comparaison, juste ? null : rs.comparaison(choisi, id));
     if (!crochets.compte) compte.textContent = `${partie.numero - 1} / ${n}`;
     const ligne = crochets.surReponse?.({ id, choisi, juste, temps_ms, zoom: carte.transfo.k });
-    if (ligne) retro.append(creer('span', { class: 'seance-ligne' }, ` · ${ligne}`));
+    if (ligne) ajouterLigneSeance(retro, ligne, !juste);
     if (juste) attente = window.setTimeout(poser, PAUSE_JUSTE_MS);
     else suite.attendre(poser);
   }

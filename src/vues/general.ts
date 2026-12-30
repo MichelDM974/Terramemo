@@ -112,8 +112,8 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
    * Une ligne : sa place en petit tableau (choix de l'utilisateur, 12/11 :
    * Rang · Score · Temps, chaque case sa valeur et son détail dessous :
    * « 1er » sur « sur 2 », « 100 % » sur « 54/54 », « 7,3 % » sur
-   * « 91/1 244 » au général, puis le temps), « pas encore classé » (mes
-   * places lues, ou sans pseudo), rien hors ligne ; sans place, le nombre de
+   * « 91/1 244 » au général, puis le temps), rien hors ligne ; sans place
+   * (« pas encore classé » aux lecteurs d'écran seuls), le nombre de
    * joueurs classés sous un tiret, dans la colonne du rang, s'il est lu
    * (`effectif`, choix de l'utilisateur, 15/12). Sous le titre de son sujet
    * (h4), la série seule : « Océanie », pas « Capitales · Océanie ». Le
@@ -125,7 +125,7 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
     const b = creer(
       'button',
       { type: 'button', class: 'essai-serie place-ligne', 'data-epreuve': epreuve },
-      creer('span', { class: 'essai-serie-nom' }, nom, ...(!p && lue ? [creer('span', { class: 'essai-serie-detail' }, T.pas_classe)] : [])),
+      creer('span', { class: 'essai-serie-nom' }, nom),
     );
     if (p) {
       const { place } = p;
@@ -145,14 +145,14 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
       const texte = effectifTexte(effectif);
       b.append(creer('span', { class: 'place-case place-rang place-effectif' }, creer('b', {}, T.sans_rang), creer('small', {}, texte)));
       b.setAttribute('aria-label', [remplir(T.place_effectif, { nom, effectif: texte }), ...(lue ? [T.pas_classe] : [])].join(', '));
-    }
+    } else if (lue) b.setAttribute('aria-label', `${nom}, ${T.pas_classe}`);
     b.addEventListener('click', () => ouvrirEpreuve(epreuve));
     return creer('li', {}, b);
   }
 
   interface EtatListe {
     places: ReadonlyMap<string, MaPlace>;
-    /** Mes places lues (ou sans pseudo) : une ligne sans place dit « pas encore classé ». */
+    /** Mes places lues (ou sans pseudo) : une ligne sans place le dit aux lecteurs d'écran (« pas encore classé »). */
     lue: boolean;
     /** Les joueurs classés de chaque épreuve (absente : aucun) ; null tant qu'ils ne sont pas lus. */
     effectifs: ReadonlyMap<string, number> | null;

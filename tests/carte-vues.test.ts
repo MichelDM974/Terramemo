@@ -155,12 +155,12 @@ describe('séries de l’île et textes des terrains', () => {
     const T = textes.toucher;
     expect(
       remplir(T.faux, { touche: 'Italie', ou: remplir(T.faux_ou, { km: fmtKm(12.4) }), suite: remplir(textes.sujets.pays.faux_suite, { cible: 'France' }) }),
-    ).toBe('Faux : Italie, à 12\u00a0km du bord. Bonne réponse : France, en vert : touche-le.');
+    ).toBe('Italie, à 12\u00a0km. Touche la zone verte.');
     expect(remplir(T.juste, { via: T.via_proche, essais: remplir(T.essais, { n: 2 }), temps: fmtS(1234) })).toBe(
       'Juste (au plus près) · 2 essais · 1,2\u00a0s',
     );
     expect(remplir(T.faux, { touche: textes.sujets.communes.la_mer, ou: '', suite: remplir(textes.sujets.communes.faux_suite, { cible: 'Le Port' }) })).toBe(
-      'Faux : la mer. Bonne réponse : Le Port, en vert : touche-la.',
+      'la mer. Touche la zone verte.',
     );
     expect(remplir(T.bilan_nommer_faux, { cible: 'Saint-Leu', choisi: 'Les Avirons' })).toBe('Saint-Leu · tu avais choisi : Les Avirons');
   });
@@ -326,7 +326,7 @@ describe('carte de la mémoire à l’accueil', () => {
     expect(v.legende.hidden).toBe(true);
   });
 
-  it('toucher un pays : « Vu N fois · revient dans N j », « Jamais vu » ; rien pour un territoire', async () => {
+  it('toucher un pays : « Vu N fois · revient dans N j » ; rien pour un pays jamais vu ni pour un territoire', async () => {
     const m = await memoire();
     const v = monter({ memoire: carteMemoire(m, () => true, UN_SUJET) });
     v.vue.activer();
@@ -338,7 +338,7 @@ describe('carte de la mémoire à l’accueil', () => {
     expect(v.detail()).toMatch(/^Vu 1 fois · revient (dans \d+ j|demain)$/);
     pickSuivant = 'ITA';
     v.vue.toucher?.(1, 1, {} as PointerEvent);
-    expect(v.detail()).toBe(textes.memoire.jamais_vu);
+    expect(v.detail()).toBe('');
     pickSuivant = 'GIB';
     v.vue.toucher?.(1, 1, {} as PointerEvent);
     expect(v.detail()).not.toContain('Vu');

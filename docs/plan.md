@@ -95,7 +95,7 @@ quotidien et notification »).
   séance du J0 sur le téléphone : seul rendu sans saccade, Chrome et APK),
   projection Equal Earth qui tourne comme un globe (décision « Carte qui
   tourne », départ Monde ou Pacifique), carte allégée pendant les gestes ;
-  WebGL2 et SVG (d3-geo + d3-zoom, rendus g et css) au choix dans ⚙ ; la
+  WebGL2 et SVG (d3-geo + d3-zoom, rendus g et css) au choix dans ⚙ avec `?outils` ; la
   carte de l'île en SVG.
 - **Notation par rapport à la cible demandée** (dedans, ou dans la
   tolérance d'un micro-État) ; `pick(x, y)` sert seulement à la rétroaction

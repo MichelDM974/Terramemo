@@ -69,7 +69,7 @@ describe('rendu des mers (§ 5.4)', () => {
     expect(rs.touche('ITA')).toBe('Italie');
     expect(rs.touche(null)).toBe('hors de la carte');
     expect(rs.touche(null)).not.toBe(textes.sujets.pays.la_mer);
-    expect(rs.fauxSuite('egee')).toBe('Bonne réponse : mer Égée, en vert : touche-la.');
+    expect(rs.fauxSuite('egee')).toBe('Touche la zone verte.');
     expect(rs.expire('egee')).toBe('Temps écoulé · bonne réponse : mer Égée, en vert');
   });
 
@@ -230,7 +230,7 @@ describe('parties d’une mer : zones admises du seul sujet Mers, et leur rétro
       expect(note.juste).toBe(false);
       expect(note.pick?.id).toBe('noire');
       const retro = remplir(T.faux, { touche: rs.touche(note.pick?.id ?? null), ou: remplir(T.faux_ou, { km: fmtKm(note.distance_km!) }), suite: rs.fauxSuite('atlant') });
-      expect(retro).toMatch(/^Faux : mer Noire, à [\d ]+ km du bord\. Bonne réponse : océan Atlantique, en vert : touche-la\.$/);
+      expect(retro).toMatch(/^mer Noire, à [\d ]+ km\. Touche la zone verte\.$/);
       expect(retro).not.toContain('la mer,');
     });
 

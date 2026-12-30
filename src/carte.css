@@ -519,7 +519,7 @@ body:has(#barre-essai:not([hidden]), #barre-nommer:not([hidden]), #barre-chrono:
    plutôt que de grandir la barre) ; la ligne de la mémoire. Un chevron « ⌃ » quand le lieu a
    une fiche. Elle réserve la hauteur de son cas complet dès qu'un lieu est
    affiché (.barre-lieu : la ligne de faits ; .barre-avec-memoire : la ligne de
-   la mémoire, réglage actif) : les faits arrivent après le toucher dans une
+   la mémoire, si le lieu a déjà été vu) : les faits arrivent après le toucher dans une
    place déjà là, la carte ne bouge pas. touch-action: none : le glissé vers le
    haut reste à la page (la feuille ne suit pas le doigt, un seuil suffit). */
 #barre-carte { padding: 0; align-items: center; flex-wrap: nowrap; gap: 0; touch-action: none; }
@@ -562,8 +562,8 @@ body:has(#barre-essai:not([hidden]), #barre-nommer:not([hidden]), #barre-chrono:
    qu'elle aura avec le drapeau (40 px et l'écart) et le chevron ; sinon elle prend une ligne de plus à leur arrivée. */
 .barre-pays .barre-chevron[hidden] { display: block !important; visibility: hidden; }
 .barre-pays:not(.barre-avec-drapeau) .barre-memoire { padding-right: 50px; }
-/* La région vivante : lue, jamais vue. */
-.barre-annonce {
+/* La région vivante, et la rétroaction d'un QCM faux : lues, jamais vues. */
+.barre-annonce, .retro-lue {
   position: absolute;
   width: 1px;
   height: 1px;

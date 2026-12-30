@@ -367,6 +367,20 @@ export function anneauSiPetite(t: Pick<Terrain, 'carte' | 'donnees'>, id: string
   if (estPetite(t, id)) anneauZone(t.carte, id, lieuPose(t.donnees, id), classe);
 }
 
+/** Une rétroaction : `texte` ; `lu`, seulement pour les lecteurs d'écran (les couleurs, ✕ et ✓ des choix et les étiquettes de la carte la montrent déjà). */
+export function ecrireRetro(retro: HTMLElement, texte: string, lu = false): void {
+  if (lu) retro.replaceChildren(creer('span', { class: 'retro-lue' }, texte));
+  else retro.textContent = texte;
+}
+
+/** La ligne de séance après la rétroaction ; sans « · » quand rien ne se voit devant elle. */
+export function ajouterLigneSeance(retro: HTMLElement, ligne: string, lu = false): void {
+  retro.append(creer('span', { class: 'seance-ligne' }, lu ? ligne : ` · ${ligne}`));
+}
+
+/** La distance ou le lieu en tête de phrase : « La mer, à 300 km », « À 240 km, plus près de Paris ». */
+export const enTete = (s: string): string => s.charAt(0).toLocaleUpperCase('fr') + s.slice(1);
+
 /** Le rayon (px) du petit anneau du point touché. */
 export const RAYON_TOUCHE_PX = 5;
 
@@ -374,14 +388,14 @@ export const RAYON_TOUCHE_PX = 5;
 export const pointTouche = (rs: Pick<RenduSujet, 'sujet'>, note: Pick<Note, 'lonlat'>): [number, number] | null => (rs.sujet === 'villes' ? note.lonlat : null);
 
 /**
- * La rétroaction d'un toucher faux en épreuve : ce qu'on a touché et la distance au bord, sans points (décision « Barème
- * et classements ») : de quoi apprendre de l'erreur ; une ville : son écart (RenduSujet.ecart).
+ * La rétroaction d'un toucher faux en épreuve : ce qu'on a touché et la distance au bord (la bonne réponse est étiquetée
+ * en vert sur la carte), sans points (décision « Barème et classements ») : de quoi apprendre de l'erreur ; une ville : son écart (RenduSujet.ecart).
  */
 export function texteFauxEpreuve(rs: RenduSujet, id: string, touche: string | null, km: number | null): string {
   const E = textes.epreuves;
   const ecart = rs.ecart(id, touche, km);
-  if (ecart !== null) return remplir(E.faux_ecart, { ecart, cible: rs.lieu(id) });
-  return remplir(E.faux, { touche: rs.touche(touche), km: km == null ? '—' : fmtKm(km), cible: rs.lieu(id) });
+  if (ecart !== null) return enTete(remplir(E.faux_ecart, { ecart }));
+  return enTete(remplir(E.faux, { touche: rs.touche(touche), km: km == null ? '—' : fmtKm(km) }));
 }
 
 /** La ligne du bilan d'un toucher faux en épreuve : « Lyon → Paris, à 390 km » (sans distance connue, `sansKm` à sa place ou rien). */

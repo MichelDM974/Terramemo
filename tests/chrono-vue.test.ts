@@ -470,7 +470,7 @@ describe('rendu par sujet (étude J2 § 5.1)', () => {
     expect(zone.querySelector('#barre-chrono .essai-consigne')?.textContent).toBe(`Cherche : énoncé ${code(q1)}`);
     vi.advanceTimersByTime(100);
     v.toucher?.(0, 0, {} as PointerEvent);
-    expect(retro(zone)).toMatch(new RegExp(`^Faux : touché ${code('BRA')}, à 120`));
+    expect(retro(zone)).toMatch(new RegExp(`^Touché ${code('BRA')}, à 120`));
     vus.push(barre(zone));
     // 2e : le temps écoulé.
     continuer(zone);
@@ -535,7 +535,7 @@ describe('le sujet Capitales en épreuve', () => {
         v.toucher?.(0, 0, {} as PointerEvent);
         const r = zone.querySelector('#barre-chrono .essai-retro')!.textContent!;
         if (id === 'BOL' && q > 0) expect(r).toBe('Juste · La Paz, siège du gouvernement (Bolivie)');
-        if (q === 0) expect(r).toMatch(/^Faux : Brésil, à 120/);
+        if (q === 0) expect(r).toMatch(/^Brésil, à 120[^·]*km$/);
         vus.push(zone.querySelector('#barre-chrono')!.innerText);
         vi.advanceTimersByTime(2_000);
         continuer(zone);
@@ -644,7 +644,7 @@ describe('le sujet Drapeaux en épreuve', () => {
       vi.advanceTimersByTime(100);
       v.toucher?.(0, 0, {} as PointerEvent);
       const r = zone.querySelector('#barre-chrono .essai-retro')!.textContent!;
-      if (q === 1) expect(r).toMatch(/^Faux : Brésil, à 120/);
+      if (q === 1) expect(r).toMatch(/^Brésil, à 120[^·]*km$/);
       else expect(r).toBe(`Juste · ${NOMS_FR[id]}`);
       vi.advanceTimersByTime(2_000);
       continuer(zone);
@@ -1077,7 +1077,7 @@ describe('le sujet Drapeaux en épreuve', () => {
         const id = ctx.consigne()!;
         vi.advanceTimersByTime(100);
         ctx.v.toucher?.(0, 0, {} as PointerEvent);
-        if (id === 'IDN') expect(ctx.zone.querySelector('#barre-chrono .essai-retro')!.textContent).toMatch(/^Faux : Monaco, à /);
+        if (id === 'IDN') expect(ctx.zone.querySelector('#barre-chrono .essai-retro')!.textContent).toMatch(/^Monaco, à /);
         vi.advanceTimersByTime(2_000);
         continuer(ctx.zone);
       }

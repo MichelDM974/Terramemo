@@ -117,7 +117,7 @@ prendreMiseAJour();
  */
 export const RENDU_DEFAUT: Rendu = 'canvas';
 
-// --- Réglages : ?rendu=, ?projection=, ?mesures= (ce dernier gardé dans le navigateur), ?teintes=demo, ?mers=demo, ?mer=, ?lignes= ---
+// --- Réglages : ?rendu=, ?projection=, ?mesures= (ce dernier gardé dans le navigateur), ?teintes=demo, ?mers=demo, ?mer=, ?lignes=, ?outils ---
 
 const params = new URLSearchParams(location.search);
 // Drapeaux du J1b (src/sync/drapeaux.ts) : ?comptes, ?comptes=0 et ?sans-synchro=0, gardés dans le navigateur.
@@ -130,6 +130,9 @@ const TEXTES_CREDITS = textes.credits;
 const TEXTES_DIRECT = textes.direct;
 const TEXTES_DEFI = textes.defi;
 const TEXTES_AMIS = textes.amis;
+/** Les outils de test de ⚙ (rendu, mesures, essai des claviers, Essai J0) : cachés, montrés par ?outils. */
+const OUTILS = params.has('outils');
+if (OUTILS) for (const e of document.querySelectorAll<HTMLElement>('#settings-popup [data-outil]')) e.hidden = false;
 const pRendu = params.get('rendu');
 const rendu: Rendu = pRendu === 'g' || pRendu === 'css' || pRendu === 'canvas' || pRendu === 'webgl' ? pRendu : RENDU_DEFAUT;
 const pProj = params.get('projection');
@@ -170,6 +173,8 @@ const CLE_MESURES = 'terramemo.mesures';
 function lireMesures(): boolean {
   const p = params.get('mesures');
   if (p !== null) return p === '1';
+  // Sans les outils, la case de ⚙ est cachée : un choix gardé ne pourrait plus se défaire.
+  if (!OUTILS) return false;
   try {
     return localStorage.getItem(CLE_MESURES) === '1';
   } catch {
@@ -189,13 +194,9 @@ function stockage(): Storage | null {
 
 // --- Roue ⚙ : popup unique, refermée par un clic ailleurs ou Échap ---
 
-// Crédits des données (décision « Langue » : le texte vit dans textes.fr.json),
-// en une ligne, et le lien vers l'écran Crédits (src/vues/credits.ts, qui lit
-// la date de l'IGN à son ouverture). Sans date ici : elle demanderait de
-// charger l'île au démarrage ; la carte de l'île porte la sienne (terrains.ts,
-// div.carte-credit).
-const credits = document.getElementById('credits-donnees');
-if (credits) credits.textContent = textes.credits.reglages;
+// Le lien vers l'écran Crédits (décision « Langue » : le texte vit dans
+// textes.fr.json ; src/vues/credits.ts nomme les sources). La carte de l'île
+// porte la sienne (terrains.ts, div.carte-credit).
 const lienCredits = document.getElementById('lien-credits');
 if (lienCredits) lienCredits.textContent = textes.credits.lien;
 // Politique de confidentialité (J1b, § 7.3) : à côté de Crédits, pour tous (le classement en demande déjà une).

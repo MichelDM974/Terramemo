@@ -42,8 +42,8 @@ export interface AfficheurQuestion {
   activer(oui: boolean): void;
   /** Note un toucher sur la carte pour cette question. */
   noter(q: Question, x: number, y: number): Note;
-  /** La correction : la bonne réponse en vert, la mauvaise en rouge ; rend la rétroaction à écrire. */
-  corriger(q: Question, r: Repondu): { juste: boolean; texte: string };
+  /** La correction : la bonne réponse en vert, la mauvaise en rouge ; rend la rétroaction à écrire (ecrireRetro ; `lu` : aux lecteurs d'écran seuls). */
+  corriger(q: Question, r: Repondu): { juste: boolean; texte: string; lu?: boolean };
 }
 
 /** `barre` : la barre où vivent la consigne et la grille (la carte se centre au-dessus d'elle) ; `surChoix` : un choix touché. */
@@ -188,7 +188,7 @@ export function creerAfficheur(ctx: ContexteVue, t: Terrain, barre: () => HTMLEl
           : r.visuel
             ? remplir(D.faux, { cible: lieu || r.nomChoix(id, id), choisi: r.nomChoix(choisi, id) })
             : remplir(TT.nommer_faux, { cible: lieu || r.nomChoix(id, id) });
-        return { juste, texte };
+        return { juste, texte, lu: !juste };
       }
       const { touche, juste, note } = rep;
       marquerJuste(q);

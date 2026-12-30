@@ -37,7 +37,7 @@ describe('rendu par sujet', () => {
   it('les textes d’avant, mot pour mot', () => {
     expect(rendu('pays', { noms }).consigneQcm('FRA')).toBe('Quel est ce pays ?');
     expect(rendu('communes', { noms }).consigneQcm('97407')).toBe('Quelle est cette commune ?');
-    expect(rendu('pays', { noms }).fauxSuite('FRA')).toBe('Bonne réponse : France, en vert : touche-le.');
+    expect(rendu('pays', { noms }).fauxSuite('FRA')).toBe('Touche la zone verte.');
     // Sans « +0 » depuis le barème 2 (décision « Barème et classements ») : le temps écoulé est une erreur, sans points.
     expect(rendu('communes', { noms }).expire('97407')).toBe('Temps écoulé · bonne réponse : Le Port, en vert');
     expect(compteSerie('pays', 54)).toBe('54 pays');

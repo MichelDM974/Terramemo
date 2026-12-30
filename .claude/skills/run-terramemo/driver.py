@@ -2086,7 +2086,8 @@ def commande_ui(args):
             p.capture(chemin)
             faites.append(chemin)
 
-        p.goto(base + "?mesures=0" + rendu + "#carte")
+        # ?outils : l'Essai J0 et les autres outils de test de ⚙, cachés sans lui.
+        p.goto(base + "?mesures=0&outils" + rendu + "#carte")
         p.attendre_carte()
         capturer("1-carte")
         ui_zoom(p, capturer, defauts, telephone)
@@ -2397,8 +2398,8 @@ def jouer_seance(p, capturer, defauts, quoi, connu=False, rater_rappel=False, ar
                 p.pause(300)
                 retro = texte(p, "#barre-essai .essai-retro")
                 dire(f"  {quoi}, rappel faux ({cible} touché en {autre}) : {retro!r}")
-                if "Faux" not in retro:
-                    defauts.append(f"{quoi} : un toucher faux au rappel ne dit pas « Faux » ({retro!r})")
+                if "Touche la zone verte." not in retro:
+                    defauts.append(f"{quoi} : un toucher faux au rappel ne dit pas « Touche la zone verte. » ({retro!r})")
                 if "faux" in captures:
                     capturer(captures.pop("faux"))
             toucher(p, cible)
@@ -2697,7 +2698,7 @@ def ui_drapeaux(p, capturer, defauts, base, parametres="", ecran=None, telephone
         cliquer(p, "#jouer-aide")
         aide = texte(p, "#jouer-regles")
         dire(f"  Drapeaux, « ? » : {aide!r}")
-        if "visuel" not in aide:
+        if "lecteurs d'écran" not in aide:
             defauts.append(f"le « ? » des drapeaux ne dit pas que l'exercice est visuel : {aide!r}")
     capturer("102-drapeaux-afrique-exercices")
     if ressources_drapeaux(p):
@@ -3231,7 +3232,7 @@ def ui_villes(p, capturer, defauts, base, parametres="", ecran=None, telephone=T
     retro = sans_qid("Trouver (villes), faux", "#barre-essai .essai-retro")
     anneaux = p.js("window.terramemo.carte.anneaux()")
     dire(f"  Trouver, faux ({noms[autre]} touché pour {noms[suivante]}) : {retro!r}, {anneaux} anneau(x)")
-    if "Faux" not in retro or "km" not in retro or not anneaux:
+    if "Touche le cercle vert." not in retro or "km" not in retro or not anneaux:
         defauts.append(f"Trouver (villes) : une faute sans la distance ou sans anneau ({retro!r}, {anneaux})")
     capturer("205-villes-trouver-faux")
     cliquer_apres_pause(p, "#essai-terminer")
@@ -4416,8 +4417,8 @@ def ui_mers(p, capturer, defauts, base, parametres=""):
             p.pause(250)
             retro = texte(p, "#barre-essai .essai-retro")
             dire(f"  Mers, Trouver {cible}, la mer Noire touchée : {retro!r}")
-            if not retro.startswith("Faux : mer Noire, à "):
-                defauts.append(f"Trouver {noms.get(cible)}, la mer Noire touchée : {retro!r} (« Faux : mer Noire, à … du bord » attendu)")
+            if not retro.startswith("Mer Noire, à "):
+                defauts.append(f"Trouver {noms.get(cible)}, la mer Noire touchée : {retro!r} (« Mer Noire, à … » attendu)")
             capturer("127-mers-trouver-faux")
             faux = True
             cliquer_apres_pause(p, "#essai-passer")
@@ -4723,7 +4724,7 @@ def ui_epreuves_drapeaux(p, capturer, defauts, base, parametres=""):
         cliquer(p, "#jouer-aide")
         aide = texte(p, "#jouer-regles")
         # Les règles des deux épreuves (Sans faute la dernière), sans Minute, retiré le 12/11.
-        if "Sans faute" not in aide or "visuel" not in aide or "Minute" in aide:
+        if "Sans faute" not in aide or "lecteurs d'écran" not in aide or "Minute" in aide:
             defauts.append(f"Classé › Drapeaux › Océanie : le « ? » sans les règles ou les exercices visuels, ou avec Minute ({aide!r})")
     else:
         defauts.append("Classé › Drapeaux › Océanie : pas de « ? »")
@@ -4894,7 +4895,7 @@ def ui_epreuves_mers(p, capturer, defauts, base, parametres=""):
     if p.js("!!document.getElementById('jouer-aide')"):
         cliquer(p, "#jouer-aide")
         aide = texte(p, "#jouer-regles")
-        if "Sans faute" not in aide or "Minute" in aide or "visuel" in aide:
+        if "Sans faute" not in aide or "Minute" in aide or "lecteurs d'écran" in aide:
             defauts.append(f"Classé › Océans et mers : le « ? » sans les règles, ou avec Minute ou les exercices visuels ({aide!r})")
     else:
         defauts.append("Classé › Océans et mers : pas de « ? »")
@@ -4940,8 +4941,8 @@ def ui_epreuves_mers(p, capturer, defauts, base, parametres=""):
             p.pause(250)
             retro = texte(p, "#barre-chrono .essai-retro")
             dire(f"  Sans faute des mers, {cible}, la mer Noire touchée : {retro!r}")
-            if not retro.startswith("Faux : mer Noire, à "):
-                defauts.append(f"Sans faute des mers, {noms.get(cible)}, la mer Noire touchée : {retro!r} (« Faux : mer Noire, à … du bord » attendu)")
+            if not retro.startswith("Mer Noire, à "):
+                defauts.append(f"Sans faute des mers, {noms.get(cible)}, la mer Noire touchée : {retro!r} (« Mer Noire, à … » attendu)")
             faux = cible
             continuer(p)
             break
@@ -5160,7 +5161,9 @@ def ui_memoire(p, capturer, defauts):
         p.pause(300)
         barre = texte(p, "#barre-carte")
         dire(f"  accueil, {ident} touché : {barre!r}")
-        # Deux sujets jouables sur le monde (Pays, Capitales, lot 1) : « Pays : vu 1 fois · revient demain · Capitale : jamais vue ».
+        # Deux sujets jouables sur le monde (Pays, Capitales, lot 1) : « Pays : vu 1 fois · revient demain », les sujets jamais vus tus.
+        if "amais vu" in barre:
+            defauts.append(f"accueil : {ident} touché dit encore ce qui n'a jamais été vu ({barre!r})")
         if not re.search(r"[Vv]u \d+ fois · (revient|à revoir)", barre):
             defauts.append(f"accueil : {ident} appris touché sans « Vu N fois · revient dans N j » ({barre!r})")
         capturer("39-accueil-pays-vu")
@@ -5521,7 +5524,7 @@ def ui_quiz(p, capturer, defauts, base, parametres=""):
         defauts.append(f"Quiz général : {ou()}, {difficultes}, fil {fil!r}")
     cliquer(p, "#jouer-aide")
     regles = texte(p, "#jouer-regles")
-    if not visible(p, "#jouer-regles") or "hors du général" not in regles:
+    if not visible(p, "#jouer-regles") or "Une partie abandonnée compte" not in regles:
         defauts.append(f"« ? » du quiz : règles {regles!r}")
     panneau_jouer(p, defauts, "Quiz général")
     capturer("16-quiz-difficultes")

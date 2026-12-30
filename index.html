@@ -36,7 +36,8 @@
           <!-- « × » (#18) : ferme le menu, la carte est dessous ; libellé rempli par src/main.ts (textes.croix.reglages). -->
           <button type="button" class="croix" id="settings-fermer">×</button>
           <h3>Paramètres</h3>
-          <div class="reglage">
+          <!-- Outils de test (data-outil) : cachés, montrés par ?outils dans l'adresse (src/main.ts). -->
+          <div class="reglage" data-outil hidden>
             <span class="reglage-nom">Rendu</span>
             <div class="seg" id="reglage-rendu" role="group" aria-label="Rendu">
               <button type="button" data-v="g">g</button>
@@ -56,21 +57,20 @@
           <label class="case" id="reglage-memoire-case"><input type="checkbox" id="reglage-memoire"> <span id="reglage-memoire-nom"></span></label>
           <!-- Lignes de repère (#11) : titre et cases remplis par src/main.ts (textes.lignes, src/vues/reglage-lignes.ts). -->
           <div class="reglage-lignes" id="reglage-lignes"></div>
-          <label class="case"><input type="checkbox" id="reglage-mesures"> Afficher les mesures</label>
-          <p class="reglage-outil"><a href="#saisie" id="lien-saisie">Essai des claviers</a> <span class="hint">(Saisie, J0)</span></p>
+          <label class="case" data-outil hidden><input type="checkbox" id="reglage-mesures"> Afficher les mesures</label>
+          <p class="reglage-outil" data-outil hidden><a href="#saisie" id="lien-saisie">Essai des claviers</a> <span class="hint">(Saisie, J0)</span></p>
           <!-- Essai J0 (Trouver ou Reconnaître sur la série des plus difficiles, celle du
                pilote de mesure), hors des listes de Jouer : rempli par src/main.ts (remplirEssaiJ0). -->
-          <p class="reglage-outil" id="reglage-essai"></p>
+          <p class="reglage-outil" id="reglage-essai" data-outil hidden></p>
           <!-- Compte (J1b) : rempli par src/main.ts (textes.compte.lien), caché tant que
                comptesVisibles() est faux (src/sync/drapeaux.ts) ; ouvre la vue Compte. -->
           <p class="reglage-outil" id="reglage-compte" hidden><a href="#compte" id="lien-compte"></a></p>
-          <!-- Crédits : rempli par src/main.ts (textes.credits.lien, textes.credits.reglages) ;
+          <!-- Crédits : rempli par src/main.ts (textes.credits.lien) ;
                le lien ouvre l'écran Crédits (src/vues/credits.ts). -->
           <p class="reglage-outil"><a href="#credits" id="lien-credits"></a></p>
           <!-- Confidentialité (J1b, lot 5) : rempli par src/main.ts (textes.confidentialite.lien) ;
                la politique, montrée par la vue #confidentialite (src/vues/confidentialite.ts). -->
           <p class="reglage-outil"><a href="#confidentialite" id="lien-confidentialite"></a></p>
-          <p class="hint" id="credits-donnees"></p>
         </div>
       </div>
     </div>

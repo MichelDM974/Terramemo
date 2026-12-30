@@ -355,7 +355,8 @@ describe('Reconnaître : le sujet Drapeaux', () => {
     choisi.click();
     expect(choisi.className).toBe('secondary nommer-choix nommer-choix-image faux');
     expect(v.choix().find((b) => b.dataset.id === 'TCD')!.classList.contains('juste')).toBe(true);
-    expect(v.barre.querySelector('.essai-retro')!.textContent).toBe(`Faux · bonne réponse : Tchad · tu avais choisi : ${nom}`);
+    // Aux lecteurs d'écran seuls : les choix et les étiquettes de la carte la montrent déjà.
+    expect(v.barre.querySelector('.essai-retro .retro-lue')!.textContent).toBe(`Faux · bonne réponse : Tchad · tu avais choisi : ${nom}`);
     // Les autres : désactivés, ni vert ni rouge.
     for (const b of v.choix().filter((x) => x !== choisi && x.dataset.id !== 'TCD')) expect(b.className).toBe('secondary nommer-choix nommer-choix-image');
     continuer(v.zone);

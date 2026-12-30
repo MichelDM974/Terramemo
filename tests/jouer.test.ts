@@ -383,7 +383,7 @@ describe('la vue Jouer', () => {
     expect(aide.getAttribute('aria-label')).toBe(textes.quiz.aide);
     expect(j.panneau.querySelector('#jouer-regles')!.hidden).toBe(true);
     aide.click();
-    expect(j.panneau.querySelector('#jouer-regles')!.textContent).toContain('hors du général');
+    expect(j.panneau.querySelector('#jouer-regles')!.textContent).toContain('Une partie abandonnée compte');
     j.panneau.querySelector('[data-difficulte="difficile"]')!.click();
     expect(lancer).toHaveBeenCalledWith('difficile');
     j.panneau.querySelector('#jouer-haut')!.click();
@@ -482,9 +482,9 @@ describe('la vue Jouer', () => {
     expect(regles.hidden).toBe(true);
     j.panneau.querySelector('#jouer-aide')!.click();
     expect(regles.hidden).toBe(false);
-    expect(regles.innerText).toContain('Chrono : toutes les questions de la série');
-    expect(regles.innerText).toContain('ton score est la part de justes ; à égalité, le temps total départage');
-    expect(regles.innerText).toContain('Sans faute : les lieux de la série');
+    expect(regles.innerText).toContain('Chrono : 15 s par question, un seul essai.');
+    expect(regles.innerText).toContain('À égalité, le plus rapide gagne.');
+    expect(regles.innerText).toContain('Sans faute : 15 s par question, la première erreur arrête la partie.');
     expect(regles.innerText).not.toContain('Minute');
     // Ailleurs dans l'arbre (et en entraînement), pas de « ? ».
     j.ouvrir('entrainement', 'pays', 'Africa');
@@ -702,9 +702,12 @@ describe('l’Essai J0 dans ⚙', () => {
 
   it('index.html lui donne sa place dans la popup des réglages, à côté de l’Essai des claviers', () => {
     const html = readFileSync('index.html', 'utf8');
-    const popup = html.slice(html.indexOf('id="settings-popup"'), html.indexOf('</div>', html.indexOf('id="credits-donnees"')));
-    expect(popup).toContain('id="lien-saisie"');
-    expect(popup).toContain('id="reglage-essai"');
+    const popup = html.slice(html.indexOf('id="settings-popup"'), html.indexOf('</header>'));
+    // Les outils de test : cachés, montrés par ?outils (src/main.ts).
+    const caches = popup.split('\n').filter((l) => l.includes(' data-outil hidden'));
+    expect(caches).toHaveLength(4);
+    for (const x of ['id="lien-saisie"', 'id="reglage-essai"', 'id="reglage-mesures"']) expect(caches.some((l) => l.includes(x))).toBe(true);
+    expect(popup).toMatch(/data-outil hidden>\s*<span class="reglage-nom">Rendu/);
   });
 
   it('Trouver ou Reconnaître sur la série « essai »', () => {
@@ -846,7 +849,7 @@ describe('la vue Jouer : Classé › Capitales', () => {
     expect(ligne('sansfaute')).not.toContain('9/14');
     expect(j.panneau.querySelector('h2')?.textContent).toBe('Classé›Capitales›Océanie');
     j.panneau.querySelector('#jouer-aide')!.click();
-    expect(j.panneau.querySelector('#jouer-regles')!.innerText).toContain('Sans faute : les lieux de la série');
+    expect(j.panneau.querySelector('#jouer-regles')!.innerText).toContain('Sans faute : 15 s par question, la première erreur arrête la partie.');
   });
 
   it('un Chrono des capitales : les capitales chargées dans Jouer, puis la partie part (branche classe, sujet capitales)', async () => {
@@ -914,7 +917,7 @@ describe('la vue Jouer : le sujet Drapeaux', () => {
     aide.click();
     // En Entraînement, les quatre choix des QCM (Apprendre, Reconnaître) et leurs touches.
     expect(j.panneau.querySelector('#jouer-regles')!.innerText).toBe(`${textes.jouer.visuel} ${textes.jouer.visuel_choix}`);
-    expect(textes.jouer.visuel).toMatch(/visuels/);
+    expect(textes.jouer.visuel).toMatch(/lecteurs d.écran/);
     // Les autres sujets d'Entraînement : pas de « ? » (rien ne change pour eux).
     j.ouvrir('entrainement', 'capitales', 'Africa');
     expect(j.panneau.querySelector('#jouer-aide')).toBeNull();
@@ -950,7 +953,7 @@ describe('la vue Jouer : le sujet Drapeaux', () => {
     expect(j.panneau.querySelector('[data-mode="chrono"]')!.innerText).not.toContain('toucher');
     j.panneau.querySelector('#jouer-aide')!.click();
     const regles = j.panneau.querySelector('#jouer-regles')!.innerText;
-    expect(regles).toContain('15 s par question pour régler le curseur');
+    expect(regles).toContain('15 s par question, juste à ×1,5 près');
     expect(regles).not.toContain('un seul toucher');
     // Ni fiches-monde.json ni le morceau du curseur pour afficher Jouer.
     expect(demandes).toEqual([]);
@@ -1000,7 +1003,7 @@ describe('la vue Jouer : le sujet Drapeaux', () => {
     expect(j.panneau.querySelector('h2')?.textContent).toBe('Classé›Drapeaux›Océanie');
     j.panneau.querySelector('#jouer-aide')!.click();
     const regles = j.panneau.querySelector('#jouer-regles')!.innerText;
-    expect(regles).toContain('Sans faute : les lieux de la série');
+    expect(regles).toContain('Sans faute : 15 s par question, la première erreur arrête la partie.');
     expect(regles).not.toContain('Minute');
     expect(regles).toContain(textes.jouer.visuel);
     // Les épreuves se jouent sur la carte : ni quatre choix ni touches 1 à 4.
@@ -1117,7 +1120,7 @@ describe('la vue Jouer : le sujet Océans et mers', () => {
     // « ? » : les règles des deux épreuves, sans l'aide des exercices visuels (les drapeaux seuls).
     j.panneau.querySelector('#jouer-aide')!.click();
     const regles = j.panneau.querySelector('#jouer-regles')!.innerText;
-    expect(regles).toContain('Sans faute : les lieux de la série');
+    expect(regles).toContain('Sans faute : 15 s par question, la première erreur arrête la partie.');
     expect(regles).not.toContain(textes.jouer.visuel);
     expect(demandes).toEqual([]);
     expect(mersChargees()).toBeNull();

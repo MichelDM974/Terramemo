@@ -151,7 +151,7 @@ describe('écran des classements', () => {
     expect(sujets('#classements-autres')).toEqual(['Pays', 'Capitales', 'Drapeaux', 'Silhouettes', 'Voisins', 'Villes', 'Habitants', 'Superficies', 'Océans et mers', 'Pays', 'Capitales', 'Drapeaux', 'Silhouettes', 'Voisins', 'Villes', 'Habitants', 'Superficies', 'Océans et mers', 'Communes']);
     expect(plus.textContent).toBe(T.masquer_epreuves);
     // Toutes lues : « pas encore classé », et plus aucun bouton pour les chercher (ticket #38).
-    expect(racine.querySelector(`#classements-autres .essai-serie[data-epreuve="${idEpreuve('Asia')}"]`)!.innerText).toContain(T.pas_classe);
+    expect(racine.querySelector(`#classements-autres .essai-serie[data-epreuve="${idEpreuve('Asia')}"]`)!.getAttribute('aria-label')).toContain(T.pas_classe);
     expect(p.querySelectorAll('.classements-chercher')).toHaveLength(0);
     expect(p.querySelectorAll('#classements-autres .classements-sujet button')).toHaveLength(EPREUVES_CLASSEES.length - 3);
   });
@@ -207,9 +207,9 @@ describe('écran des classements', () => {
     expect(lignes('#classements-mes')).toEqual(['general', ...epreuvesClassees()]);
     expect(lignes('#classements-mes').slice(-4)).toEqual(['quiz:general:facile', 'quiz:general:moyen', 'quiz:general:difficile', 'quiz:general:expert']);
     const nomQuiz = p.querySelector('.essai-serie[data-epreuve="quiz:general:moyen"] .essai-serie-nom')!.textContent;
-    expect(nomQuiz).toBe(`Moyen${T.pas_classe}`);
+    expect(nomQuiz).toBe('Moyen');
     const nomMers = p.querySelector('.essai-serie[data-epreuve="sansfaute:mers:mers"] .essai-serie-nom')!.textContent;
-    expect(nomMers).toBe(`Océans et mers${T.pas_classe}`);
+    expect(nomMers).toBe('Océans et mers');
   });
 
   it('une ligne ouvre les dix premiers de son épreuve, « ‹ Classements » ramène à la liste', async () => {
@@ -276,7 +276,7 @@ describe('écran des classements', () => {
     expect(p.innerText).toContain(T.classements_aucune);
     expect(lignes('#classements-mes')).toHaveLength(EPREUVES_CLASSEES.length + 1);
     expect(racine.querySelectorAll('#classements-mes .classements-chercher')).toHaveLength(0);
-    expect(racine.querySelector(`#classements-mes .essai-serie[data-epreuve="${idEpreuve('Asia')}"]`)!.innerText).toContain(T.pas_classe);
+    expect(racine.querySelector(`#classements-mes .essai-serie[data-epreuve="${idEpreuve('Asia')}"]`)!.getAttribute('aria-label')).toContain(T.pas_classe);
     toutesMesPlaces.mockRejectedValue(new Error('hors ligne'));
     p = ouvrir();
     await attendre();

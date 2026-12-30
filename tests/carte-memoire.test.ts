@@ -117,6 +117,10 @@ describe('carte de la mémoire : le sujet montré', () => {
     c.choisir('monde', 'capitales');
     expect(c.detail('monde', 'ITA', true)).toBe(`${P.nom} : ${P.jamais} · ${F.nom} : résolue 1 fois · ${M.revient_demain}`);
     expect(c.detail('monde', 'GIB', false)).toBeNull();
+    // La barre de l'accueil : les seuls sujets déjà vus ; le reste est dans la fiche.
+    expect(c.vus('monde', 'ITA', true)).toEqual([`${F.nom} : résolue 1 fois · ${M.revient_demain}`]);
+    expect(c.vus('monde', 'DEU', true)).toEqual([]);
+    expect(c.vus('monde', 'GIB', false)).toEqual([]);
   });
 
   it('choix gardé sur l’appareil, par terrain ; Pays par défaut ; stockage refusé : pour la page', async () => {

@@ -279,7 +279,7 @@ describe('la barre : un bouton, une ligne de faits, un chevron', () => {
 
   it('la barre porte les classes de la hauteur du cas complet dès qu’un lieu est affiché, avec et sans la ligne de la mémoire (la hauteur elle-même : ui_fiche du pilote)', async () => {
     let actif = true;
-    const memoire = { details: () => (actif ? ['Vu 2 fois · revient demain'] : null), actif: () => actif, detail: () => null, sujets: () => [], sujet: () => 'pays', choisir() {}, teintes: () => null, maitrises: () => null } as unknown as CarteMemoire;
+    const memoire = { details: () => null, vus: () => (actif ? ['Vu 2 fois · revient demain'] : []), detail: () => null, sujets: () => [], sujet: () => 'pays', choisir() {}, teintes: () => null, maitrises: () => null } as unknown as CarteMemoire;
     const v = monter({ memoire });
     v.vue.activer();
     expect(v.barre().classList.contains('barre-lieu')).toBe(false);
@@ -291,7 +291,7 @@ describe('la barre : un bouton, une ligne de faits, un chevron', () => {
     v.toucher('FRA');
     expect(v.barre().classList.contains('barre-lieu')).toBe(true);
     expect(v.barre().classList.contains('barre-avec-memoire')).toBe(false);
-    // La règle : la ligne de faits (et celle de la mémoire, réglage actif) gardent leur place même vides.
+    // La règle : la ligne de faits (et celle de la mémoire, pour un lieu déjà vu) gardent leur place.
     const css = readFileSync('src/carte.css', 'utf8');
     expect(css).toMatch(/#barre-carte\.barre-lieu \.barre-faits, #barre-carte\.barre-lieu\.barre-avec-memoire \.barre-memoire \{ display: block; min-height: 1\.35em; \}/);
   });
@@ -420,7 +420,7 @@ describe('la fiche', () => {
   it('la mémoire : une ligne par sujet ; aucune section pour un territoire', async () => {
     const memoire = {
       details: (_t: string, _id: string, jouable: boolean) => (jouable ? ['Pays : vu 4 fois · revient dans 5 j', 'Capitale : jamais vue'] : null),
-      actif: () => true,
+      vus: () => [],
       detail: () => null,
       sujets: () => [],
       sujet: () => 'pays',
@@ -719,7 +719,7 @@ describe('la fiche : le bloc Mémoire et « Apprendre ce lieu » (lot F7)', () =
   /** Une mémoire dont les lignes ne viennent que si la fiche les demande malgré le réglage coupé (§ 5.5). */
   const coupee = {
     details: (_t: string, _id: string, jouable: boolean, malgre?: boolean) => (jouable && malgre ? ['Pays : vu 1 fois · revient demain', 'Capitale : jamais vue', 'Drapeau : jamais vu'] : null),
-    actif: () => false,
+    vus: () => [],
     detail: () => null,
     sujets: () => [],
     sujet: () => 'pays',

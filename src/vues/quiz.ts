@@ -47,7 +47,7 @@ import { profilModifie } from '../sync/pont';
 import { NIVEAU_QUIZ, adresse, nomDifficulte, nomQuiz, nomSujet } from './arbre';
 import { ANNONCE_MS, ATTENTE_IMAGE_MS, CHARGEMENT_VU_MS } from './chrono';
 import { blocClassement, lirePseudo, publierPartie } from './classement';
-import { chargementSujet, creer, croix, ficheDe, ligneFiche, mersPosees, pastillesPour, rendreFocusLigne, texteBilanFaux, type ContexteVue, type Vue } from './commun';
+import { chargementSujet, creer, croix, ecrireRetro, ficheDe, ligneFiche, mersPosees, pastillesPour, rendreFocusLigne, texteBilanFaux, type ContexteVue, type Vue } from './commun';
 import { boutonDefier } from './defier';
 import { creerJauge } from './jauge';
 import { fmtJustes, fmtTemps, scoreCourt, scoreLong } from './scores';
@@ -420,9 +420,9 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
 
   /** La correction sur la carte et les boutons, et la rétroaction. */
   function corriger(q: Question, r: Repondu): void {
-    const { juste, texte } = affiche.corriger(q, r);
+    const { juste, texte, lu } = affiche.corriger(q, r);
     retro.className = `essai-retro ${juste ? 'juste' : 'faux'}`;
-    retro.textContent = texte;
+    ecrireRetro(retro, texte, lu);
   }
 
   /** Le délai de la question est écoulé : une erreur. */

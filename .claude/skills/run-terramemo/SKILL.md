@@ -8,7 +8,7 @@ description: Lancer, piloter, photographier et MESURER Terramemo (site TypeScrip
 Site statique TypeScript + Vite sans framework (`src/`, carte d3-geo : la
 carte qui tourne en Canvas 2D (rendu `canvas`, **celui par défaut**,
 décision « Rendu par défaut » du 06/11) ou en WebGL2 (rendu `webgl`) ; SVG
-en rendus `g` et `css` ; tous au choix dans ⚙ ; l'île toujours en SVG),
+en rendus `g` et `css` ; tous au choix dans ⚙ avec `?outils` ; l'île toujours en SVG),
 emballé en APK par Capacitor (`android/`). **Pas de serveur à soi** : le
 stockage est dans le navigateur (profil jetable du chromium du driver ;
 sur le téléphone, `mesurer` vide les caches de l'origine mesurée, jamais
@@ -92,7 +92,8 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   seulement « cachés »), `2-pays-touche` (Suisse), `3-toucher-faux` et
   `4-toucher-juste` (l'Essai J0, lancé depuis ⚙ : `#reglage-essai
   [data-mode=localiser]`), `5-saisie` (« sai » dans le champ réglé),
-  `6-reglages` (⚙, avec l'Essai J0), `6b-credits`, `6c-credits-bas` et
+  `6-reglages` (⚙ avec `?outils` : le rendu, les mesures, l'essai des claviers et
+  l'Essai J0, cachés sans ce paramètre), `6b-credits`, `6c-credits-bas` et
   `6d-credits-licences` (#20 : textes des licences dépliés, lus en entier)
   (`ui_credits` : l'écran Crédits par « Crédits et licences » de ⚙, en
   haut puis en bas ; `DÉFAUT` s'il manque une donnée, une bibliothèque,

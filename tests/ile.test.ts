@@ -312,14 +312,8 @@ describe('crédits et textes', () => {
     // ~353 px en Inter à 0,7rem (11,2 px) : tient à 384 px moins 2 × 8 px.
     // Au-delà de 62 caractères, à remesurer (fontTools sur InterVariable.woff2).
     expect(m.length).toBeLessThanOrEqual(62);
-    expect(textes.credits.reglages).toContain('Natural Earth');
-    expect(textes.credits.reglages).toContain('IGN');
     // Insécables : jamais « : IGN » en début de ligne ni « Licence » / « Ouverte 2.0 » coupés.
-    for (const t of [textes.credits.carte, textes.credits.reglages]) {
-      expect(t).not.toMatch(/ [:;]/);
-      expect(t).toContain('Licence\u00a0Ouverte\u00a02.0');
-      expect(t).toContain('ADMIN\u00a0EXPRESS');
-    }
+    expect(textes.credits.carte).not.toMatch(/ [:;]/);
   });
 
   it('bloc terrains : l’île n’y garde que sa série et son libellé ; ses textes de jeu sont ceux des communes (textes.sujets)', () => {

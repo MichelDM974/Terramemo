@@ -19,7 +19,7 @@ import { SITE } from '../site';
 import { depuisAncre, nomDifficulte, nomSujet } from './arbre';
 import { nomSerie, SERIE_TOUS, seriesMonde } from './cibles';
 import { lirePseudo } from './classement';
-import { creer, croix, pastillesPour, type ContexteVue, type Vue } from './commun';
+import { creer, croix, ecrireRetro, pastillesPour, type ContexteVue, type Vue } from './commun';
 import { blocInviter, type BlocInviter } from './inviter';
 import { creerJauge } from './jauge';
 import { creerAfficheur, type Repondu } from './question';
@@ -495,7 +495,7 @@ export function vueDirect(ctx: ContexteVue, o: OptionsDirect): Vue {
       jauge.figer();
       const r = affiche.corriger(q, p.reponse ?? { expire: true });
       retro.className = `essai-retro ${r.juste ? 'juste' : 'faux'}`;
-      retro.textContent = r.texte;
+      ecrireRetro(retro, r.texte, r.lu);
     } else if (!connecte) retro.textContent = T.coupe;
     else if (p.reponse) direAttente(s);
     else if (retro.textContent === T.coupe) retro.textContent = '';

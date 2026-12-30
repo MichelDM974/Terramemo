@@ -358,12 +358,12 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
     nom.textContent = mer ? (nomsMersCharges()?.[id] ?? C.mer) : sujetCarte ? rendu(sujetCarte, t.donnees).lieu(id) : id;
     const statut = e ? LIBELLE_STATUT[e.pays.statut] : '';
     detail.textContent = [statut, via === 'pastille' ? C.par_pastille : via === 'proche' ? C.au_plus_pres : ''].filter(Boolean).join(' · ');
-    // La ligne de la mémoire, à part (§ 4.1) ; sa place réservée tant que le réglage est actif, même vide (un territoire).
-    memoireLigne.textContent = o.memoire?.details(t.nom, id, mer || e?.pays.statut === 'jouable')?.join(' · ') ?? '';
+    // La ligne de la mémoire, à part (§ 4.1) : ce qui a déjà été vu, le reste est dans la fiche ; aucune place prise si elle est vide.
+    memoireLigne.textContent = o.memoire?.vus(t.nom, id, mer || e?.pays.statut === 'jouable').join(' · ') ?? '';
     barre.dataset.id = id;
     // La hauteur du cas complet dès qu'un lieu est affiché : la ligne de faits arrive dans une place déjà là (§ 4.1).
     barre.classList.add('barre-lieu');
-    barre.classList.toggle('barre-avec-memoire', !!o.memoire?.actif());
+    barre.classList.toggle('barre-avec-memoire', !!memoireLigne.textContent);
     poserFaits(false);
   }
 

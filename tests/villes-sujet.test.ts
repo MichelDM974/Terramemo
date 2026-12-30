@@ -108,12 +108,12 @@ describe('Trouver une ville (D610, D611)', () => {
     const p = lancer([LYON.id], 'localiser');
     const retro = () => p.el('#barre-essai .essai-retro').textContent;
     toucher(p.v, { juste: false, pick: desi(PARIS.id), distance_km: 240 });
-    expect(retro()).toMatch(/^Faux : à 240\s?km, plus près de Paris\. Bonne réponse : Lyon, en vert : touche-la\.$/);
+    expect(retro()).toMatch(/^À 240\s?km, plus près de Paris\. Touche le cercle vert\.$/);
     expect(p.marques).toEqual(['Paris:faux', 'étiquette Paris:faux', 'Lyon:juste', `anneau ${LYON.point.join(',')}:juste:16`, 'étiquette Lyon:juste', 'anneau 5,46:choisi:5']);
     toucher(p.v, { juste: false, pick: desi(LYON.id), distance_km: 135 });
-    expect(retro()).toMatch(/^Faux : à 135\s?km\. Bonne réponse/);
+    expect(retro()).toMatch(/^À 135\s?km\. Touche/);
     toucher(p.v, { juste: false, pick: null, distance_km: null, lonlat: null });
-    expect(retro()).toMatch(/^Faux : hors de la carte\. /);
+    expect(retro()).toMatch(/^Hors de la carte\. /);
     p.el('#essai-passer').click();
     // La première réponse au journal : la ville la plus proche du doigt et la distance à la cible.
     expect(p.journal).toMatchObject([{ id: LYON.id, correct: false, reponse: PARIS.id, distance_km: 240 }]);
@@ -182,7 +182,7 @@ describe('les épreuves des villes', () => {
     expect(p.cadrages.at(-1)).toHaveLength(4);
     toucher(p.v, { juste: false, pick: desi(CAIRE.id), distance_km: 2900 });
     const retro = p.el('#barre-chrono .essai-retro').textContent;
-    expect(retro).toMatch(/^Faux : à 2\s900\s?km, plus près du Caire · bonne réponse : Lyon$/);
+    expect(retro).toMatch(/^À 2\s900\s?km, plus près du Caire$/);
     expect(p.marques).toContain('anneau 5,46:choisi:5');
     continuer(p.zone);
     const bilan = p.el('#chrono-bilan');

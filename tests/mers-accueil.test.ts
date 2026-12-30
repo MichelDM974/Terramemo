@@ -262,7 +262,7 @@ describe('accueil : la mémoire des mers (D47 a) et une mer choisie dans la rech
     maitrises: () => '0/50 maîtrisées',
     detail: (_t, id) => (id === 'medit' ? 'Vu 1 fois · revient demain' : null),
     details: (_t, id) => (id === 'medit' ? ['Vu 1 fois · revient demain'] : null),
-    actif: () => true,
+    vus: (_t, id) => (id === 'medit' ? ['Vu 1 fois · revient demain'] : []),
   });
 
   it('« Mers » : la couche fine posée sur la carte, ses zones teintées (les pays neutres) ; une mer touchée allumée, avec sa mémoire', async () => {

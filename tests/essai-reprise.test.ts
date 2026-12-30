@@ -207,7 +207,7 @@ describe('Toucher : retour dans la vue pendant une question', () => {
     toucher(v.vue, false);
     const message = v.retro.textContent;
     const avant = [...v.marques];
-    expect(message).toContain('Faux');
+    expect(message).toContain('Touche la zone verte.');
     expect(avant).toContain(`${v.cible()}:juste`);
     expect(avant.some((m) => m.endsWith(':faux'))).toBe(true);
     v.vue.desactiver();
@@ -822,16 +822,13 @@ describe('Toucher : le rendu du sujet', () => {
   const NOMS_FE: Record<string, string> = { FRA: 'France', ESP: 'Espagne' };
 
   it('pays et communes : « Touche : » et le nom, la suite d’un faux de leur sujet, le bilan par le nom', () => {
-    for (const [sujet, suite] of [
-      ['pays', 'touche-le.'],
-      ['communes', 'touche-la.'],
-    ] as const) {
+    for (const sujet of ['pays', 'communes'] as const) {
       const v = monter();
       v.lancer({ sujet });
       const id = v.cible();
       expect(v.zone.querySelector('#barre-essai .essai-consigne')?.textContent).toBe(`Touche : ${NOMS_FE[id]}`);
       toucher(v.vue, false);
-      expect(v.retro.textContent).toBe(`Faux : la mer, à 250\u00a0km du bord. Bonne réponse : ${NOMS_FE[id] ?? id}, en vert : ${suite}`);
+      expect(v.retro.textContent).toBe('La mer, à 250\u00a0km. Touche la zone verte.');
       v.passer.click();
       v.terminer.click();
       expect(v.bilan.textContent).toContain(`${NOMS_FE[id]} : passé, premier toucher à 250`);
@@ -848,7 +845,7 @@ describe('Toucher : le rendu du sujet', () => {
     vus.push(v.barre.innerText);
     fauxSurVoisin = true;
     toucher(v.vue, false);
-    expect(v.retro.textContent).toBe(`Faux : touché ${code(autre)}, à 250\u00a0km du bord. suite ${code(id)}.`);
+    expect(v.retro.textContent).toBe(`Touché ${code(autre)}, à 250\u00a0km. suite ${code(id)}.`);
     vus.push(v.barre.innerText);
     admisSuivant = { zone: 'NE_B89', tenant: autre, sorte: 'contestee' };
     toucher(v.vue, true);
@@ -904,7 +901,7 @@ describe('Toucher : le rendu du sujet', () => {
     s.vue.reviser();
     expect(s.el('#barre-essai .essai-consigne').textContent).toBe(`Cherche : énoncé ${code('FRA')}`);
     toucher(s.vue, false);
-    expect(s.el('#barre-essai .essai-retro').textContent).toBe(`Faux : touché ${code('ESP')}, à 250\u00a0km du bord. suite ${code('FRA')}.`);
+    expect(s.el('#barre-essai .essai-retro').textContent).toBe(`Touché ${code('ESP')}, à 250\u00a0km. suite ${code('FRA')}.`);
     vus.push(s.el('#barre-essai').innerText);
     toucher(s.vue, true);
     vi.advanceTimersByTime(1200);
@@ -1089,7 +1086,7 @@ describe('Toucher : le sujet Drapeaux', () => {
     // Le drapeau de la question suivante, préchargé pendant celle-ci.
     expect(precharges).toEqual([montre(id === 'TCD' ? 'NER' : 'TCD')]);
     toucher(v.vue, false);
-    expect(v.retro.textContent).toMatch(/^Faux : la mer, à 250\u00a0km du bord\. Bonne réponse : [^,]+, en vert : touche-le\.$/);
+    expect(v.retro.textContent).toMatch(/^La mer, à 250\u00a0km\. Touche la zone verte\.$/);
     v.vue.desactiver();
     v.vue.activer();
     expect(consigne(v).querySelector('strong img')!.getAttribute('src')).toBe(montre(id));

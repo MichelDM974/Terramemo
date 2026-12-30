@@ -53,13 +53,13 @@
     "fil": "Choix faits",
     "regles": "Règles des épreuves",
     "aide": "Aide sur ces exercices",
-    "visuel": "Exercices visuels : les drapeaux sont des images, que les lecteurs d'écran ne décrivent pas avant la réponse (ils la donneraient).",
-    "visuel_choix": "Les quatre choix se touchent, ou se prennent aux touches 1 à 4 du clavier.",
-    "visuel_silhouettes": "Exercices visuels : les silhouettes sont des dessins, que les lecteurs d'écran ne décrivent pas avant la réponse (ils la donneraient).",
-    "voisins": "Voisins : touche chaque voisin, leur nombre est donné, et une faute finit la question. Un voisin qui n'est pas un pays jouable (le Kosovo pour la Serbie), ou voisin par une zone contestée (la Mauritanie pour le Maroc), ne compte ni pour ni contre. Reconnaître donne la liste des voisins : touche le pays.",
-    "villes": "Villes : touche où est la ville demandée. C'est juste à 100 km près, si aucune autre ville du jeu n'est plus près de ton doigt. Zoome pour viser : sur la carte du monde entier, 100 km font à peine un point.",
-    "grandeurs": "Habitants et Superficies : un pays est nommé, règle le curseur (glisse-le, ou − et + pour ×1,1, ou les flèches du clavier), puis Valider : juste à ×1,5 près. Reconnaître donne un nombre : choisis le pays parmi quatre.",
-    "grandeurs_trace": "Un pays touché par une zone contestée (Chypre, le Maroc, la Serbie…) : la superficie de Wikidata et celle du tracé de la carte sont justes l'une et l'autre.",
+    "visuel": "Les lecteurs d'écran ne décrivent pas les drapeaux avant la réponse.",
+    "visuel_choix": "Au clavier : touches 1 à 4.",
+    "visuel_silhouettes": "Les lecteurs d'écran ne décrivent pas les silhouettes avant la réponse.",
+    "voisins": "Touche tous les voisins du pays : une faute finit la question. Un voisin non jouable (le Kosovo) ou par une zone contestée ne compte ni pour ni contre.",
+    "villes": "Juste à 100 km près, si aucune autre ville du jeu n'est plus près de ton doigt. Zoome pour mieux viser.",
+    "grandeurs": "Règle le curseur, puis Valider : juste à ×1,5 près.",
+    "grandeurs_trace": "Pays à zone contestée (Chypre, le Maroc…) : la superficie de Wikidata et celle de la carte sont justes toutes les deux.",
     "record": "record",
     "branches": {
       "entrainement": {
@@ -105,61 +105,61 @@
       }
     },
     "exercices": {
-      "apprendre": "Les pays voisins suivants : QCM, puis les trouver sur la carte",
-      "localiser": "Touche sur la carte le lieu demandé",
-      "nommer": "Un lieu s'allume : choisis son nom parmi quatre",
+      "apprendre": "QCM, puis sur la carte",
+      "localiser": "Touche le lieu demandé",
+      "nommer": "Choisis son nom parmi quatre",
       "chrono": "{s} s par question, un seul toucher",
       "sansfaute": "{s} s par question, jusqu'à la première erreur",
       "capitales": {
-        "apprendre": "Les capitales des pays voisins suivants : QCM, puis trouver leur pays sur la carte",
-        "localiser": "Une capitale est donnée : touche son pays sur la carte",
-        "nommer": "Un pays s'allume : choisis sa capitale parmi quatre"
+        "apprendre": "QCM, puis sur la carte",
+        "localiser": "Touche le pays de la capitale",
+        "nommer": "Choisis la capitale parmi quatre"
       },
       "drapeaux": {
-        "apprendre": "Les drapeaux des pays voisins suivants : QCM, puis trouver leur pays sur la carte",
-        "localiser": "Un drapeau est montré : touche son pays sur la carte",
-        "nommer": "Un pays s'allume : choisis son drapeau parmi quatre"
+        "apprendre": "QCM, puis sur la carte",
+        "localiser": "Touche le pays du drapeau",
+        "nommer": "Choisis le drapeau parmi quatre"
       },
       "silhouettes": {
-        "apprendre": "Les silhouettes des pays voisins suivants : QCM, puis trouver leur pays sur la carte",
-        "localiser": "Une silhouette est montrée : touche son pays sur la carte",
-        "nommer": "Une silhouette est montrée : choisis son pays parmi quatre"
+        "apprendre": "QCM, puis sur la carte",
+        "localiser": "Touche le pays de la silhouette",
+        "nommer": "Choisis le pays parmi quatre"
       },
       "voisins": {
-        "apprendre": "Les pays voisins suivants : QCM sur leurs voisins, puis toucher leurs voisins sur la carte",
-        "localiser": "Un pays est nommé : touche tous ses voisins",
-        "nommer": "Ses voisins sont nommés : touche le pays",
+        "apprendre": "QCM, puis sur la carte",
+        "localiser": "Touche tous les voisins du pays",
+        "nommer": "Trouve le pays par ses voisins",
         "chrono": "4 s plus 2 s par voisin, une faute finit la question",
         "sansfaute": "4 s plus 2 s par voisin, jusqu'à la première erreur"
       },
       "villes": {
-        "apprendre": "Les villes voisines suivantes : QCM, puis les trouver sur la carte",
-        "localiser": "Une ville est nommée : touche où elle est, à 100 km près",
-        "nommer": "Un point s'allume : choisis le nom de la ville parmi quatre",
+        "apprendre": "QCM, puis sur la carte",
+        "localiser": "Touche la ville, à 100 km près",
+        "nommer": "Choisis la ville parmi quatre",
         "chrono": "{s} s par question, un seul toucher, à 100 km près",
         "sansfaute": "{s} s par question, à 100 km près, jusqu'à la première erreur"
       },
       "habitants": {
-        "apprendre": "Les habitants des pays voisins suivants : QCM, puis le curseur",
-        "localiser": "Un pays est nommé : règle le curseur sur ses habitants",
-        "nommer": "Un nombre d'habitants est donné : choisis le pays parmi quatre",
+        "apprendre": "QCM, puis le curseur",
+        "localiser": "Règle le curseur sur ses habitants",
+        "nommer": "Choisis le pays parmi quatre",
         "chrono": "{s} s par question, au curseur",
         "sansfaute": "{s} s par question, au curseur, jusqu'à la première erreur"
       },
       "superficies": {
-        "apprendre": "Les superficies des pays voisins suivants : QCM, puis le curseur",
-        "localiser": "Un pays est nommé : règle le curseur sur sa superficie",
-        "nommer": "Une superficie est donnée : choisis le pays parmi quatre",
+        "apprendre": "QCM, puis le curseur",
+        "localiser": "Règle le curseur sur sa superficie",
+        "nommer": "Choisis le pays parmi quatre",
         "chrono": "{s} s par question, au curseur",
         "sansfaute": "{s} s par question, au curseur, jusqu'à la première erreur"
       },
       "mers": {
-        "apprendre": "Les océans, puis les mers voisines suivantes : QCM, puis les trouver sur la carte",
-        "localiser": "Une mer est nommée : touche-la sur la carte",
-        "nommer": "Une mer s'allume : choisis son nom parmi quatre"
+        "apprendre": "QCM, puis sur la carte",
+        "localiser": "Touche la mer demandée",
+        "nommer": "Choisis son nom parmi quatre"
       },
       "communes": {
-        "apprendre": "Les communes voisines suivantes : QCM, puis les trouver sur la carte"
+        "apprendre": "QCM, puis sur la carte"
       }
     },
     "essai_aide": "(précision, J0)"
@@ -194,8 +194,8 @@
     "admis_voisins": " (mêmes voisins que {zone})",
     "essai_un": "{n} essai",
     "essais": "{n} essais",
-    "faux": "Faux : {touche}{ou}. {suite}",
-    "faux_ou": ", à {km} du bord",
+    "faux": "{touche}{ou}. {suite}",
+    "faux_ou": ", à {km}",
     "bilan_titre": "Bilan · {serie}",
     "bilan_resume": "{premiers} / {n} justes du premier coup, {justes} / {n} au bout du compte · {essais} essai(s) en moyenne · temps médian {temps}",
     "bilan_vide": "Aucune cible jouée.",
@@ -232,7 +232,7 @@
     "periode": "Période du classement",
     "toujours": "Toujours",
     "semaine": "Cette semaine",
-    "pseudo_aide": "Publie tes records au classement : choisis un pseudo, visible de tous. Un pseudo, une place : prends le même sur chaque appareil. Seul un compte le réserve : sans compte, qui le choisit la partage.",
+    "pseudo_aide": "Choisis un pseudo, visible de tous.",
     "pseudo_placeholder": "Pseudo (2 à 20 caractères)",
     "pseudo_invalide": "Le pseudo fait de 2 à 20 caractères, en lettres ordinaires, sans « / ».",
     "pseudo_pris": "Ce pseudo appartient à un compte : choisis-en un autre, ou connecte-toi si c'est le tien.",
@@ -240,7 +240,7 @@
     "pseudo_reserve": "« Guest- » suivi d'un numéro est réservé aux invités : choisis un autre pseudo.",
     "pseudo_actuel": "Pseudo : {pseudo}",
     "pseudo_compte": "Pseudo du compte : {pseudo}",
-    "avec_compte": "Avec un compte, ton pseudo et tes records te suivent",
+    "avec_compte": "Garder mon pseudo avec un compte",
     "changer": "Changer",
     "publier": "Publier",
     "publication": "Publication…",
@@ -252,9 +252,9 @@
     "vide": "Personne n'est encore classé : à toi de jouer.",
     "joueurs": "{n} joueur(s) classé(s)",
     "classements_titre": "Classements",
-    "classements_aide": "Ta place dans chaque épreuve classée. Touche une ligne pour voir ses dix premiers.",
-    "classements_sans_pseudo": "Tu n'es pas encore classé : choisis un pseudo à la fin d'une épreuve classée (Chrono ou Sans faute). Touche une épreuve pour voir ses dix premiers.",
-    "classements_invite": "Tu n'es pas encore classé : termine une épreuve classée (Chrono ou Sans faute) pour y entrer. Touche une épreuve pour voir ses dix premiers.",
+    "classements_aide": "Touche une ligne pour voir ses dix premiers.",
+    "classements_sans_pseudo": "Termine une épreuve classée pour entrer ici.",
+    "classements_invite": "Termine une épreuve classée pour entrer ici.",
     "classements_aucune": "Aucune place trouvée pour cette période : joue une épreuve classée pour entrer au classement.",
     "toutes_epreuves": "Toutes les épreuves",
     "masquer_epreuves": "Masquer les autres épreuves",
@@ -284,15 +284,15 @@
     "continuer": "Continuer",
     "chrono": {
       "nom": "Chrono",
-      "aide": "Toutes les questions de la série dans le désordre, {s} s par question, un seul toucher : ton score est la part de justes ; à égalité, le temps total départage.",
-      "aide_voisins": "Tous les pays de la série dans le désordre, 4 s plus 2 s par voisin à trouver (6 s pour le Portugal, 32 s pour la Chine) : une question est juste quand tous ses voisins sont touchés sans faute. Ton score est la part de justes ; à égalité, le temps total départage.",
-      "aide_grandeurs": "Tous les pays de la série dans le désordre, {s} s par question pour régler le curseur et valider, juste à ×1,5 près : ton score est la part de justes ; à égalité, le temps total départage."
+      "aide": "{s} s par question, un seul essai. À égalité, le plus rapide gagne.",
+      "aide_voisins": "4 s plus 2 s par voisin, une faute finit la question. À égalité, le plus rapide gagne.",
+      "aide_grandeurs": "{s} s par question, juste à ×1,5 près. À égalité, le plus rapide gagne."
     },
     "sansfaute": {
       "nom": "Sans faute",
-      "aide": "Les lieux de la série dans le désordre, {s} s par question, un seul toucher : la partie s'arrête à la première erreur. Ton score est la part de la série faite d'affilée (100 % : toute la série sans erreur) ; à égalité, le plus rapide.",
-      "aide_voisins": "Les pays de la série dans le désordre, 4 s plus 2 s par voisin à trouver : la partie s'arrête à la première question manquée. Ton score est la part de la série faite d'affilée (100 % : toute la série sans erreur) ; à égalité, le plus rapide.",
-      "aide_grandeurs": "Les pays de la série dans le désordre, {s} s par question au curseur, juste à ×1,5 près : la partie s'arrête à la première erreur. Ton score est la part de la série faite d'affilée (100 % : toute la série sans erreur) ; à égalité, le plus rapide.",
+      "aide": "{s} s par question, la première erreur arrête la partie. À égalité, le plus rapide gagne.",
+      "aide_voisins": "4 s plus 2 s par voisin, la première erreur arrête la partie. À égalité, le plus rapide gagne.",
+      "aide_grandeurs": "{s} s par question, juste à ×1,5 près, la première erreur arrête la partie. À égalité, le plus rapide gagne.",
       "compte": "{n} d'affilée",
       "score": "{n} d'affilée sur {total} · {pourcent}",
       "parfait": "Sans faute : {total} sur {total} !",
@@ -306,8 +306,8 @@
     "general_detail": "{justes} sur {total}",
     "en_temps": "{score} en {temps}",
     "juste": "Juste{admis}",
-    "faux": "Faux : {touche}, à {km} du bord · bonne réponse : {cible}",
-    "faux_ecart": "Faux : {ecart} · bonne réponse : {cible}",
+    "faux": "{touche}, à {km}",
+    "faux_ecart": "{ecart}",
     "bilan_faux": "{pays} → {touche}, à {km}",
     "bilan_faux_touche": "{pays} → {touche}"
   },
@@ -322,7 +322,7 @@
       "n": "{n} pays",
       "enonce": "Touche : ",
       "consigne_nommer": "Quel est ce pays ?",
-      "faux_suite": "Bonne réponse : {cible}, en vert : touche-le.",
+      "faux_suite": "Touche la zone verte.",
       "expire": "Temps écoulé · bonne réponse : {cible}, en vert",
       "la_mer": "la mer",
       "rate_km": "{nom} : touché à {km} du bord",
@@ -342,7 +342,7 @@
       "n": "{n} capitales",
       "enonce": "Pays dont la capitale est : ",
       "consigne_nommer": "Quelle est sa capitale ?",
-      "faux_suite": "Bonne réponse : {cible}, en vert : touche-le.",
+      "faux_suite": "Touche la zone verte.",
       "expire": "Temps écoulé · bonne réponse : {cible}, en vert",
       "la_mer": "la mer",
       "rate_km": "{nom} : touché à {km} du bord",
@@ -362,7 +362,7 @@
       "n": "{n} drapeaux",
       "enonce": "Pays de ce drapeau : ",
       "consigne_nommer": "Quel est son drapeau ?",
-      "faux_suite": "Bonne réponse : {cible}, en vert : touche-le.",
+      "faux_suite": "Touche la zone verte.",
       "expire": "Temps écoulé · bonne réponse : {cible}, en vert",
       "la_mer": "la mer",
       "rate_km": "{nom} : touché à {km} du bord",
@@ -382,7 +382,7 @@
       "n": "{n} silhouettes",
       "enonce": "Pays de cette silhouette : ",
       "consigne_nommer": "Quel est ce pays ?",
-      "faux_suite": "Bonne réponse : {cible}, en vert : touche-le.",
+      "faux_suite": "Touche la zone verte.",
       "expire": "Temps écoulé · bonne réponse : {cible}, en vert",
       "la_mer": "la mer",
       "rate_km": "{nom} : touché à {km} du bord",
@@ -402,7 +402,7 @@
       "n": "{n} pays",
       "enonce": "Pays qui a pour seuls voisins : ",
       "consigne_nommer": "Quel pays a pour seuls voisins :",
-      "faux_suite": "Bonne réponse : {cible}, en vert : touche-le.",
+      "faux_suite": "Touche la zone verte.",
       "expire": "Temps écoulé · bonne réponse : {cible}",
       "la_mer": "la mer",
       "rate_km": "{nom} : touché à {km} du bord",
@@ -422,7 +422,7 @@
       "n": "{n} villes",
       "enonce": "Touche : ",
       "consigne_nommer": "Quelle est cette ville ?",
-      "faux_suite": "Bonne réponse : {cible}, en vert : touche-la.",
+      "faux_suite": "Touche le cercle vert.",
       "expire": "Temps écoulé · bonne réponse : {cible}, en vert",
       "la_mer": "hors de la carte",
       "rate_km": "{nom} : touché à {km}",
@@ -484,7 +484,7 @@
       "enonce": "Touche : ",
       "consigne_nommer": "Quelle est cette mer ?",
       "consigne_ocean": "Quel est cet océan ?",
-      "faux_suite": "Bonne réponse : {cible}, en vert : touche-la.",
+      "faux_suite": "Touche la zone verte.",
       "expire": "Temps écoulé · bonne réponse : {cible}, en vert",
       "la_mer": "hors de la carte",
       "rate_km": "{nom} : à {km} du bord",
@@ -505,7 +505,7 @@
       "n": "{n} communes",
       "enonce": "Touche : ",
       "consigne_nommer": "Quelle est cette commune ?",
-      "faux_suite": "Bonne réponse : {cible}, en vert : touche-la.",
+      "faux_suite": "Touche la zone verte.",
       "expire": "Temps écoulé · bonne réponse : {cible}, en vert",
       "la_mer": "la mer",
       "rate_km": "{nom} : touché à {km} du bord",
@@ -729,7 +729,7 @@
     "nom": "Quiz général",
     "detail": "20 questions de tous les sujets",
     "aide": "Règles du quiz",
-    "regles": "20 questions tirées à parts égales dans tous ces sujets : pays, capitales, drapeaux, villes, océans et mers. Chaque question est juste ou fausse : ton score est la part de justes (« 17/20 · 85 % ») ; à égalité, le temps total départage, une question dont le délai s'écoule comptant tout son délai. La partie compte dès sa première question : abandonnée, elle garde le score acquis, et les questions pas jouées sont fausses, sans temps. Un classement par difficulté, de toujours et de la semaine, hors du général.",
+    "regles": "20 questions, cinq sujets à parts égales ; à égalité, le plus rapide gagne. Une partie abandonnée compte : ses questions restantes sont fausses.",
     "_difficultes": "Phrase courte de chaque difficulté dans Jouer ; {qcm} et {toucher} : ses questions à 4 choix et sur la carte (src/quiz/regles.ts), {sq} et {st} : leurs secondes.",
     "difficultes": {
       "facile": {"nom": "Facile", "detail": "Lieux très connus : {qcm} questions à 4 choix, {sq} s chacune"},
@@ -831,7 +831,6 @@
     "chargement": "Chargement…"
   },
   "credits": {
-    "reglages": "Fond de carte : Natural Earth ; noms : Unicode CLDR ; communes de La Réunion : IGN, ADMIN EXPRESS (Licence Ouverte 2.0).",
     "carte": "IGN, ADMIN EXPRESS, à jour au {date} · Licence Ouverte 2.0",
     "lien": "Crédits et licences",
     "titre": "Crédits",

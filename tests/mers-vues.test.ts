@@ -121,12 +121,12 @@ describe('Trouver sous Océans et mers', () => {
     const p = lancer(['atlant']);
     const retro = () => p.el('#barre-essai .essai-retro').textContent;
     toucher(p.v, { juste: false, via: null, pick: { id: 'noire', via: 'trace' }, distance_km: 0, admis: null });
-    expect(retro()).toBe('Faux : mer Noire, à 0,0 km du bord. Bonne réponse : océan Atlantique, en vert : touche-la.');
+    expect(retro()).toBe('Mer Noire, à 0,0 km. Touche la zone verte.');
     expect(p.marques).toEqual(['noire:faux', 'atlant:juste']);
     toucher(p.v, { juste: false, via: null, pick: { id: 'ITA', via: 'trace' }, distance_km: 12, admis: null });
-    expect(retro()).toMatch(/^Faux : Italie, à 12 km du bord\./);
+    expect(retro()).toMatch(/^Italie, à 12 km\./);
     toucher(p.v, { juste: false, via: null, pick: null, distance_km: null, admis: null });
-    expect(retro()).toBe('Faux : hors de la carte. Bonne réponse : océan Atlantique, en vert : touche-la.');
+    expect(retro()).toBe('Hors de la carte. Touche la zone verte.');
     expect(retro()).not.toContain(textes.sujets.pays.la_mer);
     p.el('#essai-passer').click();
     const bilan = p.el('#essai-bilan');
@@ -283,7 +283,7 @@ describe('une épreuve des mers (vues/chrono.ts : le chemin de rendu et de notat
       } else {
         note = { juste: false, via: null, pick: { id: 'noire', via: 'trace' }, distance_km: 0, admis: null };
         v.toucher?.(1, 1, {} as PointerEvent);
-        expect(retro()).toMatch(/^Faux : mer Noire, à 0,0 km du bord · bonne réponse : (mer|océan) /);
+        expect(retro()).toMatch(/^Mer Noire, à 0,0 km$/);
       }
     }
     expect(vues.sort()).toEqual(['atlant', 'medit']);
@@ -328,7 +328,7 @@ describe('une épreuve des mers (vues/chrono.ts : le chemin de rendu et de notat
       } else if (cible === 'medit') {
         fausses++;
         p.toucher(NOIRE);
-        expect(p.retro()).toMatch(/^Faux : mer Noire, à 0,0 km du bord · bonne réponse : (mer|océan) /);
+        expect(p.retro()).toMatch(/^Mer Noire, à 0,0 km$/);
       } else p.toucher({ juste: true, via: 'trace', pick: { id: cible, via: 'trace' }, distance_km: 0, admis: null });
     }
     expect(vues).toEqual(new Set(IDS_MERS));
@@ -357,7 +357,7 @@ describe('une épreuve des mers (vues/chrono.ts : le chemin de rendu et de notat
     vi.advanceTimersByTime(1_000);
     expect(p.consigne().textContent).toBe('Touche : océan Atlantique');
     p.toucher(NOIRE);
-    expect(p.retro()).toMatch(/^Faux : mer Noire, à 0,0 km du bord · bonne réponse : (mer|océan) /);
+    expect(p.retro()).toMatch(/^Mer Noire, à 0,0 km$/);
     expect(p.marques).toEqual(['atlant:juste', 'noire:faux']);
     expect(p.cadrages).toEqual([]);
     vi.advanceTimersByTime(2_000);

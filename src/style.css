@@ -308,6 +308,8 @@ header .tagline {
 }
 
 .settings-popup h3 { margin: 0 0 10px; font-size: 0.95rem; font-weight: 600; }
+/* Sous la « × » flottante : sinon elle prend de la largeur au premier réglage, qui passe sur deux lignes. */
+.settings-popup h3 + .reglage, .settings-popup .reglage[data-outil] + .reglage { clear: right; }
 .settings-popup a { color: var(--accent); }
 .reglage-outil { margin: 0 0 10px; font-size: 0.88rem; }
 .reglage-outil .hint { margin: 0; }

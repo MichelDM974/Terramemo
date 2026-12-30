@@ -38,7 +38,7 @@ import type { FormeEtape } from '../srs/seance';
 import type { Terrain } from '../terrains';
 import { adresse, niveauDe, type Lancement } from './arbre';
 import { melanger, nomSerie, type Serie } from './cibles';
-import { anneauZone, cadrerVilles, chargementSujet, creer, croix, estPetite, etiquetteUtile, ficheDe, fmtKm, fmtS, idsSerie, lieuPose, ligneFiche, optionsNoter, pastillesPour, pointTouche, poserComparaison, poserEnonce, prechargerEnonces, RAYON_TOUCHE_PX, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
+import { anneauZone, cadrerVilles, chargementSujet, creer, croix, enTete, estPetite, etiquetteUtile, ficheDe, fmtKm, fmtS, idsSerie, lieuPose, ligneFiche, optionsNoter, pastillesPour, pointTouche, poserComparaison, poserEnonce, prechargerEnonces, RAYON_TOUCHE_PX, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
 import { vueNommer, type ReponseNommer } from './nommer';
 import { vueRetournee } from './retournee';
 import { curseurCharge, rendu, voisinsCharges, type RenduSujet } from './sujets';
@@ -1013,11 +1013,11 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
           marquerTouche(id, note);
           retro.className = 'essai-retro faux';
           const ecart = rs.ecart(id, r?.id ?? null, note.distance_km);
-          retro.textContent = remplir(T.faux, {
+          retro.textContent = enTete(remplir(T.faux, {
             touche: ecart ?? rs.touche(r?.id ?? null),
             ou: ecart === null && note.distance_km != null ? remplir(T.faux_ou, { km: fmtKm(note.distance_km) }) : '',
             suite: rs.fauxSuite(id),
-          });
+          }));
         }
         return { pick: r, cible: id, juste: note.juste, distance_km: note.distance_km };
       });

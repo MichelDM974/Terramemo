@@ -223,11 +223,10 @@ describe('écran Crédits', () => {
     expect(tous).not.toMatch(/ [:;]/);
   });
 
-  it('index.html : le lien de ⚙ vers l’écran, et la ligne des données', () => {
+  it('index.html : le lien de ⚙ vers l’écran', () => {
     const html = readFileSync('index.html', 'utf8');
     const popup = html.slice(html.indexOf('id="settings-popup"'));
     expect(popup).toContain('href="#credits" id="lien-credits"');
-    expect(popup).toContain('id="credits-donnees"');
   });
 });
 
