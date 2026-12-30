@@ -279,7 +279,7 @@ interface MoteurCompte {
   contenu: HTMLDivElement;
   message: HTMLParagraphElement;
   erreur: HTMLParagraphElement;
-  /** Les autres entrées d'un invité (Google, créer un compte), sous l'erreur du formulaire ; vide ailleurs. */
+  /** L'autre entrée d'un invité (Google), sous l'erreur du formulaire ; vide ailleurs. */
   suite: HTMLDivElement;
   synchro: HTMLParagraphElement;
   activer(): void;
@@ -507,7 +507,7 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
    */
   function placerFocus(avant: Ecran): void {
     const ouvreur = annule && avant === 'creer' ? 'vers-creer' : ECRANS_QUESTION.has(avant) && fusionDepuis === 'invite' ? 'google' : null;
-    const o = ecran === 'invite' && ouvreur ? suite.querySelector<HTMLElement>(`#${ident(ouvreur)}`) : null;
+    const o = ecran === 'invite' && ouvreur ? (boutons().find((b) => b.id === ident(ouvreur)) ?? null) : null;
     const champ = Array.from(contenu.querySelectorAll<HTMLInputElement>('input')).find((i) => !i.hidden && i.getAttribute('hidden') === null && i.getAttribute('readonly') === null);
     const titre = contenu.querySelector<HTMLElement>('h3');
     titre?.setAttribute('tabindex', '-1');
@@ -822,22 +822,16 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
 
   /**
    * Sous le formulaire d'un invité : « ou », Google (ni mot de passe, ni e-mail
-   * à envoyer), « Créer un compte » ; au panneau, « Continuer en invité » suit
+   * à envoyer) ; au panneau, « Continuer en invité » suit
    * (src/vues/accueil.ts).
    */
   function autresEntrees(): Node[] {
     const google = googleOffert ? boutonGoogle(ident('google'), T.google, () => continuerGoogle('invite')) : null;
-    const versCreer = bouton(ident('vers-creer'), T.creer, () => {
-      adresseSaisie = contenu.querySelector<HTMLInputElement>(`#${ident('adresse')}`)?.value ?? adresseSaisie;
-      effacerAvis();
-      accueil?.prechauffer?.();
-      aller('creer');
-    }, 'lien');
     // Au panneau, le SDK au premier signe d'intérêt pour Google : la fenêtre s'ouvre ainsi dans le geste.
     if (google && accueil?.prechauffer) for (const ev of ['pointerenter', 'pointerdown', 'focus']) google.addEventListener(ev, () => accueil.prechauffer?.());
     return [
-      creer('p', { class: 'compte-ou', 'aria-hidden': 'true' }, T.ou),
-      creer('div', { class: 'compte-actions' }, ...(google ? [google] : []), versCreer),
+      ...(google || accueil ? [creer('p', { class: 'compte-ou', 'aria-hidden': 'true' }, T.ou)] : []),
+      ...(google ? [creer('div', { class: 'compte-actions' }, google)] : []),
       ...aideGoogle(),
       // Un invité exporte aussi son journal (§ 7.2), sans « compte » ; pas au panneau de la première ouverture.
       ...(accueil ? [] : [creer('div', { class: 'compte-liens' }, ...exportDe(ident('exporter'), 'lien'))]),
@@ -851,11 +845,18 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
       case 'echec':
         return [creer('p', { class: 'hint' }, T.chargement_echec), creer('div', { class: 'essai-actions' }, bouton(ident('recharger'), T.reessayer, () => void rafraichir(), 'principal'))];
       case 'invite': {
-        // L'adresse et le mot de passe tout de suite ; les autres entrées dessous (autresEntrees).
+        // L'adresse et le mot de passe tout de suite, « Mot de passe oublié ? » et « Créer un compte » côte à côte
+        // dessous (demande de l'utilisateur, 30/12), puis les autres entrées (autresEntrees).
         const f = formulaireConnexion(null);
         // Au panneau, le SDK au premier signe d'intérêt pour un compte.
         if (accueil?.prechauffer) for (const ev of ['focusin', 'pointerdown']) f.form.addEventListener(ev, () => accueil.prechauffer?.());
-        return [...(accueil ? [] : [creer('p', { class: 'hint' }, T.invite)]), f.form, creer('div', { class: 'compte-liens' }, f.oubli)];
+        const versCreer = bouton(ident('vers-creer'), T.creer, () => {
+          adresseSaisie = f.adresse.value;
+          effacerAvis();
+          accueil?.prechauffer?.();
+          aller('creer');
+        }, 'lien');
+        return [...(accueil ? [] : [creer('p', { class: 'hint' }, T.invite)]), f.form, creer('div', { class: 'compte-liens compte-liens-connexion' }, f.oubli, versCreer)];
       }
       case 'creer': {
         const a = champAdresse(adresseSaisie);

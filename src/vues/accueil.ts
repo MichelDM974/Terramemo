@@ -2,8 +2,8 @@
 // connexion » du 10/11, #3 ; étude du J1b, § 9, « Écran de connexion ») : un
 // panneau par-dessus la carte, figée et visible derrière un voile ; l'en-tête
 // n'est pas utilisable (inert) tant qu'on n'a pas choisi. Les entrées, dans
-// l'ordre : l'adresse et le mot de passe (et « Mot de passe oublié ? »), puis,
-// sous « ou », « Continuer avec Google », « Créer un compte » et « Continuer en invité »,
+// l'ordre : l'adresse et le mot de passe, « Mot de passe oublié ? » et « Créer un compte »
+// côte à côte, puis, sous « ou », « Continuer avec Google » et « Continuer en invité »,
 // qui ferme le panneau sans rien demander : le pseudo de l'invité, Guest-1000
 // puis Guest-1001…, vient avec son premier score publié (décision « Pseudo
 // d'invité » du 20/11/2026, src/vues/classement.ts), et un appareil qui a

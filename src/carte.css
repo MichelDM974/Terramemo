@@ -1284,7 +1284,6 @@ body[data-vue="amis"] .panneau-mesures { display: none; }
 .compte-voir::before { content: ""; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--oeil) center / contain no-repeat; mask: var(--oeil) center / contain no-repeat; }
 .compte-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
 .compte-liens { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; }
-.compte-suite .compte-actions button.lien { min-height: 44px; }
 .compte-liens button.lien, .vue-compte > .panel > button.lien { padding: 8px 0; }
 .compte-adresse { color: var(--text); font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
 .ecrans-compte .status { margin: 12px 0 0; }
@@ -1343,8 +1342,9 @@ body[data-vue="amis"] .panneau-mesures { display: none; }
 .accueil .compte-actions { flex-direction: column; align-items: stretch; gap: 10px; }
 .accueil .compte-actions button, .accueil-invite { width: 100%; min-height: 44px; }
 .accueil .compte-liens { justify-content: center; }
-/* « Mot de passe oublié ? » : 44 px au doigt, sans écarter ce qui suit. */
-.accueil #accueil-compte-oubli { min-height: 44px; }
+/* « Mot de passe oublié ? » et « Créer un compte », aux deux bords : 44 px au doigt, sans écarter ce qui suit. */
+.compte-liens-connexion, .accueil .compte-liens-connexion { justify-content: space-between; }
+.compte-liens.compte-liens-connexion button.lien { min-height: 44px; }
 .accueil .compte-form + .compte-liens { margin-top: 2px; }
 .accueil .compte-suite .compte-ou { margin-top: 4px; }
 .accueil #accueil-compte-google-aide { margin-top: 8px; }

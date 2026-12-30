@@ -186,7 +186,8 @@ describe('vue Compte', () => {
     expect(champs.map((i) => [i.id, i.getAttribute('autocomplete')])).toEqual([['compte-adresse', 'email'], ['compte-mdp', 'current-password']]);
     expect($('#compte-connecter-ok')!.className).toBe(''); // le bouton principal
     expect($('#compte-annuler')).toBeNull();
-    expect($('#compte-suite .compte-actions')!.querySelectorAll('button').map((b) => b.id)).toEqual(['compte-google', 'compte-vers-creer']);
+    expect($('.compte-liens-connexion')!.querySelectorAll('button').map((b) => b.id)).toEqual(['compte-oubli', 'compte-vers-creer']);
+    expect($('#compte-suite .compte-actions')!.querySelectorAll('button').map((b) => b.id)).toEqual(['compte-google']);
     expect($('#compte-google')!.textContent).toBe(T.google);
     // Au style de Google (« filled_black », comme Light), le « G » dans son rond : on le reconnaît.
     expect($('#compte-google')!.className).toBe('google');
@@ -1585,7 +1586,8 @@ describe('écrans des comptes au panneau de la première ouverture', () => {
     expect(c.etat).not.toHaveBeenCalled();
     expect(prechauffer).not.toHaveBeenCalled();
     expect($('#accueil-compte-form-connecter')).not.toBeNull();
-    expect($('#accueil-compte-suite .compte-actions')!.querySelectorAll('button').map((b) => b.id)).toEqual(['accueil-compte-google', 'accueil-compte-vers-creer']);
+    expect($('.compte-liens-connexion')!.querySelectorAll('button').map((b) => b.id)).toEqual(['accueil-compte-oubli', 'accueil-compte-vers-creer']);
+    expect($('#accueil-compte-suite .compte-actions')!.querySelectorAll('button').map((b) => b.id)).toEqual(['accueil-compte-google']);
     expect($('#accueil-compte-google')!.className).toBe('google');
     expect($('#accueil-compte-google-aide')).toBeNull();
     expect($('#accueil-compte-contenu')!.innerText).not.toContain(T.invite);
