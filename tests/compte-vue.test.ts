@@ -191,7 +191,7 @@ describe('vue Compte', () => {
     // Au style de Google (« filled_black », comme Light), le « G » dans son rond : on le reconnaît.
     expect($('#compte-google')!.className).toBe('google');
     expect($('#compte-google')!.textContent).toBe(T.google);
-    expect($('#compte-vers-creer')!.className).toBe('secondary');
+    expect($('#compte-vers-creer')!.className).toBe('lien'); // en bleu, comme « Mot de passe oublié ? »
     // Plus de ligne sur le domaine de Firebase sous le bouton (demande de l'utilisateur, 12/11).
     expect($('#compte-google-aide')).toBeNull();
     expect($('#compte-synchro')!.hidden).toBe(true);
@@ -207,7 +207,7 @@ describe('vue Compte', () => {
     expect([m.getAttribute('type'), m.getAttribute('autocomplete')]).toEqual(['password', 'new-password']);
     $('#compte-mdp-voir')!.click();
     expect(m.getAttribute('type')).toBe('text');
-    expect($('#compte-mdp-voir')!.textContent).toBe(T.masquer);
+    expect([$('#compte-mdp-voir')!.getAttribute('aria-pressed'), $('#compte-mdp-voir')!.getAttribute('aria-label')]).toEqual(['true', T.montrer]);
     $('#compte-mdp-voir')!.click();
     expect(m.getAttribute('type')).toBe('password');
     // La politique de confidentialité, avant de créer le compte (lot 5, § 3.2).
@@ -564,7 +564,7 @@ describe('vue Compte', () => {
     expect($('#compte-erreur')!.textContent).toBe('');
   });
 
-  it('le libellé nomme le champ sans le bouton « Montrer » (hors du label)', async () => {
+  it('le libellé nomme le champ sans l’œil (hors du label)', async () => {
     await ouvrir(fauxComptes());
     $('#compte-vers-creer')!.click();
     const label = zone.querySelector('label[for="compte-mdp"]')!;

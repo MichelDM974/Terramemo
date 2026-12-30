@@ -412,7 +412,7 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
   }
 
   /**
-   * Un champ : le libellé au-dessus, puis le champ (et son bouton « Montrer »)
+   * Un champ : le libellé au-dessus, puis le champ (et son œil)
    * sur une ligne. Le bouton reste hors du <label> : son texte n'entre pas dans
    * le nom du champ que lit le lecteur d'écran.
    */
@@ -424,14 +424,13 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
     return { label, input, ligne };
   }
 
-  /** Champ de mot de passe, avec « Montrer » / « Masquer ». */
+  /** Champ de mot de passe, avec son œil (barré quand le mot de passe se voit ; dessiné par .compte-voir). */
   function champMdp(id: string, libelle: string, autocomplete: string): { label: HTMLDivElement; input: HTMLInputElement; ligne: HTMLDivElement } {
     const c = champ(id, libelle, { type: 'password', name: id, autocomplete, minlength: '8', autocapitalize: 'off', spellcheck: 'false' });
-    const voir = creer('button', { type: 'button', class: 'secondary compte-voir', id: `${id}-voir`, 'aria-controls': id, 'aria-pressed': 'false' }, T.montrer);
+    const voir = creer('button', { type: 'button', class: 'secondary compte-voir', id: `${id}-voir`, 'aria-controls': id, 'aria-pressed': 'false', 'aria-label': T.montrer, title: T.montrer });
     voir.addEventListener('click', () => {
       const montre = c.input.getAttribute('type') === 'password';
       c.input.setAttribute('type', montre ? 'text' : 'password');
-      voir.textContent = montre ? T.masquer : T.montrer;
       voir.setAttribute('aria-pressed', String(montre));
     });
     c.ligne.append(voir);
@@ -833,7 +832,7 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
       effacerAvis();
       accueil?.prechauffer?.();
       aller('creer');
-    });
+    }, 'lien');
     // Au panneau, le SDK au premier signe d'intérêt pour Google : la fenêtre s'ouvre ainsi dans le geste.
     if (google && accueil?.prechauffer) for (const ev of ['pointerenter', 'pointerdown', 'focus']) google.addEventListener(ev, () => accueil.prechauffer?.());
     return [

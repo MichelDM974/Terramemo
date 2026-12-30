@@ -1278,9 +1278,13 @@ body[data-vue="amis"] .panneau-mesures { display: none; }
 .compte-ligne { display: flex; align-items: center; gap: 8px; }
 .compte-ligne input { flex: 1 1 auto; min-width: 0; width: 100%; margin: 0; }
 .compte-champ .compte-champ-aide { margin: 2px 0 0; }
-.compte-voir { flex: none; padding: 6px 10px; font-size: 0.8rem; }
+/* L'œil d'un mot de passe : barré quand il se voit (aria-pressed). */
+.compte-voir { flex: none; align-self: stretch; width: 44px; padding: 0; display: flex; align-items: center; justify-content: center; --oeil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E"); }
+.compte-voir[aria-pressed="true"] { --oeil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M4 4l16 16'/%3E%3C/svg%3E"); }
+.compte-voir::before { content: ""; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--oeil) center / contain no-repeat; mask: var(--oeil) center / contain no-repeat; }
 .compte-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
 .compte-liens { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; }
+.compte-suite .compte-actions button.lien { min-height: 44px; }
 .compte-liens button.lien, .vue-compte > .panel > button.lien { padding: 8px 0; }
 .compte-adresse { color: var(--text); font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
 .ecrans-compte .status { margin: 12px 0 0; }
