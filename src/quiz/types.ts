@@ -40,6 +40,8 @@ export interface Question {
   choix?: readonly string[];
   /** Au QCM du facile, l'énoncé nomme le pays (D49 d : « Quelle est la capitale du Japon ? »), la zone allumée n'étant qu'une aide. */
   nomme?: true;
+  /** Une ville au toucher, au facile et au moyen (31/12/2026) : toucher le pays qui la contient suffit (paysDeVille, map/villes.ts). */
+  auPays?: true;
   /** Le temps de la question (ms) ; au-delà, elle est fausse et compte tout ce délai. */
   delai_ms: number;
 }

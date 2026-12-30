@@ -47,7 +47,7 @@ export const scoreDe = (epreuve: string, l: LigneDefi): ScoreEpreuve => ({ point
 
 /** FNV-1a sur 32 bits des questions tirées, 8 caractères : ids dans l'ordre ; au quiz, tout ce qui se voit. */
 export function empreinte(questions: readonly (string | Question)[]): string {
-  const texte = JSON.stringify(questions.map((q) => (typeof q === 'string' ? q : [q.sujet, q.forme, q.cible, q.indice ?? '', q.choix ?? [], q.nomme ?? false, q.delai_ms])));
+  const texte = JSON.stringify(questions.map((q) => (typeof q === 'string' ? q : [q.sujet, q.forme, q.cible, q.indice ?? '', q.choix ?? [], q.nomme ?? false, q.delai_ms, ...(q.auPays ? ['pays'] : [])])));
   let h = 0x811c9dc5;
   for (const o of new TextEncoder().encode(texte)) h = Math.imul(h ^ o, 0x01000193) >>> 0;
   return h.toString(16).padStart(8, '0');

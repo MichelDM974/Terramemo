@@ -56,6 +56,23 @@ interface NomsVilles {
   rattachements: Readonly<Record<string, string>>;
 }
 
+/**
+ * Les villes dont un autre pays que celui du tracé compte aussi quand le pays suffit (paysDeVille) : le souverain d'un
+ * territoire, les deux parties d'une ville disputée. Tenue à la main, une ligne par ville à rattachement (tests).
+ */
+const AUSSI_DANS: Readonly<Record<string, readonly string[]>> = {
+  Q8646: ['CHN'], // Hong Kong
+  Q14773: ['CHN'], // Macao
+  Q1218: ['PSE'], // Jérusalem
+  Q1410: ['GBR'], // Gibraltar
+  Q3856: ['CYP'], // Nicosie
+  Q226: ['DNK'], // Nuuk
+  Q130800: ['FRA'], // Papeete
+};
+
+/** Les pays qui contiennent cette ville, pour une question où toucher le pays suffit (Question.auPays) : celui du tracé d'abord. */
+export const paysDeVille = (v: Pick<Ville, 'id' | 'pays'>): readonly string[] => [v.pays, ...(AUSSI_DANS[v.id] ?? [])];
+
 /** La forme d'une ville sur la carte : aucune. */
 export const FORME_VILLE: Forme = { type: 'Feature', properties: { id: '' }, geometry: { type: 'MultiPolygon', coordinates: [] } };
 

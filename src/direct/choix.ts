@@ -70,7 +70,7 @@ export function lireQuestions(json: unknown, connu: (sujet: SujetQuiz, id: strin
   const questions: Question[] = [];
   for (const x of l as Partial<Question>[]) {
     if (!x || typeof x !== 'object') return null;
-    const { sujet, forme, cible, choix, indice, nomme, delai_ms } = x;
+    const { sujet, forme, cible, choix, indice, nomme, auPays, delai_ms } = x;
     if (!SUJETS_DIRECT.includes(sujet!) || (forme !== 'qcm' && forme !== 'toucher')) return null;
     if (!texteCourt(cible) || !connu(sujet!, cible)) return null;
     if (typeof delai_ms !== 'number' || !(delai_ms >= 1000 && delai_ms <= DELAI_MAX)) return null;
@@ -83,6 +83,7 @@ export function lireQuestions(json: unknown, connu: (sujet: SujetQuiz, id: strin
     }
     if (indice !== undefined) q.indice = indice;
     if (nomme === true) q.nomme = true;
+    if (auPays === true && sujet === 'villes' && forme === 'toucher') q.auPays = true;
     questions.push(q);
   }
   return questions;

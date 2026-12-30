@@ -782,6 +782,8 @@
   },
   "villes": {
     "_ecart": "La distance du doigt à la ville demandée (à 100 km au plus, c'est juste) ; {ville} : « de Grenoble », « du Caire » (formes.ts, deVille).",
+    "enonce_pays": "Pays de la ville : ",
+    "etiquette_pays": "{ville} · {pays}",
     "retro": "{ville}, à {km}",
     "ecart": "à {km}",
     "ecart_ville": "à {km}, plus près {ville}",

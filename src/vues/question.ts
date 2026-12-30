@@ -4,7 +4,8 @@
 // allumée ou la vue du monde, puis la correction sur la carte et sur les
 // boutons, et son texte.
 import type { Note } from '../map/pick';
-import type { Lieu } from '../map/types';
+import type { Lieu, Ville } from '../map/types';
+import { paysDeVille } from '../map/villes';
 import type { Question, SujetQuiz } from '../quiz/types';
 import type { Terrain } from '../terrains';
 import { anneauSiPetite, anneauZone, creer, etiqueterFaute, etiqueterJuste, optionsNoter, pastillesPour, pointTouche, poserContenu, poserEnonce, RAYON_TOUCHE_PX, texteAdmis, texteFauxEpreuve, zonesDuSujet, type ContexteVue } from './commun';
@@ -17,6 +18,7 @@ const Q = textes.quiz;
 const E = textes.epreuves;
 const TT = textes.toucher;
 const D = textes.drapeaux;
+const V = textes.villes;
 
 /** Ce qui a été répondu, pour la correction. */
 export type Repondu =
@@ -44,6 +46,21 @@ export interface AfficheurQuestion {
   noter(q: Question, x: number, y: number): Note;
   /** La correction : la bonne réponse en vert, la mauvaise en rouge ; rend la rétroaction à écrire (ecrireRetro ; `lu` : aux lecteurs d'écran seuls). */
   corriger(q: Question, r: Repondu): { juste: boolean; texte: string; lu?: boolean | 'suite' };
+}
+
+/**
+ * Une ville dont le pays suffit (Question.auPays) : juste comme une ville (à 100 km au plus, donc aussi en mer devant le
+ * port ou de l'autre côté d'une frontière), ou dans un de ses pays, noté comme un pays (petits pays, zones contestées).
+ * Juste, la distance est celle de la ville ; faux, `pick` est le pays touché et la distance celle du bord du bon pays.
+ */
+export function noterAuPays(noter: (id: string) => Note, ville: Pick<Ville, 'id' | 'pays'>): Note {
+  const n = noter(ville.id);
+  if (n.juste) return n;
+  const pays = paysDeVille(ville).map(noter);
+  const ok = pays.find((p) => p.juste);
+  if (ok) return { ...n, juste: true, via: ok.via, pick: { id: ville.id, via: 'trace', distance_px: 0 } };
+  const km = pays.flatMap((p) => p.distance_km ?? []);
+  return { ...n, pick: pays[0]!.pick, distance_km: km.length ? Math.min(...km) : null };
 }
 
 /** `barre` : la barre où vivent la consigne et la grille (la carte se centre au-dessus d'elle) ; `surChoix` : un choix touché. */
@@ -81,6 +98,18 @@ export function creerAfficheur(ctx: ContexteVue, t: Terrain, barre: () => HTMLEl
     b.click();
   });
 
+  /** La ville d'une question où son pays suffit ; null pour toute autre question. */
+  const villeAuPays = (q: Question): Ville | null => (q.auPays ? ((zones!.villes.lieux.get(q.cible) as Ville | undefined) ?? null) : null);
+
+  /** Le rendu de la correction : la bonne réponse porte aussi son pays quand c'est lui qu'on demandait (« Lyon · France »), sauf s'il est disputé ou du même nom. */
+  function rsCorrige(q: Question): RenduSujet {
+    const r = rs(q);
+    const v = villeAuPays(q);
+    const pays = v && !v.rattachement ? t.donnees.noms[v.pays] : undefined;
+    if (!v || !pays || pays === v.nom) return r;
+    return { ...r, etiquette: (id) => (id === v.id ? { texte: remplir(V.etiquette_pays, { ville: v.nom, pays }) } : r.etiquette(id)) };
+  }
+
   /** Le bouton du bon choix en vert, celui du mauvais en rouge. */
   function marquerChoix(id: string, choisi: string | null): void {
     for (const b of boutons) {
@@ -93,6 +122,8 @@ export function creerAfficheur(ctx: ContexteVue, t: Terrain, barre: () => HTMLEl
   function marquerJuste(q: Question): void {
     const carte = t.carte;
     carte.effacerMarques();
+    const v = villeAuPays(q);
+    for (const p of v ? paysDeVille(v) : []) carte.marquer(p, 'juste');
     carte.marquer(q.cible, 'juste');
     if (q.forme === 'qcm' && !dessinee) {
       if (petite) anneauZone(carte, q.cible, zonesDe(q).lieux.get(q.cible) as Lieu | undefined, 'juste');
@@ -153,7 +184,7 @@ export function creerAfficheur(ctx: ContexteVue, t: Terrain, barre: () => HTMLEl
       } else {
         // La vue du monde, avant que le temps ne coure : celle d'un QCM montrerait la réponse.
         grille.hidden = true;
-        poserEnonce(consigne, r.enonce(id));
+        poserEnonce(consigne, villeAuPays(q) ? { ...r.enonce(id), invite: V.enonce_pays } : r.enonce(id));
         t.carte.vueEntiere();
       }
       return imagesEnAttente(q.forme === 'qcm' ? [consigne, grille] : [consigne]);
@@ -161,9 +192,12 @@ export function creerAfficheur(ctx: ContexteVue, t: Terrain, barre: () => HTMLEl
     activer(oui) {
       for (const b of boutons) b.disabled = !oui;
     },
-    noter: (q, x, y) => t.carte.noter(q.cible, x, y, optionsNoter(rs(q), t, q.cible)),
+    noter(q, x, y) {
+      const v = villeAuPays(q);
+      return v ? noterAuPays((id) => t.carte.noter(id, x, y), v) : t.carte.noter(q.cible, x, y, optionsNoter(rs(q), t, q.cible));
+    },
     corriger(q, rep) {
-      const r = rs(q);
+      const r = rsCorrige(q);
       const id = q.cible;
       if ('expire' in rep) {
         marquerJuste(q);

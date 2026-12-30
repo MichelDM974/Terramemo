@@ -75,6 +75,8 @@ interface Sujet {
   indice?(id: string, forme: Forme, d: Difficulte, hasard: () => number): string | undefined;
   /** Au facile, l'énoncé du QCM nomme le pays (D49 d) : capitales et drapeaux. */
   nommeAuFacile: boolean;
+  /** Au facile et au moyen, le pays du lieu suffit au toucher (les villes : Question.auPays). */
+  auPays?: true;
 }
 
 /** Les sources « connus » d'un sujet : `parmi(niveauMax)` lieux connus, du même groupe d'abord, `n` au plus chacune. */
@@ -116,6 +118,7 @@ function fabriquer(s: Sujet): Generateur {
         entites: s.entites(id),
         delai_ms: forme === 'qcm' ? regle.delai_qcm_ms : regle.delai_toucher_ms,
       };
+      if (s.auPays && forme === 'toucher' && (d === 'facile' || d === 'moyen')) q.auPays = true;
       const indice = s.indice?.(id, forme, d, hasard);
       if (indice !== undefined) q.indice = indice;
       if (forme === 'qcm') {
@@ -375,7 +378,7 @@ export const RANGS_VILLES: readonly [number, number] = [65, 130];
 
 /**
  * Les villes (étude J4 § 4 et § 7.4, D604 a) : la cible est la ville ; un point allumé et quatre noms, ou son nom et l'on
- * touche, à 100 km près. Leur niveau vient de leur rang de notoriété, celui qui a fait la liste (D608). Leurres : au
+ * touche, à 100 km près (au facile et au moyen, son pays suffit : Question.auPays). Leur niveau vient de leur rang de notoriété, celui qui a fait la liste (D608). Leurres : au
  * facile et au moyen, des villes connues du même continent (une du même pays au moyen), jamais un nom proche ; au-delà,
  * ceux de l'Entraînement, les plus proches du même pays d'abord (D612). Une ville capitale bloque son pays dans la
  * partie : « la capitale de la France » et Paris allumée se répondraient.
@@ -408,6 +411,7 @@ export function generateurVilles(d: DonneesGenerateurs): Generateur | null {
     exclus: () => new Set(),
     nomChoix: (id) => parId.get(id)?.nom ?? id,
     nommeAuFacile: false,
+    auPays: true,
   };
   return fabriquer(s);
 }

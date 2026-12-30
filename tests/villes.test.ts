@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { indexLieux } from '../src/map/lieux';
 import { noter, noterPoint, SEUIL_VILLE_KM, type ContexteCarte } from '../src/map/pick';
 import { versEcran } from '../src/map/geo';
-import { chargerVilles, estIdVille, IDS_VILLES, lireVilles, oublierVilles, villesChargees, VILLES_CONTINENT, villesVues } from '../src/map/villes';
+import { chargerVilles, estIdVille, IDS_VILLES, lireVilles, oublierVilles, paysDeVille, villesChargees, VILLES_CONTINENT, villesVues } from '../src/map/villes';
 
 const lire = (f: string) => JSON.parse(readFileSync(`public/geo/${f}`, 'utf8'));
 const LIGNES = lire('villes.json') as { q: string; pays: string; x?: 1 }[];
@@ -33,6 +33,15 @@ describe('les villes jouables (D608, D622)', () => {
     const lyon = villes.find((v) => v.nom === 'Lyon')!;
     expect(lyon.rattachement).toBeNull();
     expect(lyon.voisins).toContain(id('Paris'));
+  });
+
+  it('paysDeVille : le pays du tracé, plus le souverain ou l’autre partie pour chaque ville à rattachement, tous des pays jouables', () => {
+    expect(paysDeVille(villes.find((v) => v.nom === 'Brazzaville')!)).toEqual(['COG']);
+    expect(paysDeVille(villes.find((v) => v.nom === 'Jérusalem')!)).toEqual(['ISR', 'PSE']);
+    for (const v of villes) {
+      expect(paysDeVille(v)).toHaveLength(v.rattachement ? 2 : 1);
+      expect(PAYS.get(paysDeVille(v).at(-1)!)!.statut, v.nom).toBe('jouable');
+    }
   });
 
   it('lues une fois ; un échec ne reste pas en cache', async () => {

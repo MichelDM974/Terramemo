@@ -15,7 +15,9 @@ import { idQuiz, lireRecords, recordDe } from '../src/epreuve/chrono';
 import { chargerCapitales, oublierCapitales } from '../src/map/capitales';
 import { chargerDrapeaux, oublierDrapeaux, type ChargerImage } from '../src/map/drapeaux';
 import { chargerMers, oublierMers } from '../src/map/mers';
+import type { Note } from '../src/map/pick';
 import type { Pays } from '../src/map/types';
+import { lireVilles } from '../src/map/villes';
 import { graine } from '../src/quiz/hasard';
 import { REGLES } from '../src/quiz/regles';
 import type { Difficulte, Question, SujetQuiz } from '../src/quiz/types';
@@ -601,5 +603,52 @@ describe('une partie de défi (#9)', () => {
     p.el('#quiz-abandonner').click();
     expect(lireRecords(localStorage).size).toBeGreaterThan(0);
     expect(p.zone.querySelector('.defier')).not.toBeNull();
+  });
+});
+
+describe('une ville dont le pays suffit (Question.auPays : facile et moyen)', () => {
+  const villes = lireVilles(JSON.parse(readFileSync('public/geo/villes.json', 'utf8')), JSON.parse(readFileSync('public/geo/villes.fr.json', 'utf8')));
+  const brazza = villes.find((v) => v.nom === 'Brazzaville')!;
+  const note = (o: Partial<Note>): Note => ({ juste: false, via: null, distance_km: null, admis: null, lonlat: [20, 0], pick: null, ...o });
+  const pick = (id: string) => ({ id, via: 'trace' as const, distance_px: 0 });
+
+  function partie(notes: Record<string, Note>, o: Partial<Question> = { auPays: true }) {
+    const p = contexte(() => [question('villes', brazza.id, 'toucher', 'moyen', o)]);
+    (p.donnees as { villes?: unknown }).villes = villes;
+    p.carte.noter.mockImplementation(((id: string) => notes[id]) as never);
+    const etiquettes: string[] = [];
+    p.carte.etiqueter = ((id: string, e: { texte: string }, c: string) => void etiquettes.push(`${id}:${c}:${e.texte}`)) as never;
+    p.lancer('moyen');
+    const consigne = p.consigne()!.textContent;
+    p.v.toucher?.(0, 0, {} as PointerEvent);
+    return { ...p, consigneDite: consigne, etiquettes, retro: () => p.el('#barre-quiz .essai-retro').textContent, marques: () => p.carte.marquer.mock.calls.map((c) => c.join(':')) };
+  }
+
+  it('dans le pays, loin de la ville : juste ; la consigne demande le pays ; la ville et son pays en vert', () => {
+    const p = partie({ [brazza.id]: note({ distance_km: 640 }), COG: note({ juste: true, via: 'trace', distance_km: 0, pick: pick('COG') }) });
+    expect(p.consigneDite).toBe('Pays de la ville : Brazzaville');
+    expect(p.retro()).toMatch(/^Juste · Brazzaville, à 640\s?km$/);
+    expect(p.marques()).toEqual(['COG:juste', `${brazza.id}:juste`]);
+    expect(p.etiquettes).toEqual([`${brazza.id}:juste:Brazzaville · Congo-Brazzaville`]);
+  });
+
+  it('dans un autre pays : faux, ce pays en rouge et la distance au bord du bon ; au bilan aussi', () => {
+    const p = partie({ [brazza.id]: note({ distance_km: 924 }), COG: note({ distance_km: 610, pick: pick('COD') }) });
+    expect(p.retro()).toMatch(/^Congo-Kinshasa, à 610\s?km$/);
+    expect(p.marques()).toEqual(['COG:juste', `${brazza.id}:juste`, 'COD:faux']);
+    expect(p.etiquettes).toEqual([`${brazza.id}:juste:Brazzaville · Congo-Brazzaville`, 'COD:faux:Congo-Kinshasa']);
+    p.suivante();
+    expect(p.el('#quiz-bilan .essai-rates').textContent).toMatch(/Brazzaville.*Congo-Kinshasa, à 610\s?km/);
+  });
+
+  it('de l’autre côté d’une frontière mais près de la ville : juste, comme en difficile', () => {
+    expect(partie({ [brazza.id]: note({ juste: true, via: 'trace', distance_km: 12, pick: pick(brazza.id) }) }).retro()).toMatch(/^Juste · Brazzaville, à 12\s?km$/);
+  });
+
+  it('sans auPays (difficile, expert) : la ville, notée seule', () => {
+    const p = partie({ [brazza.id]: note({ distance_km: 924 }) }, {});
+    expect(p.consigneDite).toBe('Touche : Brazzaville');
+    expect(p.retro()).toMatch(/^À 924\s?km$/);
+    expect(p.marques()).toEqual([`${brazza.id}:juste`]);
   });
 });

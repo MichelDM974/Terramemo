@@ -358,6 +358,8 @@ describe('générateur des villes', () => {
     const max = REGLES[d].niveauMax;
     for (const q of qs) {
       expect(g.lieux(max)).toContain(q.cible);
+      // Au moyen, toucher le pays de la ville suffit ; au-delà, la ville.
+      expect(q.auPays).toBe(q.forme === 'toucher' && d === 'moyen' ? true : undefined);
       if (q.forme !== 'qcm') continue;
       expect(new Set(q.choix).size).toBe(4);
       expect(q.choix).toContain(q.cible);

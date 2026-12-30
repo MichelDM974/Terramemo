@@ -56,6 +56,12 @@ describe('tirage du direct', () => {
           }
   });
 
+  it('une ville dont le pays suffit (au moyen) l’est encore une fois lue par les autres appareils', () => {
+    const q = tirerChoix(GENS, { ...base, sujet: 'villes', difficulte: 'moyen' }, continentDe, graine(3));
+    expect(q.filter((x) => x.auPays).length).toBe(5);
+    expect(lireQuestions(JSON.stringify(q), () => true)!.map((x) => x.auPays)).toEqual(q.map((x) => x.auPays));
+  });
+
   it('les formes gardent la proportion de la difficulté : 5 sur 10 au moyen, 10 sur 10 au facile', () => {
     const qcm = (difficulte: Choix['difficulte']) => tirerChoix(GENS, { ...base, difficulte }, continentDe, graine(3)).filter((q) => q.forme === 'qcm').length;
     expect(qcm('facile')).toBe(10);

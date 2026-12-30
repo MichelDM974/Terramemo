@@ -590,9 +590,10 @@ const parVille: Fabrique = (ts, d) => {
     expire: (id) => remplir(ts.expire, { cible: nom(id) }),
     ...SANS_PLUS,
     retro: (id, km) => (km == null ? '' : remplir(TV.retro, { ville: nom(id), km: fmtKm(km) })),
-    // Trop loin de la ville demandée, mais aucune autre plus près : la distance seule.
+    // Aucune ville touchée, ou la demandée de trop loin : la distance seule. Un pays touché (Question.auPays) se dit
+    // comme pour les pays : son nom et la distance.
     ecart: (id, touche, km) =>
-      km == null ? ts.la_mer : touche && touche !== id ? remplir(TV.ecart_ville, { km: fmtKm(km), ville: deVille(nom(touche)) }) : remplir(TV.ecart, { km: fmtKm(km) }),
+      touche && !parId.has(touche) ? null : km == null ? ts.la_mer : touche && touche !== id ? remplir(TV.ecart_ville, { km: fmtKm(km), ville: deVille(nom(touche)) }) : remplir(TV.ecart, { km: fmtKm(km) }),
     qcmLeurres: () => leurres,
   };
 };
