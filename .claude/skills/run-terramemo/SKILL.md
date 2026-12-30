@@ -250,10 +250,9 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   micro-États sans cible : choisir Pays dans sa légende). Un autre script : la même
   clé avant de charger la page, ou au doigt `#accueil-invite` (le panneau
   se ferme, rien à saisir). Les entrées des comptes sont
-  les écrans de la vue Compte, id préfixés : `#accueil-compte-google`,
-  `#accueil-compte-vers-connecter`, `#accueil-compte-vers-creer`, puis
-  `#accueil-compte-adresse`, `#accueil-compte-mdp`,
-  `#accueil-compte-form-connecter`… ; `formulaire_compte` passe toujours
+  les écrans de la vue Compte, id préfixés : `#accueil-compte-adresse`,
+  `#accueil-compte-mdp`, `#accueil-compte-form-connecter`, puis
+  `#accueil-compte-google`, `#accueil-compte-vers-creer`… ; `formulaire_compte` passe toujours
   par `#compte` (choix posé). Une session perdue rouvre le même panneau,
   hors d'une partie (Toucher, épreuves, quiz : par-dessus son bilan, ou à la vue suivante) : accroche
   « Session expirée : reconnecte-toi. », `#accueil-compte-reconnecter`,
@@ -264,7 +263,7 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   adresse neuve à chaque fois : la même, au fragment près, ne recharge
   pas), et écrit `70-accueil`, `72-accueil-carte` (la Suisse touchée après
   « Continuer en invité »),
-  `73-accueil-email` (« Se connecter par e-mail »). `DÉFAUT` si le
+  `73-accueil-creer` (« Créer un compte »). `DÉFAUT` si le
   panneau manque, n'est pas `role=dialog`/`aria-modal`, n'a pas le focus,
   laisse l'en-tête ou la carte utilisables (`elementFromPoint` sur Jouer et
   un coin de la carte), déborde, colle au bord ou passe 440 px, a un
@@ -277,8 +276,9 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   (`terramemo.sdkDemande()`, morceaux `node_modules/…firebase` en dev,
   `assets/index.esm-*` au build : charger() sans utilisateur ne fait aucune
   requête), si le panneau revient au rechargement, si le formulaire
-  e-mail n'a pas `email` / `current-password`, ou si le focus n'y va pas au
-  champ Adresse puis, après « Annuler », à « Se connecter par e-mail ». À la fin, le choix
+  de connexion n'a pas `email` / `current-password`, ou si, à « Créer un
+  compte », le focus ne va pas au champ Adresse puis, après « Annuler », au
+  bouton. À la fin, le choix
   « invite » reposé et le pseudo retiré.
 - Le sujet Capitales (lot 1 du J2, #4, `ui_capitales`, avant `ui_seance`,
   sur une page rechargée) : `80-capitales-sujets` (Entraînement : Pays,

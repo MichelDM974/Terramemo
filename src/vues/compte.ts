@@ -22,8 +22,9 @@
 // données » (§ 7.2 : sur le site ; dans l'APK, un renvoi au site, D26 a), et
 // « Exporter d'abord » avant ce qui effacerait des progrès (seconde
 // confirmation de « Ne pas les ajouter », déconnexion qui n'a pas tout
-// envoyé, « Effacer cet appareil »). Lot 6 : « Continuer avec Google » en
-// premier pour un invité (bouton principal ; la fenêtre de Google sur le site),
+// envoyé, « Effacer cet appareil »). Un invité a l'adresse et le mot de passe
+// tout de suite (demande de l'utilisateur, 30/12), puis, sous « ou », les autres
+// entrées. Lot 6 : « Continuer avec Google » (la fenêtre de Google sur le site),
 // « Se reconnecter avec Google » pour la session perdue d'un compte Google, la
 // même question de fusion qu'à la connexion par e-mail, et le formulaire de
 // connexion, adresse pré-remplie, quand l'adresse est celle d'un compte à mot
@@ -42,7 +43,7 @@
 // temps), l'écran de l'invité sans la ligne « tes progrès restent… » ni
 // l'export, rien de Firebase à l'ouverture (ni etat() ni SDK : l'invité ne
 // le charge pas, D9 b), le SDK préchauffé au premier signe d'intérêt
-// (pointeur sur Google, formulaire ouvert) ; un compte connecté choisit son
+// (pointeur ou focus sur Google ou un champ) ; un compte connecté choisit son
 // pseudo s'il n'en a pas (« Plus tard » possible), puis le panneau se ferme
 // (AccueilDuCompte.fini). Session perdue (`perdue`, décision « Écran de
 // connexion » remplacée le 15/11) : le panneau monte l'écran de la session
@@ -91,7 +92,7 @@ type Ecran =
   | 'fini';
 
 /** Écrans qui restent tels quels quand l'état est relu (saisie en cours, question posée). */
-const ECRANS_GARDES: ReadonlySet<Ecran> = new Set(['creer', 'connecter', 'mdp', 'pseudo', 'sans-compte', 'fusion', 'fusion-confirmer', 'deconnexion', 'effacer', 'supprimer', 'suppression', 'attente']);
+const ECRANS_GARDES: ReadonlySet<Ecran> = new Set(['invite', 'creer', 'connecter', 'mdp', 'pseudo', 'sans-compte', 'fusion', 'fusion-confirmer', 'deconnexion', 'effacer', 'supprimer', 'suppression', 'attente']);
 /** Les écrans de la question de fusion, réponse comprise : un échec ramène au formulaire d'où l'on venait. */
 const ECRANS_QUESTION: ReadonlySet<Ecran> = new Set(['fusion', 'fusion-confirmer', 'attente']);
 
@@ -258,7 +259,7 @@ export interface AccueilDuCompte {
   occupe?(oui: boolean): void;
   /**
    * Le SDK de Firebase demandé d'avance, au premier signe d'intérêt (pointeur
-   * ou focus sur Google, formulaire ouvert) : la fenêtre de Google s'ouvre
+   * ou focus sur Google ou un champ, « Créer un compte ») : la fenêtre de Google s'ouvre
    * alors dans le geste, et l'invité qui n'y touche pas ne le charge pas.
    */
   prechauffer?(): void;
@@ -278,6 +279,8 @@ interface MoteurCompte {
   contenu: HTMLDivElement;
   message: HTMLParagraphElement;
   erreur: HTMLParagraphElement;
+  /** Les autres entrées d'un invité (Google, créer un compte), sous l'erreur du formulaire ; vide ailleurs. */
+  suite: HTMLDivElement;
   synchro: HTMLParagraphElement;
   activer(): void;
   desactiver(): void;
@@ -298,7 +301,7 @@ export function vueCompte(ctx: ContexteVue, o: OptionsVueCompte): Vue {
   const section = creer(
     'section',
     { class: 'vue-compte ecrans-compte', id: 'vue-compte' },
-    creer('div', { class: 'panel' }, ...(o.versCarte ? [croix(o.versCarte)] : []), creer('h2', {}, T.titre), m.contenu, m.message, m.erreur, m.synchro, creer('div', { class: 'essai-actions compte-retour' }, retour)),
+    creer('div', { class: 'panel' }, ...(o.versCarte ? [croix(o.versCarte)] : []), creer('h2', {}, T.titre), m.contenu, m.message, m.erreur, m.suite, m.synchro, creer('div', { class: 'essai-actions compte-retour' }, retour)),
   );
   section.hidden = true;
   ctx.zone.append(section);
@@ -324,7 +327,7 @@ export function vueCompte(ctx: ContexteVue, o: OptionsVueCompte): Vue {
 export function accueilCompte(o: OptionsAccueilCompte): { element: HTMLDivElement; activer(): void; desactiver(): void; retour(): boolean } {
   const { fini, surEcran, occupe, prechauffer, perdue, ...reste } = o;
   const m = moteurCompte({ ...reste, prefixe: 'accueil-compte', accueil: { fini, surEcran, occupe, prechauffer, perdue } });
-  return { element: creer('div', { class: 'accueil-compte' }, m.contenu, m.message, m.erreur), activer: m.activer, desactiver: m.desactiver, retour: m.retour };
+  return { element: creer('div', { class: 'accueil-compte' }, m.contenu, m.message, m.erreur, m.suite), activer: m.activer, desactiver: m.desactiver, retour: m.retour };
 }
 
 function moteurCompte(o: OptionsMoteur): MoteurCompte {
@@ -337,6 +340,8 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
   let occupe = false;
   /** Adresse gardée d'un formulaire à l'autre (création → connexion, session perdue → reconnexion). */
   let adresseSaisie = '';
+  /** « Annuler » en cours : le focus revient au bouton d'où l'on venait (placerFocus). */
+  let annule = false;
   let seancesPerdue: number | null = null;
   let synchroLue: EtatSynchro | null = null;
   /** La question de fusion posée (§ 2.3), et sa réponse à rendre aux comptes. */
@@ -361,6 +366,10 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
   const message = creer('p', { class: 'status', id: ident('message'), 'aria-live': 'polite' });
   const erreur = creer('p', { class: 'status error', id: ident('erreur'), role: 'alert' });
   const contenu = creer('div', { class: 'compte-contenu', id: ident('contenu') });
+  const suite = creer('div', { class: 'compte-suite', id: ident('suite') });
+  suite.hidden = true;
+  /** Tous les boutons de l'écran, ceux des autres entrées compris. */
+  const boutons = (): HTMLButtonElement[] => [contenu, suite].flatMap((n) => Array.from(n.querySelectorAll('button')));
   const synchro = creer('p', { class: 'hint', id: ident('synchro'), 'aria-live': 'polite' }, T.synchro_coupee);
 
   const dire = (m: string) => {
@@ -447,7 +456,7 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
     if (occupe) return;
     occupe = true;
     erreur.textContent = '';
-    for (const b of contenu.querySelectorAll('button')) b.disabled = true;
+    for (const b of boutons()) b.disabled = true;
     accueil?.occupe?.(true);
     try {
       await faire(await o.comptes());
@@ -485,7 +494,7 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
       }
     } finally {
       occupe = false;
-      for (const b of contenu.querySelectorAll('button')) b.disabled = false;
+      for (const b of boutons()) b.disabled = false;
       accueil?.occupe?.(false);
     }
   }
@@ -494,11 +503,12 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
    * Au panneau (dialogue modal), le focus suit l'écran : le bouton activé
    * disparaît avec l'écran d'avant, et le focus retomberait sur body, hors
    * du dialogue. Le premier champ, sinon le titre, sinon le bouton principal ;
-   * « Annuler » d'un formulaire ramène au bouton qui l'avait ouvert.
+   * « Annuler » (de « Créer un compte », de la question posée après Google)
+   * ramène au bouton d'où l'on venait, sans ouvrir le clavier.
    */
   function placerFocus(avant: Ecran): void {
-    const ouvreur: Partial<Record<Ecran, string>> = { connecter: 'vers-connecter', creer: 'vers-creer' };
-    const o = ecran === 'invite' && ouvreur[avant] ? contenu.querySelector<HTMLElement>(`#${ident(ouvreur[avant])}`) : null;
+    const ouvreur = annule && avant === 'creer' ? 'vers-creer' : ECRANS_QUESTION.has(avant) && fusionDepuis === 'invite' ? 'google' : null;
+    const o = ecran === 'invite' && ouvreur ? suite.querySelector<HTMLElement>(`#${ident(ouvreur)}`) : null;
     const champ = Array.from(contenu.querySelectorAll<HTMLInputElement>('input')).find((i) => !i.hidden && i.getAttribute('hidden') === null && i.getAttribute('readonly') === null);
     const titre = contenu.querySelector<HTMLElement>('h3');
     titre?.setAttribute('tabindex', '-1');
@@ -508,11 +518,14 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
     if (typeof cible.focus === 'function') cible.focus();
   }
 
-  function aller(e: Ecran): void {
+  function aller(vers: Ecran): void {
     const avant = ecran;
+    // Un invité a le formulaire de connexion sur l'écran des entrées ; « connecter » seul reste à une session perdue.
+    const auFormulaire = vers === 'connecter' && etat?.etat === 'invite';
+    const e = auFormulaire ? 'invite' : vers;
     // Le focus dans l'écran qu'on remplace : il le suivra (au panneau).
     const actif = typeof document !== 'undefined' ? (document.activeElement as Node | null) : null;
-    const focusDedans = !!actif && actif !== contenu && typeof contenu.contains === 'function' && contenu.contains(actif);
+    const focusDedans = !!actif && actif !== contenu && [contenu, suite].some((n) => typeof n.contains === 'function' && n.contains(actif));
     ecran = e;
     // Au panneau : « Continuer en invité » sous l'écran des entrées seulement (et tant qu'il charge).
     accueil?.surEcran?.(e === 'invite' || e === 'chargement' || e === 'echec', e === 'echec');
@@ -524,13 +537,14 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
       }
       if (!texteFini) {
         contenu.replaceChildren();
+        suite.replaceChildren();
         accueil?.fini(sortie());
         return;
       }
     }
     rendre();
     // Pas au premier rendu des entrées (le panneau a posé le focus sur son titre).
-    if (accueil && active && avant !== 'chargement' && (avant !== e || focusDedans)) placerFocus(avant);
+    if (accueil && active && avant !== 'chargement' && (avant !== e || focusDedans || auFormulaire)) placerFocus(avant);
   }
 
   /**
@@ -731,6 +745,8 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
   function rendre(): void {
     rendreSynchro();
     contenu.replaceChildren(...ecranCourant());
+    suite.replaceChildren(...(ecran === 'invite' ? autresEntrees() : []));
+    suite.hidden = ecran !== 'invite';
   }
 
   /** La ligne de la synchro : l'état d'un compte sur son écran ; ailleurs, seulement « Synchro coupée ». */
@@ -779,6 +795,56 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
     rendreSynchro();
   }
 
+  /** Le formulaire de connexion (adresse, mot de passe, « Se connecter », et `annuler` à côté) et « Mot de passe oublié ? ». */
+  function formulaireConnexion(annuler: HTMLButtonElement | null): { form: HTMLFormElement; oubli: HTMLButtonElement; adresse: HTMLInputElement } {
+    const a = champAdresse(adresseSaisie);
+    const m = champMdp(ident('mdp'), T.mdp, 'current-password');
+    const envoyer = () => {
+      adresseSaisie = a.input.value;
+      void agir(async (c) => {
+        effacerAvis();
+        let posee: QuestionFusion | null = null;
+        const r = await c.connecter(a.input.value, m.input.value, (q) => ((posee = q), demander('connecter')(q)));
+        avisPseudoDit();
+        direConnexion([texteConnexion(r, posee), textePseudoDuCompte(r.profil)].filter(Boolean).join(' '), remplir(T.connecte, { adresse: r.adresse }));
+        await apres(c);
+      });
+    };
+    const oubli = bouton(ident('oubli'), T.oubli, () => {
+      adresseSaisie = a.input.value;
+      void agir(async (c) => {
+        await c.oublier(a.input.value);
+        dire(T.oubli_envoye);
+      });
+    }, 'lien');
+    const actions = creer('div', { class: 'compte-actions' }, bouton(ident('connecter-ok'), T.connecter_bouton, envoyer, 'principal', 'submit'), ...(annuler ? [annuler] : []));
+    return { form: formulaire(ident('form-connecter'), envoyer, a.label, m.label, actions), oubli, adresse: a.input };
+  }
+
+  /**
+   * Sous le formulaire d'un invité : « ou », Google (ni mot de passe, ni e-mail
+   * à envoyer), « Créer un compte » ; au panneau, « Continuer en invité » suit
+   * (src/vues/accueil.ts).
+   */
+  function autresEntrees(): Node[] {
+    const google = googleOffert ? boutonGoogle(ident('google'), T.google, () => continuerGoogle('invite')) : null;
+    const versCreer = bouton(ident('vers-creer'), T.creer, () => {
+      adresseSaisie = contenu.querySelector<HTMLInputElement>(`#${ident('adresse')}`)?.value ?? adresseSaisie;
+      effacerAvis();
+      accueil?.prechauffer?.();
+      aller('creer');
+    });
+    // Au panneau, le SDK au premier signe d'intérêt pour Google : la fenêtre s'ouvre ainsi dans le geste.
+    if (google && accueil?.prechauffer) for (const ev of ['pointerenter', 'pointerdown', 'focus']) google.addEventListener(ev, () => accueil.prechauffer?.());
+    return [
+      creer('p', { class: 'compte-ou', 'aria-hidden': 'true' }, T.ou),
+      creer('div', { class: 'compte-actions' }, ...(google ? [google] : []), versCreer),
+      ...aideGoogle(),
+      // Un invité exporte aussi son journal (§ 7.2), sans « compte » ; pas au panneau de la première ouverture.
+      ...(accueil ? [] : [creer('div', { class: 'compte-liens' }, ...exportDe(ident('exporter'), 'lien'))]),
+    ];
+  }
+
   function ecranCourant(): Node[] {
     switch (ecran) {
       case 'chargement':
@@ -786,27 +852,11 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
       case 'echec':
         return [creer('p', { class: 'hint' }, T.chargement_echec), creer('div', { class: 'essai-actions' }, bouton(ident('recharger'), T.reessayer, () => void rafraichir(), 'principal'))];
       case 'invite': {
-        // Google en premier (§ 2.4, § 3.2) : ni mot de passe, ni e-mail à envoyer.
-        const google = googleOffert ? boutonGoogle(ident('google'), T.google, () => continuerGoogle('invite')) : null;
-        const versConnecter = bouton(ident('vers-connecter'), T.se_connecter_email, () => {
-          effacerAvis();
-          accueil?.prechauffer?.();
-          aller('connecter');
-        }, googleOffert ? 'secondaire' : 'principal');
-        const versCreer = bouton(ident('vers-creer'), T.creer, () => {
-          effacerAvis();
-          accueil?.prechauffer?.();
-          aller('creer');
-        });
-        // Au panneau, le SDK au premier signe d'intérêt pour Google : la fenêtre s'ouvre ainsi dans le geste.
-        if (google && accueil?.prechauffer) for (const ev of ['pointerenter', 'pointerdown', 'focus']) google.addEventListener(ev, () => accueil.prechauffer?.());
-        return [
-          ...(accueil ? [] : [creer('p', { class: 'hint' }, T.invite)]),
-          creer('div', { class: 'compte-actions' }, ...(google ? [google] : []), versConnecter, versCreer),
-          ...aideGoogle(),
-          // Un invité exporte aussi son journal (§ 7.2), sans « compte » ; pas au panneau de la première ouverture.
-          ...(accueil ? [] : [creer('div', { class: 'compte-liens' }, ...exportDe(ident('exporter'), 'lien'))]),
-        ];
+        // L'adresse et le mot de passe tout de suite ; les autres entrées dessous (autresEntrees).
+        const f = formulaireConnexion(null);
+        // Au panneau, le SDK au premier signe d'intérêt pour un compte.
+        if (accueil?.prechauffer) for (const ev of ['focusin', 'pointerdown']) f.form.addEventListener(ev, () => accueil.prechauffer?.());
+        return [...(accueil ? [] : [creer('p', { class: 'hint' }, T.invite)]), f.form, creer('div', { class: 'compte-liens' }, f.oubli)];
       }
       case 'creer': {
         const a = champAdresse(adresseSaisie);
@@ -848,44 +898,17 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
         ];
       }
       case 'connecter': {
-        const a = champAdresse(adresseSaisie);
-        const m = champMdp(ident('mdp'), T.mdp, 'current-password');
-        const envoyer = () => {
-          adresseSaisie = a.input.value;
-          void agir(async (c) => {
-            let posee: QuestionFusion | null = null;
-            const r = await c.connecter(a.input.value, m.input.value, (q) => ((posee = q), demander('connecter')(q)));
-            avisPseudoDit();
-            direConnexion([texteConnexion(r, posee), textePseudoDuCompte(r.profil)].filter(Boolean).join(' '), remplir(T.connecte, { adresse: r.adresse }));
-            await apres(c);
-          });
-        };
+        // D'une session perdue seulement (aller) : un invité a ce formulaire sur l'écran des entrées.
+        const f = formulaireConnexion(bouton(ident('annuler'), T.annuler, () => annuler()));
         return [
           creer('h3', {}, T.titre_connecter),
-          formulaire(
-            ident('form-connecter'),
-            envoyer,
-            a.label,
-            m.label,
-            creer(
-              'div',
-              { class: 'compte-actions' },
-              bouton(ident('connecter-ok'), T.connecter_bouton, envoyer, 'principal', 'submit'),
-              bouton(ident('annuler'), T.annuler, () => annuler()),
-            ),
-          ),
+          f.form,
           creer(
             'div',
             { class: 'compte-liens' },
-            bouton(ident('oubli'), T.oubli, () => {
-              adresseSaisie = a.input.value;
-              void agir(async (c) => {
-                await c.oublier(a.input.value);
-                dire(T.oubli_envoye);
-              });
-            }, 'lien'),
+            f.oubli,
             bouton(ident('vers-creer'), T.pas_de_compte, () => {
-              adresseSaisie = a.input.value;
+              adresseSaisie = f.adresse.value;
               effacerAvis();
               aller('creer');
             }, 'lien'),
@@ -1195,7 +1218,7 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
               // Un export en cours finit d'abord : la réponse efface le journal.
               const r = repondre;
               if (!exportEnCours) return r?.('effacer');
-              for (const b of contenu.querySelectorAll('button')) b.disabled = true;
+              for (const b of boutons()) b.disabled = true;
               void avantEffacement().then(() => r?.('effacer'));
             }, 'danger'),
             bouton(ident('fusion-retour'), T.fusion_retour, () => aller('fusion')),
@@ -1261,7 +1284,9 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
 
   function annuler(): void {
     effacerAvis();
+    annule = true;
     aller(etat ? ecranDe(etat) : 'chargement');
+    annule = false;
   }
 
   /** La sortie du panneau à l'écran « fini » : en compte, ou en invité (session perdue réglée sans compte). */
@@ -1270,6 +1295,8 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
   /** Après une action réussie : l'état relu, son écran montré. */
   async function apres(c: Comptes): Promise<void> {
     etat = await c.etat();
+    // L'action a abouti : l'adresse ne reste pas dans le formulaire d'un invité (déconnexion, suppression).
+    adresseSaisie = '';
     await lirePerdue();
     await lireSynchro();
     aller(ecranDe(etat));
@@ -1361,6 +1388,7 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
     contenu,
     message,
     erreur,
+    suite,
     synchro,
     retour() {
       // La question D22 est posée pendant l'action (connexion en cours) : elle d'abord.

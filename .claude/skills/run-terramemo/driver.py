@@ -7095,8 +7095,9 @@ def ui_accueil(p, capturer, defauts, base, parametres="", avant=None):
     (décision « Pseudo d'invité ») : le panneau fermé, le choix gardé, aucun
     pseudo, aucune requête vers Firebase, la carte de nouveau touchable
     (`72-accueil-carte`) ;
-    rechargée, pas de panneau ; le choix retiré de nouveau, « Se connecter par
-    e-mail » (`73-accueil-email`, champs pour le remplissage automatique).
+    rechargée, pas de panneau ; le choix retiré de nouveau, « Créer un
+    compte » (`73-accueil-creer`) et son « Annuler ». Le formulaire de
+    connexion est sur l'écran des entrées (champs pour le remplissage automatique).
     `avant` : une capture de la carte d'abord, le choix posé (la première
     ouverture sans panneau, pour comparer). À la fin, le choix « invite »
     reposé et le pseudo retiré (aucune partie ne doit le publier)."""
@@ -7116,7 +7117,7 @@ def ui_accueil(p, capturer, defauts, base, parametres="", avant=None):
     p.goto(url())
     p.attendre_carte()
     attendre_visible(p, "#accueil")
-    attendre_visible(p, "#accueil-compte-vers-connecter")  # les écrans des comptes, montés
+    attendre_visible(p, "#accueil-compte-form-connecter")  # les écrans des comptes, montés
     e = p.js(ETAT_ACCUEIL)
     dire(f"  écran de connexion : {json.dumps(e, ensure_ascii=False)}")
     if not e:
@@ -7135,6 +7136,9 @@ def ui_accueil(p, capturer, defauts, base, parametres="", avant=None):
         defaut(f"boutons sous 44 px : {e['petits']}")
     if serveur_de_dev(base) and not e["google"]:
         defaut("pas de « Continuer avec Google » sur le site")
+    champs = p.js("['accueil-compte-adresse', 'accueil-compte-mdp'].map((i) => document.getElementById(i).autocomplete)")
+    if champs != ["email", "current-password"]:
+        defaut(f"formulaire de connexion : autocomplete {champs}")
     capturer("70-accueil")
     # Les adresses de l'en-tête (tapées ou d'un lien) restent sous le panneau.
     for ancre in ("#jouer", "#compte", "#classement"):
@@ -7193,28 +7197,28 @@ def ui_accueil(p, capturer, defauts, base, parametres="", avant=None):
     p.pause(300)
     if visible(p, "#accueil"):
         defaut("le panneau revient alors que le choix est gardé")
-    # Les entrées des comptes : « Se connecter par e-mail ».
+    # « Créer un compte », puis « Annuler ».
     p.js(f"localStorage.removeItem({json.dumps(CLE_ACCUEIL)})")
     p.goto(url())
     p.attendre_carte()
-    attendre_visible(p, "#accueil-compte-vers-connecter")
-    cliquer(p, "#accueil-compte-vers-connecter")
-    attendre_visible(p, "#accueil-compte-form-connecter")
+    attendre_visible(p, "#accueil-compte-vers-creer")
+    cliquer(p, "#accueil-compte-vers-creer")
+    attendre_visible(p, "#accueil-compte-form-creer")
     champs = p.js("['accueil-compte-adresse', 'accueil-compte-mdp'].map((i) => document.getElementById(i).autocomplete)")
-    if champs != ["email", "current-password"] or visible(p, "#accueil-partie-invite"):
-        defaut(f"formulaire de connexion : autocomplete {champs}, ou « Continuer en invité » montré dessous")
+    if champs != ["email", "new-password"] or visible(p, "#accueil-partie-invite") or visible(p, "#accueil-compte-google"):
+        defaut(f"« Créer un compte » : autocomplete {champs}, ou les autres entrées montrées dessous")
     # Le focus suit l'écran dans le dialogue (le bouton activé a disparu) : le champ Adresse.
     actif = p.js("document.activeElement && document.activeElement.id")
     if actif != "accueil-compte-adresse":
-        defaut(f"« Se connecter par e-mail » : focus sur {actif!r} (attendu le champ Adresse)")
-    capturer("73-accueil-email")
+        defaut(f"« Créer un compte » : focus sur {actif!r} (attendu le champ Adresse)")
+    capturer("73-accueil-creer")
     cliquer(p, "#accueil-compte-annuler")
     p.pause(200)
-    if not visible(p, "#accueil-compte-vers-connecter") or not visible(p, "#accueil-partie-invite"):
+    if not visible(p, "#accueil-compte-form-connecter") or not visible(p, "#accueil-partie-invite"):
         defaut("« Annuler » ne ramène pas aux entrées")
     actif = p.js("document.activeElement && document.activeElement.id")
-    if actif != "accueil-compte-vers-connecter":
-        defaut(f"« Annuler » : focus sur {actif!r} (attendu « Se connecter par e-mail »)")
+    if actif != "accueil-compte-vers-creer":
+        defaut(f"« Annuler » : focus sur {actif!r} (attendu « Créer un compte »)")
     p.js(f"localStorage.setItem({json.dumps(CLE_ACCUEIL)}, 'invite'); localStorage.removeItem('terramemo.pseudo')")
 
 
@@ -7310,12 +7314,13 @@ def resume_synchro(r):
 
 
 def formulaire_compte(p, quoi, adresse, mdp):
-    """Vue Compte : « Créer un compte » ou « Se connecter par e-mail », champs remplis, envoyé."""
+    """Vue Compte : « Créer un compte », ou le formulaire de connexion d'un invité, champs remplis, envoyé."""
     p.js('location.hash = "#compte"')
     attendre_visible(p, "#vue-compte")
-    attendre_visible(p, "#compte-vers-creer" if quoi == "creer" else "#compte-vers-connecter")
-    cliquer(p, "#compte-vers-creer" if quoi == "creer" else "#compte-vers-connecter")
-    attendre_visible(p, "#compte-adresse")
+    if quoi == "creer":
+        attendre_visible(p, "#compte-vers-creer")
+        cliquer(p, "#compte-vers-creer")
+    attendre_visible(p, "#compte-form-creer" if quoi == "creer" else "#compte-form-connecter")
     p.js(f"document.getElementById('compte-adresse').value = {json.dumps(adresse)}; "
          f"document.getElementById('compte-mdp').value = {json.dumps(mdp)};")
     cliquer_apres_pause(p, "#compte-creer-ok" if quoi == "creer" else "#compte-connecter-ok")

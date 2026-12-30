@@ -177,19 +177,20 @@ async function ouvrir(c: Comptes, envoi?: ReturnType<typeof fauxEnvoi>): Promise
 }
 
 describe('vue Compte', () => {
-  it('invité : ses progrès restent sur l’appareil ; Google en premier (lot 6), se connecter par e-mail ou créer un compte', async () => {
+  it('invité : ses progrès restent sur l’appareil ; l’adresse et le mot de passe tout de suite, puis Google et créer un compte', async () => {
     const c = fauxComptes();
     await ouvrir(c);
     expect(masquee).toEqual([true]);
     expect(contenu()).toContain(T.invite);
-    const boutons = $('.compte-actions')!.querySelectorAll('button');
-    expect(boutons.map((b) => b.id)).toEqual(['compte-google', 'compte-vers-connecter', 'compte-vers-creer']);
+    const champs = $('#compte-form-connecter')!.querySelectorAll('input');
+    expect(champs.map((i) => [i.id, i.getAttribute('autocomplete')])).toEqual([['compte-adresse', 'email'], ['compte-mdp', 'current-password']]);
+    expect($('#compte-connecter-ok')!.className).toBe(''); // le bouton principal
+    expect($('#compte-annuler')).toBeNull();
+    expect($('#compte-suite .compte-actions')!.querySelectorAll('button').map((b) => b.id)).toEqual(['compte-google', 'compte-vers-creer']);
     expect($('#compte-google')!.textContent).toBe(T.google);
     // Au style de Google (« filled_black », comme Light), le « G » dans son rond : on le reconnaît.
     expect($('#compte-google')!.className).toBe('google');
     expect($('#compte-google')!.textContent).toBe(T.google);
-    expect($('#compte-vers-connecter')!.textContent).toBe(T.se_connecter_email);
-    expect($('#compte-vers-connecter')!.className).toBe('secondary');
     expect($('#compte-vers-creer')!.className).toBe('secondary');
     // Plus de ligne sur le domaine de Firebase sous le bouton (demande de l'utilisateur, 12/11).
     expect($('#compte-google-aide')).toBeNull();
@@ -253,7 +254,6 @@ describe('vue Compte', () => {
     let rejeter!: (e: unknown) => void;
     c.connecter.mockImplementationOnce(() => new Promise((_, ko) => (rejeter = ko)));
     await ouvrir(c);
-    $('#compte-vers-connecter')!.click();
     $('#compte-adresse')!.value = 'ana@exemple.fr';
     $('#compte-mdp')!.value = 'faux';
     envoyer('#compte-form-connecter');
@@ -272,7 +272,6 @@ describe('vue Compte', () => {
   it('se connecter, mot de passe oublié (message générique), lien vers la création', async () => {
     const c = fauxComptes();
     await ouvrir(c);
-    $('#compte-vers-connecter')!.click();
     $('#compte-adresse')!.value = 'ana@exemple.fr';
     $('#compte-oubli')!.click();
     await attendre();
@@ -374,7 +373,6 @@ describe('vue Compte', () => {
     profilConnexion = { ...PROFIL, etat: 'ecrit', pseudo: 'Michel', ancienPseudo: 'Bob' };
     const c = fauxComptes();
     await ouvrir(c);
-    $('#compte-vers-connecter')!.click();
     $('#compte-adresse')!.value = 'ana@exemple.fr';
     $('#compte-mdp')!.value = 'motdepasse';
     envoyer('#compte-form-connecter');
@@ -525,6 +523,31 @@ describe('vue Compte', () => {
     expect($('#compte-mdp')!.value).toBe('motdepasse');
   });
 
+  it('retour au premier plan sur l’écran d’un invité (gestionnaire de mots de passe) : la saisie reste', async () => {
+    await ouvrir(fauxComptes());
+    $('#compte-adresse')!.value = 'ana@exemple.fr';
+    $('#compte-mdp')!.value = 'motdepasse';
+    (document as unknown as El).emettre('visibilitychange');
+    await attendre();
+    expect([$('#compte-adresse')!.value, $('#compte-mdp')!.value]).toEqual(['ana@exemple.fr', 'motdepasse']);
+  });
+
+  it('déconnecté : l’adresse du compte ne reste pas dans le formulaire', async () => {
+    const c = fauxComptes();
+    await ouvrir(c);
+    $('#compte-adresse')!.value = 'ana@exemple.fr';
+    $('#compte-mdp')!.value = 'motdepasse';
+    envoyer('#compte-form-connecter');
+    await attendre();
+    await attendre();
+    expect($('#compte-suite')!.hidden).toBe(true); // ni Google ni « Créer » sous un compte connecté
+    $('#compte-deconnecter')!.click();
+    await attendre();
+    await attendre();
+    expect($('#compte-form-connecter')).not.toBeNull();
+    expect($('#compte-adresse')!.value).toBe('');
+  });
+
   it('les avis ne restent pas : effacés à la réouverture et en quittant l’écran invité', async () => {
     const c = fauxComptes({ etat: 'compte', uid: 'u1', adresse: 'ana@exemple.fr', verifiee: true, fournisseurs: ['password'] });
     const v = await ouvrir(c);
@@ -532,7 +555,7 @@ describe('vue Compte', () => {
     await attendre();
     await attendre();
     expect($('#compte-message')!.textContent).toBe(T.deconnecte);
-    $('#compte-vers-connecter')!.click();
+    $('#compte-vers-creer')!.click();
     expect($('#compte-message')!.textContent).toBe('');
     v.desactiver();
     c.poser({ etat: 'compte', uid: 'u1', adresse: 'ana@exemple.fr', verifiee: true, fournisseurs: ['password'] });
@@ -565,7 +588,7 @@ describe('vue Compte', () => {
 });
 
 describe('vue Compte, lot 6 : Google', () => {
-  it('dans l’APK sans le plugin (lot 7) : pas de bouton Google, une ligne le dit ; l’e-mail redevient le bouton principal', async () => {
+  it('dans l’APK sans le plugin (lot 7) : pas de bouton Google, une ligne le dit ; l’e-mail seul', async () => {
     googleOffert = false;
     const c = fauxComptes();
     const v = vueCompte(ctx(), { retour: vi.fn(), comptes: async () => c, natif: () => true });
@@ -573,7 +596,7 @@ describe('vue Compte, lot 6 : Google', () => {
     await attendre();
     await attendre();
     expect($('#compte-google')).toBeNull();
-    expect($('#compte-vers-connecter')!.className).toBe('');
+    expect($('#compte-form-connecter')).not.toBeNull();
     expect($('#compte-google-aide')!.textContent).toBe(T.google_bientot);
   });
 
@@ -889,7 +912,6 @@ describe('vue Compte, lot 4 : question de fusion, déconnexion reprenable, effac
   const Q: QuestionFusion = { sorte: 'appareil', reponses: 12, records: 3, seances: 0 };
 
   async function connecterAvecQuestion(c: Comptes) {
-    $('#compte-vers-connecter')!.click();
     ($('#compte-adresse') as unknown as HTMLInputElement).value = 'ana@exemple.fr';
     ($('#compte-mdp') as unknown as HTMLInputElement).value = 'motdepasse';
     envoyer('#compte-form-connecter');
@@ -1390,7 +1412,6 @@ describe('vue Compte, lot 5 : export des données', () => {
     questionConnexion = Q;
     const c = fauxComptes();
     const { telecharger } = await ouvrirExport(c);
-    $('#compte-vers-connecter')!.click();
     $('#compte-adresse')!.value = 'ana@exemple.fr';
     $('#compte-mdp')!.value = 'motdepasse';
     envoyer('#compte-form-connecter');
@@ -1460,7 +1481,6 @@ describe('vue Compte, lot 5 : export des données', () => {
       return { adresse, profil: PROFIL, fusion: 'efface', reponses: 0 };
     });
     await ouvrirLent(c1);
-    $('#compte-vers-connecter')!.click();
     $('#compte-adresse')!.value = 'ana@exemple.fr';
     $('#compte-mdp')!.value = 'motdepasse';
     envoyer('#compte-form-connecter');
@@ -1509,7 +1529,6 @@ describe('vue Compte, lot 5 : export des données', () => {
     questionConnexion = Q;
     const c = fauxComptes();
     await ouvrirExport(c, { natif: true });
-    $('#compte-vers-connecter')!.click();
     $('#compte-adresse')!.value = 'ana@exemple.fr';
     $('#compte-mdp')!.value = 'motdepasse';
     envoyer('#compte-form-connecter');
@@ -1565,7 +1584,8 @@ describe('écrans des comptes au panneau de la première ouverture', () => {
     const { surEcran, prechauffer } = await monter(c);
     expect(c.etat).not.toHaveBeenCalled();
     expect(prechauffer).not.toHaveBeenCalled();
-    expect($('.accueil-compte .compte-actions')!.querySelectorAll('button').map((b) => b.id)).toEqual(['accueil-compte-google', 'accueil-compte-vers-connecter', 'accueil-compte-vers-creer']);
+    expect($('#accueil-compte-form-connecter')).not.toBeNull();
+    expect($('#accueil-compte-suite .compte-actions')!.querySelectorAll('button').map((b) => b.id)).toEqual(['accueil-compte-google', 'accueil-compte-vers-creer']);
     expect($('#accueil-compte-google')!.className).toBe('google');
     expect($('#accueil-compte-google-aide')).toBeNull();
     expect($('#accueil-compte-contenu')!.innerText).not.toContain(T.invite);
@@ -1574,20 +1594,23 @@ describe('écrans des comptes au panneau de la première ouverture', () => {
     expect(derniereEntree(surEcran)).toBe(true);
   });
 
-  it('le SDK préchauffé au premier signe d’intérêt : pointeur ou focus sur Google, formulaire ouvert', async () => {
+  it('le SDK préchauffé au premier signe d’intérêt : pointeur ou focus sur Google ou un champ, « Créer un compte »', async () => {
     const { prechauffer, surEcran } = await monter(fauxComptes());
     $('#accueil-compte-google')!.emettre('pointerdown');
     expect(prechauffer).toHaveBeenCalledTimes(1);
     $('#accueil-compte-google')!.emettre('focus');
     expect(prechauffer).toHaveBeenCalledTimes(2);
-    $('#accueil-compte-vers-connecter')!.click();
+    $('#accueil-compte-form-connecter')!.emettre('focusin');
     expect(prechauffer).toHaveBeenCalledTimes(3);
-    expect(derniereEntree(surEcran)).toBe(false); // « Continuer en invité » caché pendant le formulaire
+    expect(derniereEntree(surEcran)).toBe(true); // « Continuer en invité » sous le formulaire de connexion
     const a = $('#accueil-compte-adresse')!;
     expect([a.getAttribute('type'), a.getAttribute('autocomplete'), a.getAttribute('inputmode')]).toEqual(['email', 'email', 'email']);
     expect($('#accueil-compte-mdp')!.getAttribute('autocomplete')).toBe('current-password');
     expect($('label')!.getAttribute('for')).toBe('accueil-compte-adresse');
     expect($('#accueil-compte-oubli')).not.toBeNull();
+    $('#accueil-compte-vers-creer')!.click();
+    expect(prechauffer).toHaveBeenCalledTimes(4);
+    expect(derniereEntree(surEcran)).toBe(false); // caché pendant « Créer un compte »
     $('#accueil-compte-annuler')!.click();
     expect($('#accueil-compte-vers-creer')).not.toBeNull();
     expect(derniereEntree(surEcran)).toBe(true);
@@ -1597,7 +1620,6 @@ describe('écrans des comptes au panneau de la première ouverture', () => {
     localStorage.setItem('terramemo.pseudo', 'Ana');
     const c = fauxComptes();
     const { fini } = await monter(c);
-    $('#accueil-compte-vers-connecter')!.click();
     $('#accueil-compte-adresse')!.value = 'ana@exemple.fr';
     $('#accueil-compte-mdp')!.value = 'motdepasse';
     envoyer('#accueil-compte-form-connecter');
@@ -1670,16 +1692,21 @@ describe('écrans des comptes au panneau de la première ouverture', () => {
     await monter(fauxComptes());
     // Les entrées montées : le focus reste où le panneau l'a mis (son titre).
     expect(actif()).toBeUndefined();
-    $('#accueil-compte-vers-connecter')!.click();
-    expect(actif()).toBe($('#accueil-compte-adresse'));
-    $('#accueil-compte-annuler')!.click();
-    expect(actif()).toBe($('#accueil-compte-vers-connecter'));
     $('#accueil-compte-vers-creer')!.click();
     expect(actif()).toBe($('#accueil-compte-adresse'));
     $('#accueil-compte-annuler')!.click();
     expect(actif()).toBe($('#accueil-compte-vers-creer'));
+    // « J'ai déjà un compte » : le champ de l'adresse, pas le bouton.
+    $('#accueil-compte-vers-creer')!.click();
+    $('#accueil-compte-deja')!.click();
+    expect(actif()).toBe($('#accueil-compte-adresse'));
+    // La question posée après Google, annulée : son bouton, sans ouvrir le clavier.
+    $('#accueil-compte-google')!.click();
+    await attendre();
+    $('#accueil-compte-fusion-annuler')!.click();
+    await attendre();
+    expect(actif()).toBe($('#accueil-compte-google'));
     // La question D22 : son titre ; puis l'écran « fini » : « Continuer ».
-    $('#accueil-compte-vers-connecter')!.click();
     $('#accueil-compte-adresse')!.value = 'ana@exemple.fr';
     $('#accueil-compte-mdp')!.value = 'motdepasse';
     envoyer('#accueil-compte-form-connecter');
@@ -1712,7 +1739,6 @@ describe('écrans des comptes au panneau de la première ouverture', () => {
     expect(a.retour()).toBe(true);
     expect($('#accueil-compte-vers-creer')).not.toBeNull();
     expect(derniereEntree(surEcran)).toBe(true);
-    $('#accueil-compte-vers-connecter')!.click();
     $('#accueil-compte-adresse')!.value = 'ana@exemple.fr';
     $('#accueil-compte-mdp')!.value = 'motdepasse';
     envoyer('#accueil-compte-form-connecter');
@@ -1727,8 +1753,7 @@ describe('écrans des comptes au panneau de la première ouverture', () => {
     // « Annuler » de la question : retour au formulaire de connexion, le compte pas pris.
     expect($('#accueil-compte-form-connecter')).not.toBeNull();
     expect(c.etat).not.toHaveBeenCalled();
-    expect(a.retour()).toBe(true);
-    expect($('#accueil-compte-vers-connecter')).not.toBeNull();
+    expect(a.retour()).toBe(false); // c'est l'écran des entrées
   });
 
   it('« Plus tard » : le panneau se ferme, le compte sans pseudo', async () => {
@@ -1748,7 +1773,6 @@ describe('écrans des comptes au panneau de la première ouverture', () => {
     questionConnexion = { sorte: 'appareil', reponses: 12, records: 0, seances: 0 };
     const c = fauxComptes();
     const { fini, surEcran } = await monter(c);
-    $('#accueil-compte-vers-connecter')!.click();
     $('#accueil-compte-adresse')!.value = 'ana@exemple.fr';
     $('#accueil-compte-mdp')!.value = 'motdepasse';
     envoyer('#accueil-compte-form-connecter');
@@ -1774,7 +1798,6 @@ describe('écrans des comptes au panneau de la première ouverture', () => {
     profilConnexion = { ...PROFIL, pseudo: 'Michel', ancienPseudo: 'Bob' };
     const c = fauxComptes();
     const { fini } = await monter(c);
-    $('#accueil-compte-vers-connecter')!.click();
     $('#accueil-compte-adresse')!.value = 'ana@exemple.fr';
     $('#accueil-compte-mdp')!.value = 'motdepasse';
     envoyer('#accueil-compte-form-connecter');
@@ -1817,18 +1840,17 @@ describe('écrans des comptes au panneau de la première ouverture', () => {
     expect($('#accueil-compte-fini')!.textContent).toBe(T.cree_sans_email_panneau);
   });
 
-  it('dans l’APK avec le plugin (lot 7) : « Continuer avec Google » en premier, sans la ligne « Google arrive bientôt »', async () => {
+  it('dans l’APK avec le plugin (lot 7) : « Continuer avec Google » sous le formulaire, sans la ligne « Google arrive bientôt »', async () => {
     await monter(fauxComptes(), { natif: true });
     expect($('#accueil-compte-google')!.textContent).toBe(T.google);
     expect($('#accueil-compte-google-aide')).toBeNull();
-    expect($('#accueil-compte-vers-connecter')!.className).not.toBe('');
   });
 
-  it('dans l’APK sans le plugin (lot 7) : l’e-mail seul, en bouton principal, et la ligne « Google arrive bientôt »', async () => {
+  it('dans l’APK sans le plugin (lot 7) : l’e-mail seul, et la ligne « Google arrive bientôt »', async () => {
     googleOffert = false;
     await monter(fauxComptes(), { natif: true });
     expect($('#accueil-compte-google')).toBeNull();
-    expect($('#accueil-compte-vers-connecter')!.className).toBe('');
+    expect($('#accueil-compte-form-connecter')).not.toBeNull();
     expect($('#accueil-compte-google-aide')!.textContent).toBe(T.google_bientot);
   });
 
@@ -1836,8 +1858,6 @@ describe('écrans des comptes au panneau de la première ouverture', () => {
     const c = fauxComptes();
     await ouvrir(c);
     await monter(c);
-    $('#compte-vers-connecter')!.click();
-    $('#accueil-compte-vers-connecter')!.click();
     const ids = zone.querySelectorAll('[id]').map((e) => e.id);
     expect(ids).toContain('compte-adresse');
     expect(ids).toContain('accueil-compte-adresse');

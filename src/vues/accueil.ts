@@ -1,9 +1,9 @@
 // Écran de connexion de la première ouverture (décision « Écran de
 // connexion » du 10/11, #3 ; étude du J1b, § 9, « Écran de connexion ») : un
 // panneau par-dessus la carte, figée et visible derrière un voile ; l'en-tête
-// n'est pas utilisable (inert) tant qu'on n'a pas choisi. Trois entrées :
-// « Continuer avec Google » (le site ; l'APK au lot 7), l'e-mail (se
-// connecter, créer un compte, mot de passe oublié), « Continuer en invité »,
+// n'est pas utilisable (inert) tant qu'on n'a pas choisi. Les entrées, dans
+// l'ordre : l'adresse et le mot de passe (et « Mot de passe oublié ? »), puis,
+// sous « ou », « Continuer avec Google », « Créer un compte » et « Continuer en invité »,
 // qui ferme le panneau sans rien demander : le pseudo de l'invité, Guest-1000
 // puis Guest-1001…, vient avec son premier score publié (décision « Pseudo
 // d'invité » du 20/11/2026, src/vues/classement.ts), et un appareil qui a
@@ -277,7 +277,7 @@ export function creerAccueil(o: OptionsAccueil): Accueil {
     // Session perdue : l'invité passe par « Continuer sans compte » de l'écran des comptes ; ce bouton-ci
     // ne se montre que s'ils ne viennent pas (hors ligne), et ce sont alors les comptes qui le font.
     const invite = creer('button', { type: 'button', class: 'secondary accueil-invite', id: 'accueil-invite' }, perdue ? textes.compte.continuer_sans : T.invite);
-    const partieInvite = creer('div', { class: 'accueil-partie-invite', id: 'accueil-partie-invite' }, creer('p', { class: 'accueil-ou', 'aria-hidden': 'true' }, T.ou), invite);
+    const partieInvite = creer('div', { class: 'accueil-partie-invite', id: 'accueil-partie-invite' }, invite);
     partieInvite.hidden = perdue;
     const choix = creer('div', { class: 'accueil-choix', id: 'accueil-choix' }, zoneComptes, partieInvite);
 

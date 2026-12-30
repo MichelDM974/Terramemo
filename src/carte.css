@@ -1335,13 +1335,18 @@ body[data-vue="amis"] .panneau-mesures { display: none; }
 .accueil h3[tabindex="-1"]:focus, .accueil .compte-contenu:focus { outline: none; }
 .accueil-titre .logo { width: 0.95em; height: 0.95em; flex: none; }
 .accueil-accroche { margin: 4px 0 18px; color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
+.accueil-partie-invite { margin-top: 10px; }
 .accueil .compte-actions { flex-direction: column; align-items: stretch; gap: 10px; }
 .accueil .compte-actions button, .accueil-invite { width: 100%; min-height: 44px; }
 .accueil .compte-liens { justify-content: center; }
+/* « Mot de passe oublié ? » : 44 px au doigt, sans écarter ce qui suit. */
+.accueil #accueil-compte-oubli { min-height: 44px; }
+.accueil .compte-form + .compte-liens { margin-top: 2px; }
+.accueil .compte-suite .compte-ou { margin-top: 4px; }
 .accueil #accueil-compte-google-aide { margin-top: 8px; }
-/* « ou » entre les comptes et l'invité : un filet de chaque côté. */
-.accueil-ou { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: var(--muted); font-size: 0.82rem; }
-.accueil-ou::before, .accueil-ou::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+/* « ou » entre le formulaire de connexion et les autres entrées : un filet de chaque côté. */
+.compte-ou { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: var(--muted); font-size: 0.82rem; }
+.compte-ou::before, .compte-ou::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
 .accueil-liens { margin: 16px 0 0; text-align: center; font-size: 0.85rem; }
 .accueil-liens a { color: var(--accent); }
 /* --- Crédits (⚙ › Crédits et licences) : une liste par sorte, sans cadre dans le panneau. --- */
