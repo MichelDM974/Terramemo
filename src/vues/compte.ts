@@ -845,7 +845,7 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
       case 'echec':
         return [creer('p', { class: 'hint' }, T.chargement_echec), creer('div', { class: 'essai-actions' }, bouton(ident('recharger'), T.reessayer, () => void rafraichir(), 'principal'))];
       case 'invite': {
-        // L'adresse et le mot de passe tout de suite, « Mot de passe oublié ? » et « Créer un compte » côte à côte
+        // L'adresse et le mot de passe tout de suite, « Mot de passe oublié ? » puis « Créer un compte »
         // dessous (demande de l'utilisateur, 30/12), puis les autres entrées (autresEntrees).
         const f = formulaireConnexion(null);
         // Au panneau, le SDK au premier signe d'intérêt pour un compte.
