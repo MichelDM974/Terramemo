@@ -2512,7 +2512,7 @@ def ui_capitales(p, capturer, defauts, base, parametres=""):
         toucher_pays(p, cible)
         p.pause(250)
         retro = texte(p, "#barre-essai .essai-retro")
-        # « Juste : Wellington (Nouvelle-Zélande) · 1 essai · … », « Juste (pastille) : Majuro (Îles Marshall) · … ».
+        # « Juste : Wellington (Nouvelle-Zélande) ».
         if not re.match(r"Juste( \([^)]*\))? : [^·]+\(", retro):
             defauts.append(f"Trouver sous Capitales, {cible} : rétroaction {retro!r} sans « Juste : ville (pays) »")
             cliquer_apres_pause(p, "#essai-passer")
@@ -2698,7 +2698,7 @@ def ui_drapeaux(p, capturer, defauts, base, parametres="", ecran=None, telephone
         cliquer(p, "#jouer-aide")
         aide = texte(p, "#jouer-regles")
         dire(f"  Drapeaux, « ? » : {aide!r}")
-        if "lecteurs d'écran" not in aide:
+        if "ecteurs d'écran" not in aide:
             defauts.append(f"le « ? » des drapeaux ne dit pas que l'exercice est visuel : {aide!r}")
     capturer("102-drapeaux-afrique-exercices")
     if ressources_drapeaux(p):
@@ -2971,7 +2971,7 @@ def ui_silhouettes(p, capturer, defauts, base, parametres="", ecran=None, teleph
     capturer("141-silhouettes-series-360")
     cliquer(p, '#jouer-panneau [data-serie="Africa"]')
     aide = p.js("(() => { const b = document.querySelector('#jouer-panneau .help-btn, #jouer-panneau [aria-label=\"Aide sur ces exercices\"]'); if (b) b.click(); return document.getElementById('jouer-panneau').innerText; })()") or ""
-    if "silhouettes sont des dessins" not in aide:
+    if "silhouettes non décrites" not in aide:
         defauts.append("Silhouettes › Afrique : le « ? » ne dit pas que les exercices sont visuels")
     capturer("142-silhouettes-exercices-360")
     p.emuler(ecran, tactile=telephone)
@@ -3296,8 +3296,8 @@ def ui_villes(p, capturer, defauts, base, parametres="", ecran=None, telephone=T
         defauts.append("carte de la mémoire « Villes » : les pastilles des micro-États restent")
     legende = sans_insecables(texte(p, "#legende-memoire"))
     dire(f"  carte de la mémoire (Villes) : {legende!r}")
-    if "/200 maîtrisées" not in legende:
-        defauts.append(f"légende de la mémoire des villes sans « n/200 maîtrisées » ({legende!r})")
+    if "/200" not in legende:
+        defauts.append(f"légende de la mémoire des villes sans « n/200 » ({legende!r})")
     capturer("212-villes-memoire-monde")
     if canvas:
         apres = p.js(MESURE_DESSUS)
@@ -3404,7 +3404,7 @@ def ui_voisins(p, capturer, defauts, base, parametres="", ecran=None, telephone=
     juste et compté, le pays lui-même qui ne compte pas, une faute qui finit la question et montre les manqués, « Voir »
     sur la suivante, le bilan) ; Reconnaître (la liste écrite, aucun QCM, le pays touché) ; Apprendre sur l'Europe
     jusqu'au bilan (le journal en voisins: seulement) ; Classé › Voisins › Europe › Chrono (le délai de la question,
-    4 s plus 2 s par voisin, les voisins touchés jusqu'au « Juste »). DÉFAUT à tout écart."""
+    4 s + 2 s par voisin, les voisins touchés jusqu'au « Juste »). DÉFAUT à tout écart."""
     ecran = ecran or TELEPHONE
     p.goto("about:blank")
     p.goto(base + "?mesures=0" + parametres + "#carte")
@@ -3467,15 +3467,15 @@ def ui_voisins(p, capturer, defauts, base, parametres="", ecran=None, telephone=
     capturer("161-voisins-series-360")
     cliquer(p, '#jouer-panneau [data-serie="Europe"]')
     aide = p.js("(() => { const b = document.querySelector('#jouer-panneau .help-btn'); if (b) b.click(); return document.getElementById('jouer-panneau').innerText; })()") or ""
-    if "ne compte ni pour ni contre" not in aide:
+    if "ne comptent pas" not in aide:
         defauts.append("Voisins › Europe : le « ? » ne dit pas ce qui ne compte pas (voisins non jouables, par une zone contestée)")
     capturer("162-voisins-exercices-360")
     # Classé : le « ? » des épreuves dit le délai par voisin, pas « 15 s par question ».
     jouer_jusqua(p, "chrono", "Europe", "voisins")
     regles = p.js("(() => { const b = document.querySelector('#jouer-panneau .help-btn'); if (b) b.click(); return document.getElementById('jouer-panneau').innerText; })()") or ""
     detail = sans_insecables(texte(p, '#jouer-panneau [data-mode="chrono"]'))
-    if "4 s plus 2 s par voisin" not in sans_insecables(regles) or "15 s par question" in sans_insecables(regles) or "2 s par voisin" not in detail:
-        defauts.append(f"Classé › Voisins : règles ou phrase courte sans « 4 s plus 2 s par voisin » ({detail!r})")
+    if "4 s + 2 s par voisin" not in sans_insecables(regles) or "15 s par question" in sans_insecables(regles) or "2 s par voisin" not in detail:
+        defauts.append(f"Classé › Voisins : règles ou phrase courte sans « 4 s + 2 s par voisin » ({detail!r})")
     capturer("163-voisins-classe-360")
     # Les silhouettes montrées (?silhouettes, serveur de développement seul) : neuf tuiles, Communes sur toute la largeur.
     p.goto(base + "?mesures=0&silhouettes" + parametres + "#jouer")
@@ -3657,7 +3657,7 @@ def ui_voisins(p, capturer, defauts, base, parametres="", ecran=None, telephone=
     cliquer_apres_pause(p, "#seance-carte")
     p.pause(400)
 
-    # Classé › Voisins › Europe › Chrono : la jauge au délai de la question (4 s plus 2 s par voisin), ses voisins touchés.
+    # Classé › Voisins › Europe › Chrono : la jauge au délai de la question (4 s + 2 s par voisin), ses voisins touchés.
     jouer_partie(p, "chrono", "Europe", "voisins")
     attendre_fin_vol(p)
     texte_q, cible = consigne("#barre-chrono")
@@ -3753,9 +3753,8 @@ EVENEMENTS_JOURNAL = """new Promise(async ok => {
     q.onerror = () => { ok(null); db.close(); }; };
 })"""
 
-# Le verdict à la fin de la rétroaction d'un curseur (§ 5.2 : « … 1,6 fois trop peu : faux »), une ligne de la séance
-# (« · Revient demain ») pouvant suivre.
-MOTIF_VERDICT = re.compile(r": (juste|faux)(?: · .*)?$")
+# Le verdict en tête de la rétroaction d'un curseur (« Faux · Nigeria : 238 millions d'habitants (1,6 fois trop peu) »).
+MOTIF_VERDICT = re.compile(r"^(Juste|Faux) · ")
 
 
 def ressources_grandeurs(p):
@@ -3850,8 +3849,8 @@ def ui_grandeurs(p, capturer, defauts, base, parametres="", ecran=None, telephon
 
     def verdict(quoi, r, attendu):
         m = MOTIF_VERDICT.search(r)
-        if not m or m[1] != attendu:
-            defauts.append(f"{quoi} : rétroaction sans « : {attendu} » à la fin ({r!r})")
+        if not m or m[1].lower() != attendu:
+            defauts.append(f"{quoi} : rétroaction sans « {attendu} » en tête ({r!r})")
 
     # Jouer à 360 px : les sujets en grille (huit tuiles), leur icône, « 195 pays » ; le « ? » ; Classé.
     p.emuler(dict(TELEPHONE, largeur=360), tactile=True)
@@ -3876,13 +3875,13 @@ def ui_grandeurs(p, capturer, defauts, base, parametres="", ecran=None, telephon
         defauts.append("Habitants › Afrique : le « ? » ne dit pas le curseur ni le juste à ×1,5")
     capturer("181-grandeurs-exercices-360")
     jouer_jusqua(p, "localiser", "Africa", "superficies")
-    if "tracé de la carte" not in sans_insecables(aide()):
+    if "celle de la carte" not in sans_insecables(aide()):
         defauts.append("Superficies › Afrique : le « ? » ne dit pas que le tracé de la carte est juste aussi (D616 a)")
     jouer_jusqua(p, "chrono", "South America", "habitants")
     detail = sans_insecables(texte(p, '#jouer-panneau [data-mode="chrono"]'))
     regles = sans_insecables(aide())
-    if "au curseur" not in detail or "un seul toucher" in regles or "régler le curseur" not in regles:
-        defauts.append(f"Classé › Habitants : phrase courte ou règles sans le curseur ({detail!r})")
+    if "15 s par question" not in detail or "uste à ×1,5 près" not in regles:
+        defauts.append(f"Classé › Habitants : phrase courte sans le délai, ou règles sans « ×1,5 » ({detail!r})")
     # Le curseur à 360 px : rien ne déborde, ses cibles de 44 px.
     jouer_partie(p, "localiser", "Africa", "habitants")
     attendre_visible(p, "#barre-essai .curseur")
@@ -3966,8 +3965,8 @@ def ui_grandeurs(p, capturer, defauts, base, parametres="", ecran=None, telephon
     r = retro()
     dire(f"  Trouver, juste ({cible}) : {r!r}")
     verdict("Trouver (habitants), réponse juste", r, "juste")
-    if not r.startswith(f"{noms[cible]} : ") or "Banque mondiale" not in r and "Wikidata" not in r or "ta réponse : " not in r:
-        defauts.append(f"Trouver (habitants) : la rétroaction ne dit pas « {noms[cible]} : … (Banque mondiale, …) ; ta réponse : … » ({r!r})")
+    if not r.startswith(f"Juste · {noms[cible]} : "):
+        defauts.append(f"Trouver (habitants) : la rétroaction ne dit pas « Juste · {noms[cible]} : … » ({r!r})")
     capturer("187-grandeurs-trouver-juste")
     p.pause(2300)
     texte_q, cible2 = consigne()
@@ -4015,7 +4014,7 @@ def ui_grandeurs(p, capturer, defauts, base, parametres="", ecran=None, telephon
     r = sans_insecables(texte(p, "#barre-nommer .essai-retro"))
     dire(f"  Reconnaître, juste : {r!r}")
     if not r.startswith(f"Juste : {noms[cible]}, ") or "habitants" not in r:
-        defauts.append(f"Reconnaître (habitants) : pas « Juste : {noms[cible]}, … habitants (…) » ({r!r})")
+        defauts.append(f"Reconnaître (habitants) : pas « Juste : {noms[cible]}, … habitants » ({r!r})")
     capturer("191-grandeurs-reconnaitre-juste")
     p.pause(1200)
     cliquer_apres_pause(p, "#nommer-terminer")
@@ -4045,10 +4044,8 @@ def ui_grandeurs(p, capturer, defauts, base, parametres="", ecran=None, telephon
         r = retro()
         dire(f"  Chypre à {v} km² : {r!r}")
         verdict(f"Chypre à {v} km²", r, "juste")
-        if "Wikidata" not in r or "tracé de la carte" not in r:
-            defauts.append(f"Chypre : la rétroaction ne cite pas Wikidata et le tracé de la carte ({r!r})")
-        if (appui == "tracé") != ("pour le tracé" in r):
-            defauts.append(f"Chypre à {v} km² : l'écart n'est pas dit {'au tracé' if appui == 'tracé' else 'à Wikidata'} ({r!r})")
+        if "tracé de la carte" not in r:
+            defauts.append(f"Chypre : la rétroaction ne cite pas les deux superficies ({r!r})")
         capturer(f"{numero}-grandeurs-chypre-{'trace' if appui == 'tracé' else 'wikidata'}")
         p.pause(2300)
         cliquer_apres_pause(p, "#essai-terminer")
@@ -4257,7 +4254,7 @@ def ui_mers(p, capturer, defauts, base, parametres=""):
     Reconnaître (« Quelle est cette mer ? » ou « Quel est cet océan ? »,
     quatre noms, une faute, le bilan) ; Apprendre jusqu'au bilan (la grappe
     « Océans ») ; le journal en mers: seulement ; la carte de la mémoire
-    « Mers » (ses zones teintées, « n/50 maîtrisées », le carré « Jamais
+    « Mers » (ses zones teintées, « n/50 », le carré « Jamais
     vu » de la légende couleur d'eau, celui de la terre sous Pays ; un océan
     touché : sa mémoire ; aucune pastille, #carte data-disques à 0, rendues
     de retour à Pays). Pendant chaque question de mer (Trouver, Reconnaître,
@@ -4504,7 +4501,7 @@ def ui_mers(p, capturer, defauts, base, parametres=""):
     cliquer_apres_pause(p, "#seance-carte")
     p.pause(400)
 
-    # La carte de la mémoire « Mers » : ses zones teintées, « n/50 maîtrisées », un océan appris touché (sa mémoire).
+    # La carte de la mémoire « Mers » : ses zones teintées, « n/50 », un océan appris touché (sa mémoire).
     sujets = p.js("[...document.querySelectorAll('#legende-sujet option')].map(o => o.value)")
     if sujets != SUJETS_MEMOIRE:
         defauts.append(f"carte de la mémoire : sujets {sujets} au lieu de Pays, Capitales, Drapeaux, Mers")
@@ -4515,8 +4512,8 @@ def ui_mers(p, capturer, defauts, base, parametres=""):
             p.pause(100)
         legende = texte(p, "#legende-memoire")
         dire(f"  carte de la mémoire (Mers) : {p.js('window.terramemo.carte.teintes()')} zones teintées, {legende!r}")
-        if not p.js("window.terramemo.carte.teintes()") or not re.search(r"\d+/50 maîtrisées", legende):
-            defauts.append(f"carte de la mémoire (Mers) : aucune zone teintée, ou pas de « n/50 maîtrisées » ({legende!r})")
+        if not p.js("window.terramemo.carte.teintes()") or not re.search(r"\d+/50", legende):
+            defauts.append(f"carte de la mémoire (Mers) : aucune zone teintée, ou pas de « n/50 » ({legende!r})")
         # La légende dit ce que montre la carte : une mer jamais vue garde l'eau (--mer), pas la terre neutre des pays.
         cases = p.js("""(() => { const c = document.querySelector('#legende-memoire .legende-jamais');
             const fond = (v) => { const e = document.createElement('span'); e.style.background = `var(${v})`; document.body.append(e);
@@ -4724,7 +4721,7 @@ def ui_epreuves_drapeaux(p, capturer, defauts, base, parametres=""):
         cliquer(p, "#jouer-aide")
         aide = texte(p, "#jouer-regles")
         # Les règles des deux épreuves (Sans faute la dernière), sans Minute, retiré le 12/11.
-        if "Sans faute" not in aide or "lecteurs d'écran" not in aide or "Minute" in aide:
+        if "Sans faute" not in aide or "ecteurs d'écran" not in aide or "Minute" in aide:
             defauts.append(f"Classé › Drapeaux › Océanie : le « ? » sans les règles ou les exercices visuels, ou avec Minute ({aide!r})")
     else:
         defauts.append("Classé › Drapeaux › Océanie : pas de « ? »")
@@ -4895,7 +4892,7 @@ def ui_epreuves_mers(p, capturer, defauts, base, parametres=""):
     if p.js("!!document.getElementById('jouer-aide')"):
         cliquer(p, "#jouer-aide")
         aide = texte(p, "#jouer-regles")
-        if "Sans faute" not in aide or "Minute" in aide or "lecteurs d'écran" in aide:
+        if "Sans faute" not in aide or "Minute" in aide or "ecteurs d'écran" in aide:
             defauts.append(f"Classé › Océans et mers : le « ? » sans les règles, ou avec Minute ou les exercices visuels ({aide!r})")
     else:
         defauts.append("Classé › Océans et mers : pas de « ? »")
@@ -5134,8 +5131,7 @@ def regler_memoire(p, actif):
 
 def ui_memoire(p, capturer, defauts):
     """Captures 38 à 40 (J1a, étude § 7, D7) : l'accueil teinté après la
-    séance d'Apprendre (légende « Jamais vu · faible → maîtrisé · N/195
-    maîtrisés »), un pays appris touché (« Vu N fois · revient dans N j »),
+    séance d'Apprendre (légende « Jamais vu → maîtrisé · N/195 »), un pays appris touché (« Vu N fois · revient dans N j »),
     le réglage de ⚙ coupé puis remis, et une partie (Trouver) sans aucune
     teinte. DÉFAUT si la légende manque, si rien n'est teinté, ou si une
     teinte reste visible pendant la partie."""
@@ -5143,7 +5139,7 @@ def ui_memoire(p, capturer, defauts):
     p.pause(400)
     legende, n = etat_memoire(p)
     dire(f"  accueil après Apprendre : légende {legende!r}, {n} pays teintés")
-    if not legende or "maîtrisés" not in legende or "Jamais vu" not in legende:
+    if not legende or "maîtrisé" not in legende or "Jamais vu" not in legende:
         defauts.append(f"accueil sans la légende de la carte de la mémoire : {legende!r}")
     if n < 1:
         defauts.append("accueil après une séance d'Apprendre : aucun pays teinté")
@@ -5227,7 +5223,7 @@ def ui_apprendre_reunion(p, capturer, defauts):
     attendre_fin_vol(p, "ile")
     legende, teintes = etat_memoire(p, "ile")
     dire(f"  recherche → Saint-Denis : légende {legende!r}, {teintes} communes teintées")
-    if not legende or "/24 maîtrisés" not in legende or teintes < 6:
+    if not legende or "/24" not in legende or teintes < 6:
         defauts.append(f"l'île à l'accueil sans ses teintes ou sa légende : {legende!r}, {teintes} communes teintées")
     capturer("44-ile-memoire")
     cliquer(p, "#carte-monde")
@@ -5623,7 +5619,7 @@ def ui_quiz(p, capturer, defauts, base, parametres=""):
     avis = sans_insecables(texte(p, "#barre-carte .barre-detail"))
     reste = p.js("localStorage.getItem('terramemo.quiz.en_cours')")
     dire(f"  partie interrompue, au démarrage : {avis!r}")
-    if avis != "La partie du quiz laissée en cours (Facile) a compté : 2/20 · 10 %." or reste is not None:
+    if avis != "Ton quiz interrompu (Facile) a compté : 2/20 · 10 %." or reste is not None:
         defauts.append(f"partie du quiz interrompue : avis {avis!r} (« … (Facile) a compté : 2/20 · 10 %. » attendu), en cours {reste!r}")
     capturer("16-quiz-interrompue")
 
@@ -6259,8 +6255,8 @@ JS_BLOC_APPRENDRE = """(() => { const f = document.getElementById('fiche-lieu');
     retenu: localStorage.getItem('terramemo.apprendre.pays'), focus: document.activeElement ? document.activeElement.id : null,
     annonce: (document.getElementById('fiche-annonce') || {}).textContent || '',
     page: document.documentElement.scrollWidth - innerWidth }; })()"""
-TEXTE_GRAPPE_FAITE = "La grappe du jour est déjà apprise."
-TEXTE_RETENU = "Noté : sa région sera ta prochaine grappe."
+TEXTE_GRAPPE_FAITE = "Assez appris pour aujourd'hui."
+TEXTE_RETENU = "Noté : à apprendre la prochaine fois."
 
 
 def ouvrir_fiche_par_recherche(p, defauts, quoi, cherche, ident):
@@ -6312,7 +6308,7 @@ def ui_fiche_apprendre(p, capturer, defauts, base, parametres=""):
     (capture 170) ; touché, la séance Apprendre (#toucher) sur la grappe de Maurice (QCM, 171) : au bilan « Apprendre ·
     Afrique » (172), et le journal n'a que des fiches pays: de pays d'Afrique, Maurice compris, une par réponse ; le
     retour du navigateur rouvre sa fiche, sans bouton, « Pays : vu … » (173). Puis le Nigeria, la grappe du jour prise :
-    « La grappe du jour est déjà apprise. » et « Retenir ce lieu » (174) ; touché : « Noté », « Annuler », qui prend le
+    « Assez appris pour aujourd'hui. » et « Retenir ce lieu » (174) ; touché : « Noté », « Annuler », qui prend le
     focus, la clé terramemo.apprendre.pays, rien au journal (175). Le lendemain (?horloge=1, serveur de développement
     seulement) : le Nigeria, « Apprendre ce lieu » et « Noté » (176), Maurice sans bouton ; « Annuler » efface la clé.
     Un journal pas neuf (commande ui : la séance a pris la grappe du jour) : la séance est sautée et Maurice tient le

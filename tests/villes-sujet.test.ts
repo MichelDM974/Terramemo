@@ -99,7 +99,7 @@ describe('Trouver une ville (D610, D611)', () => {
     const p = lancer([LYON.id], 'localiser');
     expect(p.el('#barre-essai .essai-consigne').textContent).toBe('Touche : Lyon');
     toucher(p.v, { juste: true, via: 'trace', pick: desi(LYON.id), distance_km: 84 });
-    expect(p.el('#barre-essai .essai-retro').textContent).toMatch(/^Juste : Lyon, à 84\s?km · 1 essai · /);
+    expect(p.el('#barre-essai .essai-retro').textContent).toMatch(/^Juste : Lyon, à 84\s?km$/);
     expect(p.marques).toEqual(['Lyon:juste', `anneau ${LYON.point.join(',')}:juste:16`, 'anneau 5,46:choisi:5']);
     expect(p.journal).toMatchObject([{ id: LYON.id, correct: true, reponse: null, distance_km: 84 }]);
   });

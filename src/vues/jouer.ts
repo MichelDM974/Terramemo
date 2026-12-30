@@ -17,9 +17,8 @@
 // (`data-difficulte`), chacune avec sa phrase courte et son record, les
 // règles derrière « ? ». Ses données (notoriété, capitales, drapeaux, couche
 // marine) se chargent ici avant la partie, comme celles d'un sujet.
-import { idEpreuve, lireRecords, QUESTIONS_QUIZ, type RecordChrono } from '../epreuve/chrono';
+import { idEpreuve, lireRecords, type RecordChrono } from '../epreuve/chrono';
 import { idQuiz } from '../epreuve/quiz';
-import { REGLES } from '../quiz/regles';
 import { DIFFICULTES, type Difficulte } from '../quiz/types';
 import { estDomaine } from '../srs/fiches';
 import type { Terrain } from '../terrains';
@@ -78,11 +77,11 @@ export const detailExercice = (m: ModeJeu, sujet = 'pays'): string =>
 const grandeur = (sujet: string) => sujet === 'habitants' || sujet === 'superficies';
 
 /**
- * Règles complètes d'une épreuve (barème, départage), derrière « ? » ; celles des Voisins, au délai par voisin (D607 a),
- * et des ordres de grandeur, au curseur ; '' pour un exercice d'entraînement.
+ * La règle d'une épreuve, derrière « ? » (le départage, le même pour toutes, à part) ; celle des Voisins, au délai par
+ * voisin (D607 a) ; '' pour un exercice d'entraînement.
  */
 export const regleExercice = (m: ModeJeu, sujet = 'pays'): string =>
-  estEpreuve(m) ? remplir(sujet === 'voisins' ? E[m].aide_voisins : grandeur(sujet) ? E[m].aide_grandeurs : E[m].aide, { s: SECONDES_EPREUVE }) : '';
+  estEpreuve(m) ? remplir(sujet === 'voisins' ? E[m].aide_voisins : E[m].aide, { s: SECONDES_EPREUVE }) : '';
 
 /**
  * Ce que le « ? » des exercices d'un sujet dit en plus de leurs règles : que
@@ -111,11 +110,8 @@ export const aideSujet = (sujet: string, branche: Branche): string =>
             ? J.visuel
             : `${J.visuel} ${J.visuel_choix}`;
 
-/** La phrase courte d'une difficulté du quiz : « Plus de lieux : 10 à 4 choix (10 s), 10 sur la carte (15 s) » (src/quiz/regles.ts). */
-export function detailDifficulte(d: Difficulte): string {
-  const r = REGLES[d];
-  return remplir(textes.quiz.difficultes[d].detail, { qcm: r.qcm, toucher: QUESTIONS_QUIZ - r.qcm, sq: r.delai_qcm_ms / 1000, st: r.delai_toucher_ms / 1000 });
-}
+/** La phrase courte d'une difficulté du quiz : « Plus de lieux, moitié sur la carte ». */
+export const detailDifficulte = (d: Difficulte): string => textes.quiz.difficultes[d].detail;
 
 /** Le record d'une difficulté du quiz (« 17/20 · 85 % ») ; '' s'il n'y en a pas. */
 export function recordQuiz(records: ReadonlyMap<string, RecordChrono>, d: Difficulte): string {
@@ -323,6 +319,7 @@ export function vueJouer(ctx: ContexteVue, arbre: Arbre, o: OptionsJouer): VueJo
         return creer('p', {}, creer('strong', {}, nomExercice(m)), ` : ${r.charAt(0).toLowerCase()}${r.slice(1)}`);
       }),
       ...(duSujet ? [creer('p', { class: 'jouer-aide-sujet' }, duSujet)] : []),
+      ...(regles.length ? [creer('p', {}, E.egalite)] : []),
       ...(quiz ? [creer('p', {}, textes.quiz.regles)] : []),
     );
     texte.hidden = true;

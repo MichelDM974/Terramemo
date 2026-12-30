@@ -164,14 +164,14 @@ describe('le curseur (curseur.ts, § 5.2, D614 a)', () => {
     expect(css).toMatch(/\.curseur-valider \{[^}]*min-height: 44px;/);
   });
 
-  it('Valider : la rétroaction de § 5.2, « 1,6 fois trop peu : faux » ; le curseur ne bouge plus ; le pays marqué', () => {
+  it('Valider : la rétroaction de § 5.2, « Faux · … (1,6 fois trop peu) » ; le curseur ne bouge plus ; le pays marqué', () => {
     const c = question('NGA');
     c.q.regler(150e6);
     c.bouton('curseur-valider').click();
     expect(c.valides).toHaveLength(1);
     const r = c.valides[0]!;
     expect([r.juste, r.estime]).toEqual([false, 150e6]);
-    expect(esp(r.texte)).toBe("Nigeria : 238 millions d'habitants (Banque mondiale, 2025) ; ta réponse : 150 millions d'habitants, 1,6 fois trop peu : faux");
+    expect(esp(r.texte)).toBe("Faux · Nigeria : 238 millions d'habitants (1,6 fois trop peu)");
     expect(esp(r.detail)).toBe("150 millions d'habitants, 1,6 fois trop peu");
     expect(c.q.finie).toBe(true);
     for (const x of ['.curseur-range', '.curseur-moins', '.curseur-plus', '.curseur-valider']) expect(c.el.querySelector(x)!.disabled, x).toBe(true);
@@ -186,12 +186,12 @@ describe('le curseur (curseur.ts, § 5.2, D614 a)', () => {
     c.q.regler(240e6);
     c.touche('Enter');
     expect(c.valides.map((r) => [r.juste, r.estime])).toEqual([[true, 240e6]]);
-    expect(esp(c.valides[0]!.texte)).toBe("Nigeria : 238 millions d'habitants (Banque mondiale, 2025) ; ta réponse : 240 millions d'habitants, pile, à l'arrondi près : juste");
+    expect(esp(c.valides[0]!.texte)).toBe("Juste · Nigeria : 238 millions d'habitants");
     expect(c.marques).toEqual(['NGA:juste']);
   });
 
   it('Chypre (D616 a) : juste à 6 000 km² par le tracé de la carte, à 10 000 par Wikidata, faux à 30 000 ; les deux valeurs citées', () => {
-    const cite = 'Chypre : 9 240 km² (Wikidata), 5 400 km² sur le tracé de la carte';
+    const cite = 'Chypre : 9 240 km², 5 400 km² sur le tracé de la carte';
     const essai = (v: number) => {
       const c = question('CYP', 'superficies');
       c.q.regler(v);
@@ -199,18 +199,18 @@ describe('le curseur (curseur.ts, § 5.2, D614 a)', () => {
     };
     const t6 = essai(6000);
     expect(t6.juste).toBe(true);
-    expect(esp(t6.texte)).toBe(`${cite} ; ta réponse : 6 000 km², 1,1 fois trop pour le tracé : juste`);
+    expect(esp(t6.texte)).toBe(`Juste · ${cite}`);
     const w10 = essai(10_000);
     expect(w10.juste).toBe(true);
-    expect(esp(w10.texte)).toBe(`${cite} ; ta réponse : 10 000 km², 1,1 fois trop : juste`);
+    expect(esp(w10.texte)).toBe(`Juste · ${cite}`);
     const f30 = essai(30_000);
     expect(f30.juste).toBe(false);
-    expect(esp(f30.texte)).toBe(`${cite} ; ta réponse : 30 000 km², 3,2 fois trop : faux`);
+    expect(esp(f30.texte)).toBe(`Faux · ${cite} (3,2 fois trop)`);
   });
 
   it('le temps écoulé (arreter) : la valeur vraie, le curseur bloqué', () => {
     const c = question('VAT');
-    expect(esp(c.q.arreter(true))).toBe(`Temps écoulé · ${monde.noms.VAT} : 949 habitants (Wikidata, 2024)`);
+    expect(esp(c.q.arreter(true))).toBe(`Temps écoulé · ${monde.noms.VAT} : 949 habitants`);
     expect(c.q.finie).toBe(true);
     expect(c.valides).toEqual([]);
   });
@@ -285,7 +285,7 @@ describe('Trouver et Reconnaître (essai.ts)', () => {
     e.el('#barre-essai .curseur-valider').click();
     const retro = e.el('#barre-essai .essai-retro');
     expect(retro.className).toBe('essai-retro faux');
-    expect(esp(retro.textContent)).toMatch(/ ; ta réponse : 20 000 habitants, [\d ,]+ fois trop peu : faux$/);
+    expect(esp(retro.textContent)).toMatch(/^Faux · .+ \([\d ,]+ fois trop peu\)$/);
     expect(e.journal).toEqual([expect.objectContaining({ id: premiere, sens: 'localiser', correct: false, aide: null, reponse: null, via: null, distance_km: null, estime: 20_000 })]);
     // Le temps de lire, puis la suivante.
     vi.advanceTimersByTime(4_000);
@@ -328,7 +328,7 @@ describe('Trouver et Reconnaître (essai.ts)', () => {
     // Rien dans la barre ne nomme le Nigeria avant la réponse, hors de son bouton.
     expect(ditsPar(barre.querySelector('.question-dessin')!).join(' ')).not.toContain('Nigeria');
     boutons.find((b) => b.dataset.id === 'NGA')!.click();
-    expect(esp(barre.querySelector('.essai-retro')!.textContent)).toMatch(/^Juste : Nigeria, 238 millions d'habitants \(Banque mondiale, 2025\) · /);
+    expect(esp(barre.querySelector('.essai-retro')!.textContent)).toMatch(/^Juste : Nigeria, 238 millions d'habitants$/);
     expect(e.marques).toContain('NGA:juste');
     expect(e.journal).toEqual([expect.objectContaining({ id: 'NGA', sens: 'nommer', correct: true })]);
   });
@@ -380,7 +380,7 @@ describe('Chrono et Sans faute (chrono.ts, § 5.5)', () => {
     expect(b).not.toBe(a);
     c.regler(grandeurs.get(b)!.habitants * 10);
     c.el('#barre-chrono .curseur-valider').click();
-    expect(esp(c.el('#barre-chrono .essai-retro').textContent)).toMatch(/fois trop : faux$/);
+    expect(esp(c.el('#barre-chrono .essai-retro').textContent)).toMatch(/^Faux · .+ fois trop\)$/);
     continuer(c.zone);
     // La dernière laissée au temps : 15 s, puis la valeur vraie.
     const d = cible();

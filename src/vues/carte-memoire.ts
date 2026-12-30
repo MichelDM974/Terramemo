@@ -101,15 +101,11 @@ export interface CarteMemoire {
    */
   detail(t: NomTerrain, id: string, jouable: boolean): string | null;
   /**
-   * Le même détail en liste, une ligne par sujet (« Pays : vu 4 fois · revient
-   * dans 5 j », « Capitale : jamais vue ») : les lignes de la mémoire de la
-   * fiche d'un lieu (#34, étude § 4.2). null comme detail(). `malgreReglage` : la fiche les montre
-   * même le réglage coupé (§ 5.5 : il parle de la teinte de la carte ; « Apprendre ce lieu » n'a pas de sens
-   * sans l'état qu'il change) ; la mémoire doit être lue.
+   * Les sujets déjà vus du lieu, une ligne chacun (« Pays : vu 4 fois · revient dans 5 j ») : la barre de l'accueil et la
+   * fiche (#34, étude § 4.2) ; [] : rien de vu. `malgreReglage` : la fiche les montre même le réglage coupé (§ 5.5 : il
+   * parle de la teinte de la carte ; « Apprendre ce lieu » n'a pas de sens sans l'état qu'il change).
    */
-  details(t: NomTerrain, id: string, jouable: boolean, malgreReglage?: boolean): string[] | null;
-  /** Les seules lignes de details() déjà vues, pour la barre de l'accueil ([] : rien de vu ; le reste est dans la fiche). */
-  vus(t: NomTerrain, id: string, jouable: boolean): string[];
+  vus(t: NomTerrain, id: string, jouable: boolean, malgreReglage?: boolean): string[];
 }
 
 export interface OptionsCarteMemoire {
@@ -174,18 +170,17 @@ export function carteMemoire(m: Memoire, actif: () => boolean, o: OptionsCarteMe
     },
     maitrises(t, total) {
       if (!pret()) return null;
-      // Les mers : leurs 50 zones, accordé à « mer » (textes.sujets.mers.memoire.maitrises) ; les autres sujets, le texte d'avant.
+      // Les mers : leurs 50 zones.
       const d = sujet(t);
       // De même les 200 villes.
       if (d === 'mers' || d === 'villes')
-        return remplir((textesSujet(d).memoire as { maitrises?: string }).maitrises ?? M.maitrises, { n: maitrises(seaux(t)), total: (d === 'mers' ? IDS_MERS : IDS_VILLES).length });
+        return remplir(M.maitrises, { n: maitrises(seaux(t)), total: (d === 'mers' ? IDS_MERS : IDS_VILLES).length });
       const sans = sujet(t) === 'voisins' ? SANS_VOISIN.size : sujet(t) === 'silhouettes' ? SANS_SILHOUETTE.size : 0;
       return remplir(M.maitrises, { n: maitrises(seaux(t)), total: total - sans });
     },
     detail(t, id, jouable) {
       return details(t, id, jouable)?.join(' · ') ?? null;
     },
-    details: (t, id, jouable, malgreReglage) => details(t, id, jouable, malgreReglage),
-    vus: (t, id, jouable) => details(t, id, jouable, false, true) ?? [],
+    vus: (t, id, jouable, malgreReglage) => details(t, id, jouable, malgreReglage, true) ?? [],
   };
 }

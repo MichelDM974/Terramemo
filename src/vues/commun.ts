@@ -367,9 +367,11 @@ export function anneauSiPetite(t: Pick<Terrain, 'carte' | 'donnees'>, id: string
   if (estPetite(t, id)) anneauZone(t.carte, id, lieuPose(t.donnees, id), classe);
 }
 
-/** Une rétroaction : `texte` ; `lu`, seulement pour les lecteurs d'écran (les couleurs, ✕ et ✓ des choix et les étiquettes de la carte la montrent déjà). */
-export function ecrireRetro(retro: HTMLElement, texte: string, lu = false): void {
-  if (lu) retro.replaceChildren(creer('span', { class: 'retro-lue' }, texte));
+/** Une rétroaction : `texte` ; `lu`, seulement pour les lecteurs d'écran (les couleurs, ✕ et ✓ des choix et les étiquettes de la carte la montrent déjà) ; 'suite' : son début reste écrit (« Temps écoulé »). */
+export function ecrireRetro(retro: HTMLElement, texte: string, lu: boolean | 'suite' = false): void {
+  const fin = lu === 'suite' ? texte.indexOf(' · ') : -1;
+  if (fin > 0) retro.replaceChildren(texte.slice(0, fin), creer('span', { class: 'retro-lue' }, texte.slice(fin)));
+  else if (lu === true) retro.replaceChildren(creer('span', { class: 'retro-lue' }, texte));
   else retro.textContent = texte;
 }
 

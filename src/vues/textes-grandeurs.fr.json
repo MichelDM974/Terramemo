@@ -12,25 +12,19 @@
   "moins": "Moins : divise par 1,1",
   "plus": "Plus : multiplie par 1,1",
   "valider": "Valider",
-  "sources": {
-    "bm": "Banque mondiale, {annee}",
-    "wd": "Wikidata, {annee}",
-    "sup": "Wikidata"
-  },
   "trace": "{v} sur le tracé de la carte",
-  "vraie": "{pays} : {v} ({source})",
-  "vraie_trace": "{pays} : {v} ({source}), {trace}",
-  "lieu": "{pays}, {v} ({source})",
-  "lieu_trace": "{pays}, {v} ({source}), {trace}",
-  "reponse": "{vraie} ; ta réponse : {v}, {ecart} : {verdict}",
+  "vraie": "{pays} : {v}",
+  "vraie_trace": "{pays} : {v}, {trace}",
+  "lieu": "{pays}, {v}",
+  "lieu_trace": "{pays}, {v}, {trace}",
+  "faux": "Faux · {vraie} ({ecart})",
   "ecart": {
     "trop": "{fois} fois trop",
     "peu": "{fois} fois trop peu",
     "egal": "pile, à l'arrondi près"
   },
   "pour_trace": "{ecart} pour le tracé",
-  "juste": "juste",
-  "faux": "faux",
+  "juste": "Juste · {vraie}",
   "temps": "Temps écoulé · {vraie}",
   "bilan": "{v}, {ecart}",
   "qcm": "{v} ?"

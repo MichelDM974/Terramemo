@@ -25,7 +25,7 @@ import { difficulteQuiz, epreuvesClassees, modeEpreuve, MODES_EPREUVE, periodeSe
 import { GENERAL, lireEffectifs, toutesMesPlaces, type MaPlace } from '../epreuve/classement';
 import { nomDifficulte, nomQuiz, nomSujet } from './arbre';
 import { nomSerie } from './cibles';
-import { blocClassement, inviteSansPseudo, lirePseudo, relancerAttente } from './classement';
+import { blocClassement, lirePseudo, relancerAttente } from './classement';
 import { creer, croix, type ContexteVue, type Vue } from './commun';
 import { fmtJustesGeneral, fmtNombre, fmtTemps, fractionDe, nomMode, pourcentDe, scoreCourt } from './scores';
 import { remplir, textes } from './textes';
@@ -225,7 +225,7 @@ export function vueGeneral(ctx: ContexteVue, o: { retour: () => void; versCarte:
     panneau.replaceChildren(
       croix(o.versCarte),
       creer('div', { class: 'chrono-classement-tete' }, creer('h2', {}, T.classements_titre), creer('div', { class: 'seg', role: 'group', 'aria-label': T.periode }, ...boutons)),
-      creer('p', { class: 'hint' }, pseudo ? T.classements_aide : inviteSansPseudo() ? T.classements_invite : T.classements_sans_pseudo),
+      ...(pseudo ? [] : [creer('p', { class: 'hint' }, T.classements_sans_pseudo)]),
       mes,
       etat,
       plus,

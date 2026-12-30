@@ -279,7 +279,7 @@ describe('la barre : un bouton, une ligne de faits, un chevron', () => {
 
   it('la barre porte les classes de la hauteur du cas complet dès qu’un lieu est affiché, avec et sans la ligne de la mémoire (la hauteur elle-même : ui_fiche du pilote)', async () => {
     let actif = true;
-    const memoire = { details: () => null, vus: () => (actif ? ['Vu 2 fois · revient demain'] : []), detail: () => null, sujets: () => [], sujet: () => 'pays', choisir() {}, teintes: () => null, maitrises: () => null } as unknown as CarteMemoire;
+    const memoire = { vus: () => (actif ? ['Vu 2 fois · revient demain'] : []), detail: () => null, sujets: () => [], sujet: () => 'pays', choisir() {}, teintes: () => null, maitrises: () => null } as unknown as CarteMemoire;
     const v = monter({ memoire });
     v.vue.activer();
     expect(v.barre().classList.contains('barre-lieu')).toBe(false);
@@ -419,8 +419,7 @@ describe('la fiche', () => {
 
   it('la mémoire : une ligne par sujet ; aucune section pour un territoire', async () => {
     const memoire = {
-      details: (_t: string, _id: string, jouable: boolean) => (jouable ? ['Pays : vu 4 fois · revient dans 5 j', 'Capitale : jamais vue'] : null),
-      vus: () => [],
+      vus: (_t: string, _id: string, jouable: boolean) => (jouable ? ['Pays : vu 4 fois · revient dans 5 j', 'Capitale : vue 1 fois · revient demain'] : []),
       detail: () => null,
       sujets: () => [],
       sujet: () => 'pays',
@@ -429,7 +428,7 @@ describe('la fiche', () => {
       maitrises: () => null,
     } as unknown as CarteMemoire;
     const v = await ouvrirSur('JPN', { memoire });
-    expect(v.feuille()!.querySelectorAll('.fiche-memoire li').map((l) => l.textContent)).toEqual(['Pays : vu 4 fois · revient dans 5 j', 'Capitale : jamais vue']);
+    expect(v.feuille()!.querySelectorAll('.fiche-memoire li').map((l) => l.textContent)).toEqual(['Pays : vu 4 fois · revient dans 5 j', 'Capitale : vue 1 fois · revient demain']);
     const g = await ouvrirSur('GRL', { memoire });
     expect(g.feuille()!.querySelector('.fiche-memoire')).toBeNull();
   });
@@ -718,8 +717,7 @@ describe('la fiche : le bloc Mémoire et « Apprendre ce lieu » (lot F7)', () =
   const F = textesFiche;
   /** Une mémoire dont les lignes ne viennent que si la fiche les demande malgré le réglage coupé (§ 5.5). */
   const coupee = {
-    details: (_t: string, _id: string, jouable: boolean, malgre?: boolean) => (jouable && malgre ? ['Pays : vu 1 fois · revient demain', 'Capitale : jamais vue', 'Drapeau : jamais vu'] : null),
-    vus: () => [],
+    vus: (_t: string, _id: string, jouable: boolean, malgre?: boolean) => (jouable && malgre ? ['Pays : vu 1 fois · revient demain', 'Capitale : vue 2 fois · revient demain'] : []),
     detail: () => null,
     sujets: () => [],
     sujet: () => 'pays',
@@ -752,7 +750,7 @@ describe('la fiche : le bloc Mémoire et « Apprendre ce lieu » (lot F7)', () =
     const { a, gestes } = apprendre({ sujet: 'pays', lieu: { etat: 'possible', voisins: 6, revisions: 12 }, retenu: false, garde: true });
     const v = await ouvrirSur('MUS', { memoire: coupee, fiche: { apprendre: a } });
     // Les lignes de la mémoire, réglage coupé (§ 5.5), puis le bouton.
-    expect(bloc(v)!.querySelectorAll('li').map((l) => l.textContent)).toEqual(['Pays : vu 1 fois · revient demain', 'Capitale : jamais vue', 'Drapeau : jamais vu']);
+    expect(bloc(v)!.querySelectorAll('li').map((l) => l.textContent)).toEqual(['Pays : vu 1 fois · revient demain', 'Capitale : vue 2 fois · revient demain']);
     const b = v.el('#fiche-apprendre')!;
     expect(b.textContent).toBe('Apprendre ce lieu');
     expect(b.classList.contains('secondary')).toBe(false);
@@ -787,8 +785,10 @@ describe('la fiche : le bloc Mémoire et « Apprendre ce lieu » (lot F7)', () =
   it('appris, territoire : pas de bouton (les lignes suffisent ; un territoire n’a pas de bloc)', async () => {
     const { a } = apprendre({ sujet: 'pays', lieu: { etat: 'appris' }, retenu: false, garde: true });
     const v = await ouvrirSur('MUS', { memoire: coupee, fiche: { apprendre: a } });
-    expect(bloc(v)!.querySelectorAll('li').length).toBe(3);
+    expect(bloc(v)!.querySelectorAll('li').length).toBe(2);
     expect(bloc(v)!.querySelector('button')).toBeNull();
+    // Rien de vu non plus : pas de section du tout.
+    expect(bloc(await ouvrirSur('MUS', { fiche: { apprendre: a } }))).toBeNull();
     const g = await ouvrirSur('GRL', { memoire: coupee, fiche: { apprendre: a } });
     expect(g.feuille()!.querySelector('.fiche-memoire')).toBeNull();
   });
@@ -808,7 +808,7 @@ describe('la fiche : le bloc Mémoire et « Apprendre ce lieu » (lot F7)', () =
       expect(v.el('#fiche-apprendre'), raison).toBeNull();
       expect(v.el('#fiche-retenir')!.textContent).toBe(F.retenir);
     }
-    expect(F.apprendre_grappe_faite).toBe('La grappe du jour est déjà apprise.');
+    expect(F.apprendre_grappe_faite).toBe('Assez appris pour aujourd\'hui.');
     const { a, gestes } = apprendre({ sujet: 'pays', lieu: { etat: 'attendre', raison: 'grappe_faite' }, retenu: false, garde: true });
     const v = await ouvrirSur('MUS', { fiche: { apprendre: a } });
     expect(v.el('#fiche-retenir')!.classList.contains('secondary')).toBe(true);
@@ -826,7 +826,7 @@ describe('la fiche : le bloc Mémoire et « Apprendre ce lieu » (lot F7)', () =
     // La fiche refaite sur place : « Noté », « Annuler » à la place de « Retenir », qui prend le focus ; la fiche reste ouverte.
     expect(v.ouverte()).toBe(true);
     expect(v.el('#fiche-retenir')).toBeNull();
-    expect(textes_(v)).toEqual([F.apprendre_grappe_faite, F.retenu]);
+    expect(textes_(v)).toEqual([F.retenu]);
     // Le paragraphe visible n'est pas une région live (il naît avec la fiche refaite) : pas de double annonce.
     expect(v.el('.fiche-apprendre-retenu')!.getAttribute('role')).toBeNull();
     expect(v.el('#fiche-oublier')!.textContent).toBe(F.annuler);

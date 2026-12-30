@@ -94,7 +94,7 @@ describe('Reconnaître : la vue', () => {
     continuer(v.zone);
     expect(v.barre.hidden).toBe(true);
     expect(v.bilan.hidden).toBe(false);
-    expect(v.bilan.innerText).toContain('1 / 2 justes du premier coup');
+    expect(v.bilan.innerText).toContain('1/2 justes');
     // La « × » du bilan (#18), en tête, au-dessus du titre.
     expect(v.bilan.querySelector('.croix')).not.toBeNull();
     expect(v.n.enCours).toBe(false);
@@ -254,7 +254,7 @@ describe('Reconnaître : le sujet Capitales', () => {
       expect(juste()).toBe(montre);
       v.repondre(true);
       const retro = v.barre.querySelector('.essai-retro')!.textContent;
-      expect(retro).toBe(montre === 'La Haye' ? `Juste : La Haye, siège du gouvernement (Pays-Bas) · ${retro.split(' · ').at(-1)}` : `Juste : Amsterdam (Pays-Bas) · ${retro.split(' · ').at(-1)}`);
+      expect(retro).toBe(montre === 'La Haye' ? 'Juste : La Haye, siège du gouvernement (Pays-Bas)' : 'Juste : Amsterdam (Pays-Bas)');
       // L'anneau au point de la ville (D53 c).
       expect(v.marques).toContain(montre === 'La Haye' ? 'anneauEn 4.31,52.08:juste' : 'anneauEn 4.88,52.37:juste');
       // Juste : le pays et sa capitale étiquetés en vert (décision « Étiquette aussi après une bonne réponse »).
@@ -347,7 +347,7 @@ describe('Reconnaître : le sujet Drapeaux', () => {
     v.repondre(true);
     const bon = v.choix().find((b) => b.dataset.id === 'NER')!;
     expect(bon.className).toBe('secondary nommer-choix nommer-choix-image juste');
-    expect(v.barre.querySelector('.essai-retro')!.textContent).toMatch(/^Juste : Niger · /);
+    expect(v.barre.querySelector('.essai-retro')!.textContent).toMatch(/^Juste : Niger$/);
     vi.advanceTimersByTime(900);
     expect(v.cible()).toBe('TCD');
     const choisi = v.choix().find((b) => b.dataset.id !== 'TCD')!;

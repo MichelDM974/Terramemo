@@ -149,7 +149,7 @@ export interface DonneesComposition {
    * fiche de commune (le lieu est lu comme une entité du monde).
    */
   communes?: DonneesFichesCommunes | null;
-  /** Les lignes de la mémoire du lieu (CarteMemoire.details) ; null : pas de section. */
+  /** Les lignes de la mémoire du lieu (CarteMemoire.vus) ; sans ligne ni bouton : pas de section. */
   memoire(id: string, jouable: boolean): readonly string[] | null;
   /** « Apprendre ce lieu » (lot F7, ApprendreFiche.etat) ; absent : pas de bouton. */
   apprendre?(id: string): ApprendreModele | null;
@@ -611,8 +611,8 @@ export function creerFeuille(zone: HTMLElement, actions: ActionsFiche, situation
     } else {
       const r = e.raison;
       const pourquoi = r === 'dues' ? T.apprendre_dues : r === 'plafond' ? textes.seance.plafond : r === 'introductions' ? textes.seance.introductions : r === 'grappe_faite' ? T.apprendre_grappe_faite : T.apprendre_autre;
-      el.push(creer('p', { class: 'hint fiche-apprendre-pourquoi' }, pourquoi));
-      if (!a.retenu) el.push(...boutonApprendre('fiche-retenir', T.retenir, 'retenir', true, T.retenir_detail));
+      // Déjà noté : « Noté » suffit, sans redire pourquoi pas aujourd'hui.
+      if (!a.retenu) el.push(creer('p', { class: 'hint fiche-apprendre-pourquoi' }, pourquoi), ...boutonApprendre('fiche-retenir', T.retenir, 'retenir', true, T.retenir_detail));
     }
     if (a.retenu) el.push(creer('p', { class: 'fiche-apprendre-retenu' }, T.retenu), ...boutonApprendre('fiche-oublier', T.annuler, 'oublier', true));
     return [creer('div', { class: 'fiche-apprendre' }, ...el)];
@@ -652,14 +652,16 @@ export function creerFeuille(zone: HTMLElement, actions: ActionsFiche, situation
       );
       enfants.push(creer('section', { class: 'fiche-section fiche-voisins', 'aria-labelledby': 'fiche-voisins-titre' }, creer('h3', { id: 'fiche-voisins-titre' }, m.titreVoisins), liste));
     }
-    if (m.memoire?.length || m.apprendre) {
+    // Rien de vu et rien à apprendre : pas de section.
+    const apprendre = m.apprendre ? blocApprendre(m.apprendre) : [];
+    if (m.memoire?.length || apprendre.length) {
       enfants.push(
         creer(
           'section',
           { class: 'fiche-section fiche-memoire', 'aria-labelledby': 'fiche-memoire-titre' },
           creer('h3', { id: 'fiche-memoire-titre' }, T.memoire),
           ...(m.memoire?.length ? [creer('ul', {}, ...m.memoire.map((l) => creer('li', {}, l)))] : []),
-          ...(m.apprendre ? blocApprendre(m.apprendre) : []),
+          ...apprendre,
         ),
       );
     }

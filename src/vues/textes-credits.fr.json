@@ -1,6 +1,6 @@
 {
   "_lisez-moi": "Textes de l'écran Crédits (src/vues/credits.ts) et du fichier des licences tierces (licences/tierces.ts), à part de textes.fr.json (décision « Langue », même règle) : seul le morceau de l'écran Crédits, chargé à la demande, les lit, pour qu'ils ne pèsent pas sur le morceau principal. Ce qui sert avant lui (le lien et la ligne de ⚙, le crédit de la carte de l'île, le titre, l'attente et le retour) reste dans textes.fr.json (credits).",
-  "intro": "Terramemo est fait avec ces données et ces logiciels, tous libres sauf les services Google de l'appli Android.",
+  "intro": "Tout est libre, sauf les services Google de l'appli Android.",
   "confidentialite": "Politique de confidentialité",
   "donnees_titre": "Données",
   "donnees": [
@@ -77,7 +77,7 @@
   ],
   "ign_date": "Source : IGN, à jour au {date}",
   "bibliotheques_titre": "Bibliothèques",
-  "bibliotheques_aide": "Celles que le site et l'appli embarquent ; les outils de développement n'y sont pas.",
+  "bibliotheques_aide": "Dans le site et l'appli.",
   "bibliotheques": [
     {
       "paquets": [
@@ -194,7 +194,7 @@
     }
   ],
   "android_titre": "Dans l'appli Android",
-  "android_aide": "Bibliothèques de l'APK seulement, embarquées par Capacitor et par la connexion avec Google.",
+  "android_aide": "En plus, dans l'appli seulement.",
   "android": [
     {
       "nom": "AndroidX (Jetpack)",

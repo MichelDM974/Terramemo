@@ -127,7 +127,7 @@ describe('séries de l’île et textes des terrains', () => {
   it('textes de Toucher et de Nommer : chaque clé lue par les vues existe', () => {
     const cles = [
       'localiser', 'nommer', 'chargement_terrain', 'echec_terrain', 'serie_essai', 'serie_essai_detail', 'voir', 'passer',
-      'terminer', 'recommencer', 'autre_serie', 'juste', 'via_pastille', 'via_proche', 'essai_un', 'essais', 'faux', 'faux_ou',
+      'terminer', 'recommencer', 'autre_serie', 'juste', 'essai_un', 'essais', 'faux', 'faux_ou',
       'bilan_titre', 'bilan_resume', 'bilan_vide', 'rate', 'rate_vu', 'rate_passe', 'rate_distance', 'nommer_juste',
       'nommer_faux', 'bilan_nommer_titre', 'bilan_nommer', 'bilan_nommer_temps', 'bilan_nommer_faux',
     ];
@@ -139,14 +139,14 @@ describe('séries de l’île et textes des terrains', () => {
   it('textes de Jouer, de la Carte et de la recherche : chaque clé lue par les vues existe', () => {
     const lues = {
       jouer: ['titre', 'remonter', 'fil', 'regles', 'record', 'essai_aide'],
-      carte: ['touche', 'touche_ile', 'mer', 'par_pastille', 'au_plus_pres', 'monde', 'monde_titre'],
+      carte: ['touche', 'touche_ile', 'mer', 'monde', 'monde_titre'],
       recherche: ['placeholder', 'placeholder_court', 'placeholder_tres_court', 'aucun', 'commune'],
     } as const;
     for (const [partie, cles] of Object.entries(lues))
       for (const k of cles) expect((textes as unknown as Record<string, Record<string, string>>)[partie]?.[k], `${partie}.${k}`).toBeTruthy();
     for (const m of ['localiser', 'nommer', 'chrono', 'sansfaute'] as const) expect(textes.jouer.exercices[m], m).toBeTruthy();
     for (const b of ['entrainement', 'classe'] as const) expect([textes.jouer.branches[b].nom, textes.jouer.branches[b].detail].every(Boolean), b).toBe(true);
-    expect(remplir(textes.jouer.exercices.chrono, { s: 15 })).toBe('15 s par question, un seul toucher');
+    expect(remplir(textes.jouer.exercices.chrono, { s: 15 })).toBe('15 s par question');
     // Minute, retiré (décision « Barème et classements ») : plus de texte dans Jouer.
     expect('minute' in textes.jouer.exercices).toBe(false);
   });
@@ -156,9 +156,7 @@ describe('séries de l’île et textes des terrains', () => {
     expect(
       remplir(T.faux, { touche: 'Italie', ou: remplir(T.faux_ou, { km: fmtKm(12.4) }), suite: remplir(textes.sujets.pays.faux_suite, { cible: 'France' }) }),
     ).toBe('Italie, à 12\u00a0km. Touche la zone verte.');
-    expect(remplir(T.juste, { via: T.via_proche, essais: remplir(T.essais, { n: 2 }), temps: fmtS(1234) })).toBe(
-      'Juste (au plus près) · 2 essais · 1,2\u00a0s',
-    );
+    expect(remplir(T.juste, { admis: '' })).toBe('Juste');
     expect(remplir(T.faux, { touche: textes.sujets.communes.la_mer, ou: '', suite: remplir(textes.sujets.communes.faux_suite, { cible: 'Le Port' }) })).toBe(
       'la mer. Touche la zone verte.',
     );
@@ -320,7 +318,7 @@ describe('carte de la mémoire à l’accueil', () => {
     expect(t.get('FRA')).toBeGreaterThan(0);
     expect(t.has('ITA')).toBe(false);
     expect(v.legende.hidden).toBe(false);
-    expect(v.legende.innerText).toBe(`${textes.memoire.jamais_vu} · ${textes.memoire.faible}${textes.memoire.maitrise} · 0/3 maîtrisés`);
+    expect(v.legende.innerText).toBe(`${textes.memoire.jamais_vu}${textes.memoire.maitrise} · 0/3`);
     v.vue.desactiver();
     expect(v.derniere()).toBeNull();
     expect(v.legende.hidden).toBe(true);
@@ -401,7 +399,7 @@ describe('carte de la mémoire à l’accueil', () => {
     await m.pret;
     v.vue.rafraichir();
     expect(v.derniere()).toEqual(new Map());
-    expect(v.legende.innerText).toContain('0/3 maîtrisés');
+    expect(v.legende.innerText).toContain('0/3');
   });
 
   it('sans mémoire (?teintes=demo, anciens tests) : la vue ne touche pas aux teintes', () => {

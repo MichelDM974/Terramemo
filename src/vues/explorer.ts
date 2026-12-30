@@ -60,7 +60,7 @@ import { chargerInfosMers, chargerMersLegeres, estIdMer, mersPourNommer, nomsMer
 import { NB_SEAUX } from '../map/teintes';
 import { estDomaine, type Domaine } from '../srs/fiches';
 import { tailleEcranPx } from '../map/pastilles';
-import { pickMer, type ResultatPick, type Via } from '../map/pick';
+import { pickMer, type ResultatPick } from '../map/pick';
 import type { Lieu, NomTerrain, Pays } from '../map/types';
 import { estLocal } from '../map/terrain';
 import type { DonneesFichesCommunes, DonneesFichesMers, DonneesFichesMonde, DrapeauxTerritoires } from '../fiches/donnees';
@@ -222,11 +222,9 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
   function poserLegende(sujets: readonly Domaine[]): void {
     legende.replaceChildren(
       ...(sujets.length ? [choixSujet, ' · '] : []),
-      // La case après son mot, comme l'échelle après « faible » : en tête de ligne, elle passait pour une case à cocher.
+      // Une seule échelle, de « jamais vu » à « maîtrisé » ; le mot d'abord : en tête de ligne, la case passait pour une case à cocher.
       M.jamais_vu,
       caseJamais,
-      ' · ',
-      M.faible,
       echelle,
       M.maitrise,
       ' · ',
@@ -310,7 +308,7 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
     o.memoire.choisir(t.nom, d);
     teinter();
     const id = barre.dataset.id;
-    if (id) afficher(id, viaAffiche);
+    if (id) afficher(id);
   });
 
   function effacerTeintes(): void {
@@ -347,18 +345,15 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
   /** L'avis du démarrage pas encore montré (avis()) : à la prochaine arrivée sur l'accueil. */
   let avisAMontrer: string | null = null;
 
-  /** Par quoi la zone affichée a été touchée (la ligne relue par rafraichir()). */
-  let viaAffiche: Via | null = null;
-  function afficher(id: string, via: Via | null): void {
-    viaAffiche = via;
+  function afficher(id: string): void {
     const e = t.donnees.entites.find((en) => en.pays.id === id);
     const mer = estIdMer(id);
     // Le nom par le sujet qui nomme les zones de ce terrain (sujets.ts) : les pays, les communes ; une mer par mers.fr.json.
     const sujetCarte = SUJET_CARTE[t.nom];
     nom.textContent = mer ? (nomsMersCharges()?.[id] ?? C.mer) : sujetCarte ? rendu(sujetCarte, t.donnees).lieu(id) : id;
     const statut = e ? LIBELLE_STATUT[e.pays.statut] : '';
-    detail.textContent = [statut, via === 'pastille' ? C.par_pastille : via === 'proche' ? C.au_plus_pres : ''].filter(Boolean).join(' · ');
-    // La ligne de la mémoire, à part (§ 4.1) : ce qui a déjà été vu, le reste est dans la fiche ; aucune place prise si elle est vide.
+    detail.textContent = statut;
+    // La ligne de la mémoire, à part (§ 4.1) : ce qui a déjà été vu ; aucune place prise si elle est vide.
     memoireLigne.textContent = o.memoire?.vus(t.nom, id, mer || e?.pays.statut === 'jouable').join(' · ') ?? '';
     barre.dataset.id = id;
     // La hauteur du cas complet dès qu'un lieu est affiché : la ligne de faits arrive dans une place déjà là (§ 4.1).
@@ -752,7 +747,7 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
         communes: communesLues,
         capitales: null,
         drapeaux: null,
-        memoire: (x, jouable) => o.memoire?.details('reunion', x, jouable, true) ?? null,
+        memoire: (x, jouable) => o.memoire?.vus('reunion', x, jouable, true) ?? null,
         apprendre: (x) => F?.apprendre?.etat('reunion', x) ?? null,
         ...(F?.relues ? { relues: F.relues } : {}),
       });
@@ -768,7 +763,7 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
       capitales: lues?.capitales ?? null,
       drapeaux: drapeauxLus,
       drapeauxTerritoires: drapeauxTerritoiresLus,
-      memoire: (x, jouable) => o.memoire?.details('monde', x, jouable, true) ?? null,
+      memoire: (x, jouable) => o.memoire?.vus('monde', x, jouable, true) ?? null,
       apprendre: (x) => F?.apprendre?.etat('monde', x) ?? null,
       ...(F?.relues ? { relues: F.relues } : {}),
     });
@@ -988,7 +983,7 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
     aller(terrain);
     t.carte.marquer(id, 'choisi');
     if (point) t.carte.anneauEn(point, 'choisi');
-    afficher(id, null);
+    afficher(id);
     // Un lieu montré (la recherche, un voisin) compte comme un toucher : les données de la fiche demandées (§ 6.1).
     poserFaits(true);
     const carte = t.carte;
@@ -1008,7 +1003,7 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
       return;
     }
     if (mersPosees(ctx.donnees).length) t.carte.marquer(r.id, 'choisi');
-    afficher(r.id, r.via === 'proche' ? 'proche' : null);
+    afficher(r.id);
   }
 
   /**
@@ -1142,7 +1137,7 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
       if (!active) return;
       teinter();
       const id = barre.dataset.id;
-      if (id) afficher(id, viaAffiche);
+      if (id) afficher(id);
       // La fiche ouverte relit sa mémoire (mémoire chargée, réglage changé), sans reprendre le focus.
       const m = ficheOuverte && moduleFiche && feuille && !feuille.element.hidden ? composer(moduleFiche, ficheOuverte) : null;
       if (m && ficheOuverte) feuille?.montrer(m, { ...optionsAvant(ficheOuverte), focus: false });
@@ -1172,7 +1167,7 @@ export function vueExplorer(ctx: ContexteVue, o: OptionsExplorer = {}): VueExplo
         carte.effacerMarques();
         if (r) {
           carte.marquer(r.id, 'choisi');
-          afficher(r.id, r.via);
+          afficher(r.id);
         } else if (t === ctx.terrains.monde) eau = nommerMer(x, y);
         else {
           nom.textContent = C.mer;

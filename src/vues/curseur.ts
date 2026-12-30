@@ -108,11 +108,9 @@ export function installer(o: Outils): ModuleCurseur {
 
   /** « 230 millions d'habitants », « 450 000 habitants », « 0,44 km² », « 17 millions de km² » ; `chiffres` : 3 pour une valeur vraie. */
   const unite = (s: SujetGrandeur, v: number, chiffres = 2) => remplir(enMots(v, chiffres) ? T.unites[s].mots : T.unites[s].chiffres, { v: formater(v, chiffres) });
-  /** La source citée (D57) : la Banque mondiale et son année, Wikidata pour le Vatican et pour les superficies. */
-  const source = (x: Grandeur, s: SujetGrandeur) => (s === 'superficies' ? T.sources.sup : remplir(T.sources[x.source], { annee: x.annee }));
-  /** La valeur vraie dite : « Nigeria : 238 millions d'habitants (Banque mondiale, 2025) » ; avec le tracé de fait (D616 a) ; `lieu` : « Nigeria, … ». */
+  /** La valeur vraie dite : « Nigeria : 238 millions d'habitants » (sa source : la fiche et les Crédits) ; avec le tracé de fait (D616 a) ; `lieu` : « Nigeria, … ». */
   const vraie = (x: Grandeur, s: SujetGrandeur, pays: string, lieu = false) => {
-    const base = { pays, v: unite(s, valeur(x, s), 3), source: source(x, s) };
+    const base = { pays, v: unite(s, valeur(x, s), 3) };
     if (s === 'superficies' && x.superficieTrace !== null)
       return remplir(lieu ? T.lieu_trace : T.vraie_trace, { ...base, trace: remplir(T.trace, { v: unite(s, x.superficieTrace, 3) }) });
     return remplir(lieu ? T.lieu : T.vraie, base);
@@ -246,7 +244,8 @@ export function installer(o: Outils): ModuleCurseur {
       note = {
         juste: n.juste,
         estime: n.estime,
-        texte: remplir(T.reponse, { vraie: vraie(x!, s, nom), v: unite(s, n.estime), ecart: e, verdict: n.juste ? T.juste : T.faux }),
+        // Sa réponse reste lisible au-dessus du curseur.
+        texte: remplir(n.juste ? T.juste : T.faux, { vraie: vraie(x!, s, nom), ecart: e }),
         detail: remplir(T.bilan, { v: unite(s, n.estime), ecart: e }),
       };
       marquer();

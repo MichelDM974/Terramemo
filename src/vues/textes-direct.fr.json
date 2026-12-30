@@ -1,6 +1,6 @@
 {
   "titre": "Partie en direct",
-  "accroche": "De 2 à 8 joueurs : la même question au même moment, le plus de bonnes réponses gagne.",
+  "accroche": "De 2 à 8 joueurs, la même question en même temps.",
   "nom": "Ton nom",
   "nom_invalide": "Le nom fait de 1 à 20 caractères.",
   "invite": "Invité {n}",
@@ -8,13 +8,13 @@
   "ou_rejoindre": "ou rejoindre une partie",
   "code": "Code ou lien reçu",
   "rejoindre": "Rejoindre",
-  "code_invalide": "Ce code n'est pas complet : il fait 8 lettres ou chiffres.",
+  "code_invalide": "Le code fait 8 lettres ou chiffres.",
   "connexion": "Connexion…",
   "erreurs": {
-    "introuvable": "Cette partie n'existe plus. Demande un nouveau lien, ou crée la tienne.",
+    "introuvable": "Cette partie n'existe plus.",
     "pleine": "Cette partie est pleine (8 joueurs).",
-    "version": "Cette partie vient d'une autre version de Terramemo : recharge la page, ou mets l'appli à jour.",
-    "reseau": "Pas de connexion : une partie en direct demande Internet."
+    "version": "Versions différentes : recharge la page, ou mets l'appli à jour.",
+    "reseau": "Pas de connexion à Internet."
   },
   "salon": "Salle {code}",
   "partager": "Envoyer le lien",
@@ -33,10 +33,10 @@
     "attente": "invitation envoyée",
     "annuler": "Annuler",
     "resultats": {
-      "envoyee": "Invitation envoyée à {nom}, valable 10 minutes. Sans nouvelles, envoie-lui le lien.",
-      "inconnu": "Personne ne s'appelle « {nom} ». Envoie-lui plutôt le lien.",
+      "envoyee": "Invitation envoyée à {nom}, valable 10 minutes.",
+      "inconnu": "Personne ne s'appelle « {nom} ».",
       "soi": "C'est ton propre pseudo.",
-      "bloque": "Tu as bloqué {nom} : débloque-le d'abord, dans Amis."
+      "bloque": "Tu as bloqué {nom} (voir Amis)."
     }
   },
   "joueurs": "Joueurs",
@@ -51,11 +51,11 @@
   "nombre": "Questions",
   "resume": "{sujet} · {zone} · {difficulte} · {n} questions",
   "commencer": "Commencer",
-  "attend_joueurs": "Envoie le lien : la partie se lance à partir de 2 joueurs.",
+  "attend_joueurs": "Il faut au moins 2 joueurs : envoie le lien.",
   "attend_hote": "{hote} va lancer la partie.",
-  "hote_absent": "{hote} est déconnecté pour l'instant.",
+  "hote_absent": "{hote} est déconnecté.",
   "prendre": "Mener la partie à sa place",
-  "peu_de_lieux": "Il n'y a que {n} questions possibles ici : la partie en aura {n}.",
+  "peu_de_lieux": "{n} questions seulement avec ce choix.",
   "aucune_question": "Aucune question possible avec ce choix.",
   "depart": "Départ dans {n}…",
   "compte": "{i} / {n}",
@@ -63,7 +63,7 @@
   "envoyee_seul": "Réponse envoyée.",
   "expiree": "Temps écoulé.",
   "coupe": "Connexion perdue, on réessaie…",
-  "en_cours": "Partie en cours, question {i} sur {n}. Tu joueras la prochaine.",
+  "en_cours": "Question {i} sur {n} : tu joueras la prochaine partie.",
   "gagne": "Tu as gagné !",
   "gagne_autre": "{nom} a gagné",
   "egalite": "Égalité !",

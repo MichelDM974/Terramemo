@@ -261,7 +261,6 @@ describe('accueil : la mémoire des mers (D47 a) et une mer choisie dans la rech
     teintes: () => new Map([['medit', 2]]),
     maitrises: () => '0/50 maîtrisées',
     detail: (_t, id) => (id === 'medit' ? 'Vu 1 fois · revient demain' : null),
-    details: (_t, id) => (id === 'medit' ? ['Vu 1 fois · revient demain'] : null),
     vus: (_t, id) => (id === 'medit' ? ['Vu 1 fois · revient demain'] : []),
   });
 
@@ -361,7 +360,6 @@ describe('accueil : la carte de la mémoire « Mers » sans pastilles (choix de 
     expect(a.pastilles()).toBe(true);
     a.toucherPresDeMalte();
     expect(a.nom()).toBe('Malte');
-    expect(a.detail()).toContain(textes.carte.par_pastille);
     for (const sujet of ['capitales', 'drapeaux']) {
       choix.value = sujet;
       choix.emettre('change');

@@ -108,7 +108,7 @@ describe('Trouver sous Océans et mers', () => {
     expect(consigne.textContent).toBe('Touche : océan Atlantique');
     sansBrut(consigne.textContent, IDS_MERS);
     toucher(p.v, { juste: true, via: 'trace', pick: { id: 'caraibes', via: 'trace' }, distance_km: 0, admis: { zone: 'caraibes', tenant: 'caraibes', sorte: 'partie' } });
-    expect(p.el('#barre-essai .essai-retro').textContent).toMatch(/^Juste : mer des Caraïbes, dans l'Atlantique · 1 essai · /);
+    expect(p.el('#barre-essai .essai-retro').textContent).toMatch(/^Juste : mer des Caraïbes, dans l'Atlantique$/);
     // Les zones admises du sujet (OptionsNoter.acceptes) : les parties de l'Atlantique, de sorte partie.
     const acceptes = (options[0] as { acceptes: ReadonlyMap<string, readonly { zone: string; sorte: string }[]> }).acceptes;
     const zones = acceptes.get('atlant')!;

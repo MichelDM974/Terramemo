@@ -16,7 +16,7 @@
   "bilan": {
     "_": "Une erreur d'un bilan devenue bouton (#34, lot F6, étude docs/etudes/2026-11-16-fiche-lieu-conception.md, § 4.6) : elle ouvre la fiche du lieu juste sur la carte. Le texte de la ligne reste celui du bilan.",
     "fiche_ligne": "Fiche : {nom}. {texte}",
-    "fiche_refusee": "Une partie attend sur la carte : finis-la d'abord pour voir cette fiche."
+    "fiche_refusee": "Finis d'abord ta partie en cours."
   },
   "carte": {
     "etiquette": "{lieu} · {donnee}",
@@ -24,8 +24,6 @@
     "touche_ile": "Touche une commune",
     "mer": "Mer",
     "fiche_echec": "La fiche n'a pas pu se charger (hors ligne ?).",
-    "par_pastille": "par sa pastille",
-    "au_plus_pres": "au plus près",
     "monde": "Monde",
     "monde_titre": "Revenir à la carte du monde",
     "statuts": {
@@ -53,22 +51,22 @@
     "fil": "Choix faits",
     "regles": "Règles des épreuves",
     "aide": "Aide sur ces exercices",
-    "visuel": "Les lecteurs d'écran ne décrivent pas les drapeaux avant la réponse.",
+    "visuel": "Lecteurs d'écran : drapeaux non décrits avant la réponse.",
     "visuel_choix": "Au clavier : touches 1 à 4.",
-    "visuel_silhouettes": "Les lecteurs d'écran ne décrivent pas les silhouettes avant la réponse.",
-    "voisins": "Touche tous les voisins du pays : une faute finit la question. Un voisin non jouable (le Kosovo) ou par une zone contestée ne compte ni pour ni contre.",
-    "villes": "Juste à 100 km près, si aucune autre ville du jeu n'est plus près de ton doigt. Zoome pour mieux viser.",
-    "grandeurs": "Règle le curseur, puis Valider : juste à ×1,5 près.",
-    "grandeurs_trace": "Pays à zone contestée (Chypre, le Maroc…) : la superficie de Wikidata et celle de la carte sont justes toutes les deux.",
+    "visuel_silhouettes": "Lecteurs d'écran : silhouettes non décrites avant la réponse.",
+    "voisins": "Touche tous les voisins : une faute finit la question. Le Kosovo et les voisins par une zone contestée ne comptent pas.",
+    "villes": "Juste à 100 km près, si aucune autre ville du jeu n'est plus près.",
+    "grandeurs": "Juste à ×1,5 près.",
+    "grandeurs_trace": "Zone contestée (Chypre, Maroc…) : la superficie de Wikidata et celle de la carte sont justes.",
     "record": "record",
     "branches": {
       "entrainement": {
         "nom": "Entraînement",
-        "detail": "Pour apprendre, sans points"
+        "detail": "Sans points"
       },
       "classe": {
         "nom": "Classé",
-        "detail": "Score et classement"
+        "detail": "Avec classement"
       }
     },
     "sujets": {
@@ -108,8 +106,8 @@
       "apprendre": "QCM, puis sur la carte",
       "localiser": "Touche le lieu demandé",
       "nommer": "Choisis son nom parmi quatre",
-      "chrono": "{s} s par question, un seul toucher",
-      "sansfaute": "{s} s par question, jusqu'à la première erreur",
+      "chrono": "{s} s par question",
+      "sansfaute": "Jusqu'à la première erreur",
       "capitales": {
         "apprendre": "QCM, puis sur la carte",
         "localiser": "Touche le pays de la capitale",
@@ -129,29 +127,23 @@
         "apprendre": "QCM, puis sur la carte",
         "localiser": "Touche tous les voisins du pays",
         "nommer": "Trouve le pays par ses voisins",
-        "chrono": "4 s plus 2 s par voisin, une faute finit la question",
-        "sansfaute": "4 s plus 2 s par voisin, jusqu'à la première erreur"
+        "chrono": "4 s + 2 s par voisin"
       },
       "villes": {
         "apprendre": "QCM, puis sur la carte",
         "localiser": "Touche la ville, à 100 km près",
         "nommer": "Choisis la ville parmi quatre",
-        "chrono": "{s} s par question, un seul toucher, à 100 km près",
-        "sansfaute": "{s} s par question, à 100 km près, jusqu'à la première erreur"
+        "chrono": "{s} s par question, à 100 km près"
       },
       "habitants": {
         "apprendre": "QCM, puis le curseur",
         "localiser": "Règle le curseur sur ses habitants",
-        "nommer": "Choisis le pays parmi quatre",
-        "chrono": "{s} s par question, au curseur",
-        "sansfaute": "{s} s par question, au curseur, jusqu'à la première erreur"
+        "nommer": "Choisis le pays parmi quatre"
       },
       "superficies": {
         "apprendre": "QCM, puis le curseur",
         "localiser": "Règle le curseur sur sa superficie",
-        "nommer": "Choisis le pays parmi quatre",
-        "chrono": "{s} s par question, au curseur",
-        "sansfaute": "{s} s par question, au curseur, jusqu'à la première erreur"
+        "nommer": "Choisis le pays parmi quatre"
       },
       "mers": {
         "apprendre": "QCM, puis sur la carte",
@@ -180,10 +172,8 @@
     "passer": "Passer",
     "terminer": "Terminer",
     "recommencer": "Recommencer",
-    "juste": "Juste{via} · {essais} · {temps}",
-    "juste_lieu": "Juste{via} : {lieu} · {essais} · {temps}",
-    "via_pastille": " (pastille)",
-    "via_proche": " (au plus près)",
+    "juste": "Juste{admis}",
+    "juste_lieu": "Juste{admis} : {lieu}",
     "admis_contestee": " (zone contestée, tenue par {tenant})",
     "admis_contestee_zone": " (zone contestée : {zone})",
     "admis_enclave": " (enclave : {zone})",
@@ -197,18 +187,18 @@
     "faux": "{touche}{ou}. {suite}",
     "faux_ou": ", à {km}",
     "bilan_titre": "Bilan · {serie}",
-    "bilan_resume": "{premiers} / {n} justes du premier coup, {justes} / {n} au bout du compte · {essais} essai(s) en moyenne · temps médian {temps}",
+    "bilan_resume": "{premiers}/{n} du premier coup",
     "bilan_vide": "Aucune cible jouée.",
-    "rate": "{pays} : {detail}{distance}, {temps}",
+    "rate": "{pays} : {detail}{distance}",
     "rate_vu": " après « Voir »",
     "rate_passe": "passé",
-    "rate_distance": ", premier toucher à {km}",
-    "nommer_juste": "Juste · {temps}",
-    "nommer_juste_lieu": "Juste : {lieu} · {temps}",
+    "rate_distance": ", à {km}",
+    "nommer_juste": "Juste",
+    "nommer_juste_lieu": "Juste : {lieu}",
     "nommer_faux": "Faux · bonne réponse : {cible}",
     "bilan_nommer_titre": "Reconnaître · {serie}",
-    "bilan_nommer": "{justes} / {n} justes du premier coup",
-    "bilan_nommer_temps": "temps médian {temps}",
+    "bilan_nommer": "{justes}/{n} justes",
+    "bilan_nommer_temps": "{temps} par question",
     "bilan_nommer_faux": "{cible} · tu avais choisi : {choisi}",
     "autre_serie": "Autre série"
   },
@@ -216,7 +206,7 @@
     "abandonner": "Abandonner",
     "abandon": "Partie abandonnée : elle ne compte pas.",
     "image_attente": "Chargement de l'image…",
-    "image_absente": "Image pas chargée : le temps court quand même.",
+    "image_absente": "Image absente : le temps court.",
     "chargement_images": "Chargement des drapeaux… {n} / {total}",
     "chargement_echec": "Les drapeaux n'ont pas pu se charger (hors ligne ?).",
     "reessayer": "Réessayer",
@@ -234,27 +224,25 @@
     "semaine": "Cette semaine",
     "pseudo_aide": "Choisis un pseudo, visible de tous.",
     "pseudo_placeholder": "Pseudo (2 à 20 caractères)",
-    "pseudo_invalide": "Le pseudo fait de 2 à 20 caractères, en lettres ordinaires, sans « / ».",
-    "pseudo_pris": "Ce pseudo appartient à un compte : choisis-en un autre, ou connecte-toi si c'est le tien.",
-    "pseudo_pris_compte": "Ce pseudo est déjà pris par un autre compte : choisis-en un autre.",
-    "pseudo_reserve": "« Guest- » suivi d'un numéro est réservé aux invités : choisis un autre pseudo.",
+    "pseudo_invalide": "De 2 à 20 caractères, en lettres ordinaires, sans « / ».",
+    "pseudo_pris": "Pseudo déjà pris : changes-en, ou connecte-toi si c'est le tien.",
+    "pseudo_pris_compte": "Pseudo déjà pris : choisis-en un autre.",
+    "pseudo_reserve": "« Guest- » et un numéro : réservé aux invités.",
     "pseudo_actuel": "Pseudo : {pseudo}",
-    "avec_compte": "Garder mon pseudo avec un compte",
+    "avec_compte": "Garder mes records avec un compte",
     "changer": "Changer",
     "publier": "Publier",
     "publication": "Publication…",
-    "publication_refusee": "Score refusé par le classement : il ne compte que sur cet appareil.",
-    "publication_echec": "Score non publié (hors ligne ?) : il partira au retour du réseau.",
-    "publication_locale": "Score non publié : il reste sur cet appareil pour l'instant.",
+    "publication_refusee": "Score refusé par le classement.",
+    "publication_echec": "Hors ligne ? Ton score partira au retour du réseau.",
+    "publication_locale": "Score non publié pour l'instant.",
     "chargement": "Chargement…",
     "indisponible": "Classement indisponible (hors ligne ?).",
-    "vide": "Personne n'est encore classé : à toi de jouer.",
+    "vide": "Personne n'est encore classé.",
     "joueurs": "{n} joueurs classés",
     "classements_titre": "Classements",
-    "classements_aide": "Touche une ligne pour voir ses dix premiers.",
     "classements_sans_pseudo": "Termine une épreuve classée pour entrer ici.",
-    "classements_invite": "Termine une épreuve classée pour entrer ici.",
-    "classements_aucune": "Aucune place trouvée pour cette période : joue une épreuve classée pour entrer au classement.",
+    "classements_aucune": "Aucune place pour cette période.",
     "toutes_epreuves": "Toutes les épreuves",
     "masquer_epreuves": "Masquer les autres épreuves",
     "general_nom": "Général",
@@ -275,7 +263,7 @@
     "place_effectif": "{nom} : {effectif} au classement",
     "retour_classements": "‹ Classements",
     "general_titre": "Classement général",
-    "general_aide": "La part de justes sur toutes les questions du Chrono de toutes les séries ouvertes : elle baisse quand un sujet s'ouvre, et Sans faute n'y compte pas ; « Cette semaine » compte les records de la semaine (depuis lundi, 4 h à La Réunion).",
+    "general_aide": "Ta part de justes sur toutes les questions du Chrono.",
     "retour": "Retour"
   },
   "epreuves": {
@@ -283,15 +271,14 @@
     "continuer": "Continuer",
     "chrono": {
       "nom": "Chrono",
-      "aide": "{s} s par question, un seul essai. À égalité, le plus rapide gagne.",
-      "aide_voisins": "4 s plus 2 s par voisin, une faute finit la question. À égalité, le plus rapide gagne.",
-      "aide_grandeurs": "{s} s par question, juste à ×1,5 près. À égalité, le plus rapide gagne."
+      "aide": "{s} s par question, un seul essai.",
+      "aide_voisins": "4 s + 2 s par voisin."
     },
+    "egalite": "À égalité, le plus rapide gagne.",
     "sansfaute": {
       "nom": "Sans faute",
-      "aide": "{s} s par question, la première erreur arrête la partie. À égalité, le plus rapide gagne.",
-      "aide_voisins": "4 s plus 2 s par voisin, la première erreur arrête la partie. À égalité, le plus rapide gagne.",
-      "aide_grandeurs": "{s} s par question, juste à ×1,5 près, la première erreur arrête la partie. À égalité, le plus rapide gagne.",
+      "aide": "{s} s par question, jusqu'à la première erreur.",
+      "aide_voisins": "4 s + 2 s par voisin, jusqu'à la première erreur.",
       "compte": "{n} d'affilée",
       "score": "{n} d'affilée sur {total} · {pourcent}",
       "parfait": "Sans faute : {total} sur {total} !",
@@ -328,8 +315,8 @@
       "rate_trouver": "{nom} : vu ou passé",
       "rate_oublie": "{nom} : nom oublié",
       "tout_appris": "Tous les pays de cette série sont appris.",
-      "grappe_entamee": "Les pays voisins commencés aujourd'hui ({serie}) ne sont pas finis : ils passent avant.",
-      "conseil": "Les pays de cette région ne sont pas encore appris : {chemin}",
+      "grappe_entamee": "À finir d'abord : les pays ({serie}).",
+      "conseil": "Conseillé avant : {chemin}",
       "memoire": {
         "nom": "Pays",
         "jamais": "jamais vu",
@@ -348,8 +335,8 @@
       "rate_trouver": "{nom} : vu ou passé",
       "rate_oublie": "{nom} : capitale oubliée",
       "tout_appris": "Toutes les capitales de cette série sont apprises.",
-      "grappe_entamee": "Les capitales commencées aujourd'hui ({serie}) ne sont pas finies : elles passent avant.",
-      "conseil": "Les capitales de cette région ne sont pas encore apprises : {chemin}",
+      "grappe_entamee": "À finir d'abord : les capitales ({serie}).",
+      "conseil": "Conseillé avant : {chemin}",
       "memoire": {
         "nom": "Capitale",
         "jamais": "jamais vue",
@@ -368,8 +355,8 @@
       "rate_trouver": "{nom} : vu ou passé",
       "rate_oublie": "{nom} : drapeau oublié",
       "tout_appris": "Tous les drapeaux de cette série sont appris.",
-      "grappe_entamee": "Les drapeaux commencés aujourd'hui ({serie}) ne sont pas finis : ils passent avant.",
-      "conseil": "Les drapeaux de cette région ne sont pas encore appris : {chemin}",
+      "grappe_entamee": "À finir d'abord : les drapeaux ({serie}).",
+      "conseil": "Conseillé avant : {chemin}",
       "memoire": {
         "nom": "Drapeau",
         "jamais": "jamais vu",
@@ -388,8 +375,8 @@
       "rate_trouver": "{nom} : vu ou passé",
       "rate_oublie": "{nom} : silhouette oubliée",
       "tout_appris": "Toutes les silhouettes de cette série sont apprises.",
-      "grappe_entamee": "Les silhouettes commencées aujourd'hui ({serie}) ne sont pas finies : elles passent avant.",
-      "conseil": "Les pays de cette région ne sont pas encore appris : {chemin}",
+      "grappe_entamee": "À finir d'abord : les silhouettes ({serie}).",
+      "conseil": "Conseillé avant : {chemin}",
       "memoire": {
         "nom": "Silhouette",
         "jamais": "jamais vue",
@@ -408,8 +395,8 @@
       "rate_trouver": "{nom} : voisins pas tous trouvés",
       "rate_oublie": "{nom} : pays oublié",
       "tout_appris": "Les voisins de tous les pays de cette série sont appris.",
-      "grappe_entamee": "Les voisins commencés aujourd'hui ({serie}) ne sont pas finis : ils passent avant.",
-      "conseil": "Les pays de cette région ne sont pas encore appris : {chemin}",
+      "grappe_entamee": "À finir d'abord : les voisins ({serie}).",
+      "conseil": "Conseillé avant : {chemin}",
       "memoire": {
         "nom": "Voisins",
         "jamais": "jamais vus",
@@ -428,14 +415,13 @@
       "rate_trouver": "{nom} : vue ou passée",
       "rate_oublie": "{nom} : nom oublié",
       "tout_appris": "Toutes les villes de cette série sont apprises.",
-      "grappe_entamee": "Les villes voisines commencées aujourd'hui ({serie}) ne sont pas finies : elles passent avant.",
-      "conseil": "Les villes de cette région ne sont pas encore apprises : {chemin}",
+      "grappe_entamee": "À finir d'abord : les villes ({serie}).",
+      "conseil": "Conseillé avant : {chemin}",
       "memoire": {
         "nom": "Ville",
         "jamais": "jamais vue",
         "vu": "vue {n} fois",
-        "vu_une": "vue 1 fois",
-        "maitrises": "{n}/{total} maîtrisées"
+        "vu_une": "vue 1 fois"
       }
     },
     "habitants": {
@@ -449,8 +435,8 @@
       "rate_trouver": "{nom} : nombre faux ou passé",
       "rate_oublie": "{nom} : habitants oubliés",
       "tout_appris": "Les habitants de tous les pays de cette série sont appris.",
-      "grappe_entamee": "Les habitants commencés aujourd'hui ({serie}) ne sont pas finis : ils passent avant.",
-      "conseil": "Les pays de cette région ne sont pas encore appris : {chemin}",
+      "grappe_entamee": "À finir d'abord : les habitants ({serie}).",
+      "conseil": "Conseillé avant : {chemin}",
       "memoire": {
         "nom": "Habitants",
         "jamais": "jamais vus",
@@ -469,8 +455,8 @@
       "rate_trouver": "{nom} : superficie fausse ou passée",
       "rate_oublie": "{nom} : superficie oubliée",
       "tout_appris": "Les superficies de tous les pays de cette série sont apprises.",
-      "grappe_entamee": "Les superficies commencées aujourd'hui ({serie}) ne sont pas finies : elles passent avant.",
-      "conseil": "Les pays de cette région ne sont pas encore appris : {chemin}",
+      "grappe_entamee": "À finir d'abord : les superficies ({serie}).",
+      "conseil": "Conseillé avant : {chemin}",
       "memoire": {
         "nom": "Superficie",
         "jamais": "jamais vue",
@@ -490,14 +476,13 @@
       "rate_trouver": "{nom} : réponse vue ou passée",
       "rate_oublie": "{nom} : nom oublié",
       "tout_appris": "Tous les océans et toutes les mers sont appris.",
-      "grappe_entamee": "Les mers commencées aujourd'hui ne sont pas finies : elles passent avant.",
-      "conseil": "Les océans et mers voisins ne sont pas encore appris : {chemin}",
+      "grappe_entamee": "À finir d'abord : les mers.",
+      "conseil": "Conseillé avant : {chemin}",
       "memoire": {
         "nom": "Mer",
         "jamais": "jamais vue",
         "vu": "vue {n} fois",
-        "vu_une": "vue 1 fois",
-        "maitrises": "{n}/{total} maîtrisées"
+        "vu_une": "vue 1 fois"
       }
     },
     "communes": {
@@ -511,8 +496,8 @@
       "rate_trouver": "{nom} : vu ou passé",
       "rate_oublie": "{nom} : nom oublié",
       "tout_appris": "Toutes les communes sont apprises.",
-      "grappe_entamee": "Les communes voisines commencées aujourd'hui ({serie}) ne sont pas finies : elles passent avant.",
-      "conseil": "Les communes de cette région ne sont pas encore apprises : {chemin}",
+      "grappe_entamee": "À finir d'abord : les communes ({serie}).",
+      "conseil": "Conseillé avant : {chemin}",
       "memoire": {
         "nom": "Commune",
         "jamais": "jamais vue",
@@ -726,21 +711,21 @@
     "consigne_capitale": "Quelle est la capitale {pays} ?",
     "consigne_drapeau": "Quel est le drapeau {pays} ?",
     "nom": "Quiz général",
-    "detail": "20 questions de tous les sujets",
+    "detail": "20 questions",
     "aide": "Règles du quiz",
-    "regles": "20 questions, cinq sujets à parts égales ; à égalité, le plus rapide gagne. Une partie abandonnée compte : ses questions restantes sont fausses.",
-    "_difficultes": "Phrase courte de chaque difficulté dans Jouer ; {qcm} et {toucher} : ses questions à 4 choix et sur la carte (src/quiz/regles.ts), {sq} et {st} : leurs secondes.",
+    "regles": "À égalité, le plus rapide gagne. Une partie abandonnée compte.",
+    "_difficultes": "Phrase courte de chaque difficulté dans Jouer.",
     "difficultes": {
-      "facile": {"nom": "Facile", "detail": "Lieux très connus : {qcm} questions à 4 choix, {sq} s chacune"},
-      "moyen": {"nom": "Moyen", "detail": "Plus de lieux : {qcm} à 4 choix ({sq} s), {toucher} sur la carte ({st} s)"},
-      "difficile": {"nom": "Difficile", "detail": "Tous les lieux, voisins et sosies en leurres : {qcm} à 4 choix ({sq} s), {toucher} sur la carte ({st} s)"},
-      "expert": {"nom": "Expert", "detail": "Comme difficile, en moins de temps : {qcm} à 4 choix ({sq} s), {toucher} sur la carte ({st} s)"}
+      "facile": {"nom": "Facile", "detail": "Lieux très connus"},
+      "moyen": {"nom": "Moyen", "detail": "Plus de lieux, moitié sur la carte"},
+      "difficile": {"nom": "Difficile", "detail": "Tous les lieux, réponses proches"},
+      "expert": {"nom": "Expert", "detail": "Comme Difficile, en moins de temps"}
     },
     "echec": "Les données du quiz n'ont pas pu se charger (hors ligne ?).",
-    "abandon_chargement": "Partie abandonnée avant sa première question : elle ne compte pas.",
+    "abandon_chargement": "Partie abandonnée : elle ne compte pas.",
     "bilan_titre": "{quiz} · {difficulte}",
     "abandonne": "abandonnée à la question {n}",
-  "interrompue": "La partie du quiz laissée en cours ({difficulte}) a compté : {score}.",
+  "interrompue": "Ton quiz interrompu ({difficulte}) a compté : {score}.",
     "par_sujet": "{sujet} {justes}/{n}",
     "premier_record": "Premier record pour cette difficulté.",
     "record_semaine": "Record de la semaine : {score}.",
@@ -767,7 +752,7 @@
   },
   "direct": {
     "nom": "En direct",
-    "detail": "À plusieurs, la même question au même moment",
+    "detail": "À plusieurs",
     "chargement": "Chargement…",
     "echec": "La partie en direct demande une connexion à Internet.",
     "reessayer": "Réessayer",
@@ -864,10 +849,10 @@
     "carte": "Carte",
     "reviser": "Réviser · {n}",
     "rien": "Rien à revoir aujourd'hui.",
-    "grappe_faite": "La grappe du jour est déjà apprise : la suivante demain.",
+    "grappe_faite": "Assez appris pour aujourd'hui.",
     "finir": "Les finir · {n}",
-    "plafond": "Assez de révisions pour aujourd'hui : la suite demain.",
-    "introductions": "Assez de nouveautés pour aujourd'hui : la suite demain.",
+    "plafond": "Assez révisé pour aujourd'hui.",
+    "introductions": "Assez de nouveautés pour aujourd'hui.",
     "trouver": "Trouver"
   },
   "memoire": {
@@ -875,9 +860,8 @@
     "reglage_detail": "À l'accueil, la carte teintée selon ta mémoire, un sujet à la fois (jamais pendant une partie)",
     "legende": "Carte de la mémoire",
     "jamais_vu": "Jamais vu",
-    "faible": "faible",
     "maitrise": "maîtrisé",
-    "maitrises": "{n}/{total} maîtrisés",
+    "maitrises": "{n}/{total}",
     "vu": "Vu {n} fois",
     "vu_une": "Vu 1 fois",
     "revient": "revient dans {n} j",
@@ -917,8 +901,8 @@
     "titre": "Terramemo",
     "accroche": "Deviens bon en géographie, un peu chaque jour.",
     "chargement": "Chargement…",
-    "comptes_echec": "Les comptes ne se chargent pas (hors ligne ?) : continue en invité, ou réessaie.",
-    "comptes_echec_perdue": "Les comptes ne se chargent pas (hors ligne ?) : continue sans compte, ou réessaie.",
+    "comptes_echec": "Les comptes ne se chargent pas (hors ligne ?).",
+    "comptes_echec_perdue": "Les comptes ne se chargent pas (hors ligne ?).",
     "reessayer": "Réessayer",
     "ou": "ou",
     "invite": "Continuer en invité"
@@ -938,7 +922,7 @@
     "lien": "Confidentialité",
     "titre": "Confidentialité",
     "chargement": "Chargement…",
-    "erreur": "Politique indisponible (hors ligne ?) : réessaie.",
+    "erreur": "Politique indisponible (hors ligne ?).",
     "reessayer": "Réessayer",
     "retour": "Retour"
   }

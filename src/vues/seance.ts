@@ -611,7 +611,6 @@ export function creerSeances(o: OptionsSeances): Seances {
         if (!m.garde) lignes.push(creer('p', { class: 'hint seance-avis' }, S.non_garde));
         if (revisions.n) lignes.push(creer('p', { class: 'seance-resume' }, remplir(S.bilan_revisions, { premiers: revisions.premiers, n: revisions.n })));
         if (nouveaux.length) lignes.push(creer('p', { class: 'seance-resume' }, remplir(S.bilan_nouveaux, { noms: nouveaux.join(', ') })));
-        if (conseil) lignes.push(creer('p', { class: 'hint seance-conseil' }, conseil));
         if (!somme((x) => x.reponses)) lignes.push(creer('p', { class: 'hint' }, S.bilan_vide));
         if (rates.length)
           lignes.push(

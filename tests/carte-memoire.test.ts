@@ -84,7 +84,7 @@ describe('carte de la mémoire : le sujet montré', () => {
     expect([...capitales.keys()].sort()).toEqual(['ESP', 'ITA']);
     expect(capitales.get('ITA')).toBe(0);
     expect(capitales.get('ESP')).toBeGreaterThan(0);
-    expect(c.maitrises('monde', 195)).toBe('0/195 maîtrisés');
+    expect(c.maitrises('monde', 195)).toBe('0/195');
     // L'île garde son sujet ; un sujet hors du terrain est ignoré.
     expect(c.sujet('reunion')).toBe('communes');
     c.choisir('monde', 'communes');
@@ -228,7 +228,7 @@ describe('carte de la mémoire : le choix dans la légende de l’accueil', () =
     expect(lus.sort()).toEqual(['/geo/villes.fr.json', '/geo/villes.json']);
     await vi.waitFor(() => expect(v.villes.at(-1)).toBe(true));
     expect(v.pastilles.at(-1)).toBe(true);
-    expect(v.legende.innerText).toContain('0/200 maîtrisées');
+    expect(v.legende.innerText).toContain('0/200');
     choix.value = 'pays';
     choix.emettre('change');
     expect(v.villes.at(-1)).toBe(false);
@@ -246,7 +246,7 @@ describe('carte de la mémoire : le choix dans la légende de l’accueil', () =
     const v = monter(carteMemoire(await memoire(), () => true, { jouables: SANS_CAPITALES }));
     v.vue.activer();
     expect(v.choix()).toBeNull();
-    expect(v.legende.innerText).toBe(`${M.jamais_vu} · ${M.faible}${M.maitrise} · 0/3 maîtrisés`);
+    expect(v.legende.innerText).toBe(`${M.jamais_vu}${M.maitrise} · 0/3`);
   });
 
   it('deux sujets jouables : le choix en tête de la légende ; le changer reteint la carte, relit le détail et se garde', async () => {
@@ -291,17 +291,17 @@ describe('carte de la mémoire : capitales (lot 1), drapeaux (lot 2) et mers (lo
     expect(c.sujet('monde')).toBe('pays');
     c.choisir('monde', 'capitales');
     expect([...c.teintes('monde')!.keys()].sort()).toEqual(['ESP', 'ITA']);
-    expect(c.maitrises('monde', 195)).toBe('0/195 maîtrisés');
+    expect(c.maitrises('monde', 195)).toBe('0/195');
     // Les voisins : sur les 156 pays qui en ont, pas les 195 du monde.
     c.choisir('monde', 'voisins');
-    expect(c.maitrises('monde', 195)).toBe('0/156 maîtrisés');
+    expect(c.maitrises('monde', 195)).toBe('0/156');
     // Les habitants et les superficies (J4, lot 3) : les 195 pays.
     c.choisir('monde', 'superficies');
-    expect(c.maitrises('monde', 195)).toBe('0/195 maîtrisés');
+    expect(c.maitrises('monde', 195)).toBe('0/195');
     // Les silhouettes (cachées tant que leur liste n'est pas relue) : sur les 166 pays qui en ont.
     const cs = carteMemoire(m, () => true, { jouables: ['pays', 'silhouettes'] });
     cs.choisir('monde', 'silhouettes');
-    expect(cs.maitrises('monde', 195)).toBe('0/166 maîtrisés');
+    expect(cs.maitrises('monde', 195)).toBe('0/166');
     c.choisir('monde', 'drapeaux');
     expect(c.sujet('monde')).toBe('drapeaux');
     expect([...c.teintes('monde')!.keys()]).toEqual(['ITA']);
@@ -329,7 +329,7 @@ describe('carte de la mémoire : capitales (lot 1), drapeaux (lot 2) et mers (lo
     c.choisir('monde', 'mers');
     expect(c.sujet('monde')).toBe('mers');
     expect([...c.teintes('monde')!.keys()]).toEqual(['medit']);
-    expect(c.maitrises('monde', 195)).toBe('0/50 maîtrisées');
+    expect(c.maitrises('monde', 195)).toBe('0/50');
     // Une mer touchée : sa mémoire des mers seule ; un pays : ses trois sujets, sans les mers, quel que soit le sujet montré.
     expect(c.detail('monde', 'medit', true)).toBe(`${remplir(M.vu_une, { n: 1 })} · ${M.revient_demain}`);
     expect(c.detail('monde', 'egee', true)).toBe(M.jamais_vu);
@@ -340,7 +340,7 @@ describe('carte de la mémoire : capitales (lot 1), drapeaux (lot 2) et mers (lo
     const [vue, neuve] = IDS_VILLES as unknown as [string, string];
     await m.ecrire([evt(`villes:${vue}:localiser`, false)]);
     c.choisir('monde', 'villes');
-    expect(c.maitrises('monde', 195)).toBe('0/200 maîtrisées');
+    expect(c.maitrises('monde', 195)).toBe('0/200');
     expect([...c.teintes('monde')!.keys()]).toEqual([vue]);
     expect(c.detail('monde', vue, true)).toBe(`${remplir(M.vu_une, { n: 1 })} · ${M.revient_demain}`);
     expect(c.detail('monde', neuve, true)).toBe(M.jamais_vu);

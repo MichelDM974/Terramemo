@@ -331,7 +331,7 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   sujets en grille à deux colonnes (décision « Écran Jouer » du 28/11),
   Voisins après Drapeaux, « 156 pays », ses séries sans l'Océanie
   (« 48 pays » en Afrique), le « ? » (ce qui ne compte pas ; sous Classé,
-  « 4 s plus 2 s par voisin ») ; `164` : avec `?silhouettes` (serveur de
+  « 4 s + 2 s par voisin ») ; `164` : avec `?silhouettes` (serveur de
   développement seul), neuf tuiles, Communes sur toute la largeur. Puis à
   `--width` : `165` la grille à cette largeur, `166` à `170` Trouver
   (« Touche les N voisins de : … », un voisin juste et compté, le pays
@@ -430,7 +430,7 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   conseil de prérequis) : `131-mers-apprendre-qcm`, `132-mers-apprendre-bilan`
   (« Apprendre · Océans et mers » ; le journal ne gagne que des fiches
   `mers:`) ; `133-mers-memoire` (carte de la mémoire « Mers » : ses zones
-  teintées, « n/50 maîtrisées », le carré « Jamais vu » de la légende
+  teintées, « n/50 », le carré « Jamais vu » de la légende
   couleur d'eau, `.legende-jamais-mer`, son fond calculé égal à `--mer`,
   le Pacifique touché : « océan Pacifique · Vu N fois · revient… » ; aucune
   pastille, `#carte` `data-disques` et `data-pastilles` à 0 ; Pays remis
@@ -608,18 +608,16 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   retour arrière ramène aux sujets (aucune entrée pour le niveau sauté).
 - Carte de la mémoire et communes (#2, `ui_memoire`, `ui_apprendre_reunion`,
   dans `ui_seance`) : `38-accueil-memoire` (l'accueil après Apprendre :
-  légende `#legende-memoire` « Jamais vu · faible → maîtrisé · N/195
-  maîtrisés », pays appris teintés), `39-accueil-pays-vu` (un pays de la
-  grappe touché : « Vu N fois · revient dans N j » ; à deux sujets jouables
-  sur le monde, depuis le lot 1, « Pays : vu N fois · revient dans N j ·
-  Capitale : jamais vue », et le choix du sujet `#legende-sujet` en tête de
+  légende `#legende-memoire` « Jamais vu → maîtrisé · N/195 »,
+  pays appris teintés), `39-accueil-pays-vu` (un pays de la grappe touché : « Vu N fois · revient dans N j » ; à deux sujets jouables
+  sur le monde, depuis le lot 1, « Pays : vu N fois · revient dans N j », et le choix du sujet `#legende-sujet` en tête de
   la légende), le réglage de ⚙
   (`#reglage-memoire`) coupé puis remis, `40-partie-sans-teinte` (Trouver
   sur l'Europe) ; le même jour (les communes ont leur propre budget, une
   grappe de pays et une de communes possibles le même jour) :
   `41-reunion-qcm`, `42-reunion-rappel`, `43-reunion-bilan` (Apprendre
   sous La Réunion jusqu'au bilan), `44-ile-memoire` (l'île par la recherche, teintée,
-  « N/24 maîtrisés »). Zones teintées lues par
+  « N/24 »). Zones teintées lues par
   `terramemo.carte.teintes()` / `terramemo.ile.teintes()` (`TEINTES_POSEES`,
   aussi à chaque question de séance). `DÉFAUT` si la légende manque, si
   rien n'est teinté après Apprendre, si un pays appris touché n'a pas

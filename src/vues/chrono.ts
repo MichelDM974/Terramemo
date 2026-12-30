@@ -49,7 +49,7 @@ import { adresse, estEpreuve, niveauDe, type Lancement } from './arbre';
 import type { Serie } from './cibles';
 import { blocClassement, publierPartie } from './classement';
 import { creerJauge } from './jauge';
-import { anneauSiPetite, attendreEnonces, cadrerVilles, creer, croix, etiqueterFaute, ficheDe, idsSerie, ligneFiche, optionsNoter, pastillesPour, pointTouche, poserEnonce, RAYON_TOUCHE_PX, rendreFocusLigne, texteAdmis, texteBilanFaux, texteFauxEpreuve, type ContexteVue, type Vue } from './commun';
+import { anneauSiPetite, attendreEnonces, cadrerVilles, creer, croix, ecrireRetro, etiqueterFaute, ficheDe, idsSerie, ligneFiche, optionsNoter, pastillesPour, pointTouche, poserEnonce, RAYON_TOUCHE_PX, rendreFocusLigne, texteAdmis, texteBilanFaux, texteFauxEpreuve, type ContexteVue, type Vue } from './commun';
 import { boutonDefier } from './defier';
 import { nomEpreuve } from './general';
 import { fmtJustes, fmtTemps, nomMode, scoreCourt, scoreEntier, scoreLong } from './scores';
@@ -445,7 +445,7 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
     t.carte.marquer(id, 'juste');
     anneauSiPetite(t, id, 'juste');
     etiqueterFaute(t.carte, rs, null, id);
-    retro.textContent = rs.expire(id);
+    ecrireRetro(retro, rs.expire(id), 'suite');
     apres(q);
   }
 

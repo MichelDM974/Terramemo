@@ -828,7 +828,6 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
     pastillesPour(ctx, null);
     const n = resultats.length;
     const premiers = resultats.filter((r) => r.premier).length;
-    const justes = resultats.filter((r) => r.juste).length;
     const temps = mediane(resultats.filter((r) => r.juste).map((r) => r.temps_ms));
     const rates = resultats.filter((r) => !r.premier);
     // Une erreur touchée : la fiche de son lieu, sur le terrain de la partie (#34, lot F6).
@@ -841,13 +840,7 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
         'p',
         { class: 'hint' },
         n
-          ? remplir(T.bilan_resume, {
-              premiers,
-              justes,
-              n,
-              essais: (resultats.reduce((a, r) => a + r.essais, 0) / n).toLocaleString('fr-FR', { maximumFractionDigits: 2 }),
-              temps: temps == null ? '—' : fmtS(temps),
-            })
+          ? `${remplir(T.bilan_resume, { premiers, n })}${temps == null ? '' : ` · ${remplir(T.bilan_nommer_temps, { temps: fmtS(temps) })}`}`
           : T.bilan_vide,
       ),
       creer(
@@ -861,7 +854,6 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
               pays: rs.nomBilan(r.id, 'localiser'),
               detail: r.detail ?? (r.juste ? `${nEssais(r.essais)}${r.vu ? T.rate_vu : ''}` : T.rate_passe),
               distance: r.distance_km != null ? remplir(T.rate_distance, { km: fmtKm(r.distance_km) }) : '',
-              temps: fmtS(r.temps_ms),
             }),
             ouvrir && (() => ouvrir(terrain, r.id)),
           ),
@@ -989,13 +981,8 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
           retro.className = 'essai-retro juste';
           // Le lieu de la question, quand l'énoncé ne le nommait pas (« La Paz, siège du gouvernement (Bolivie) ») : rs.retro.
           const lieu = rs.retro(id, note.distance_km);
-          retro.textContent = remplir(lieu ? T.juste_lieu : T.juste, {
-            // Une zone admise (contestée, enclave) dit pourquoi ; sinon la pastille ou « au plus près ».
-            via: texteAdmis(rs, id, note.admis) || (note.via === 'pastille' ? T.via_pastille : note.via === 'proche' ? T.via_proche : ''),
-            lieu,
-            essais: nEssais(essais),
-            temps: fmtS(performance.now() - debut),
-          });
+          // Une zone admise (contestée, enclave) dit pourquoi.
+          retro.textContent = remplir(lieu ? T.juste_lieu : T.juste, { admis: texteAdmis(rs, id, note.admis), lieu });
           const res = resultat(id, true);
           const ligne = rapporter(res);
           if (ligne) retro.append(creer('span', { class: 'seance-ligne' }, ` · ${ligne}`));

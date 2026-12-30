@@ -134,7 +134,7 @@ describe('Toucher : retour dans la vue pendant une question', () => {
     const autre = cible === 'FRA' ? 'ESP' : 'FRA';
     admisSuivant = { zone: 'NE_B89', tenant: autre, sorte: 'contestee' };
     toucher(v.vue, true);
-    expect(v.retro.textContent).toMatch(new RegExp(`^Juste \\(zone contestée, tenue par ${autre === 'FRA' ? 'la France' : "l'Espagne"}\\) · 1 essai`));
+    expect(v.retro.textContent).toMatch(new RegExp(`^Juste \\(zone contestée, tenue par ${autre === 'FRA' ? 'la France' : "l'Espagne"}\\)$`));
     vi.advanceTimersByTime(1200);
     admisSuivant = { zone: autre, tenant: autre, sorte: 'enclave' };
     toucher(v.vue, true);
@@ -149,7 +149,9 @@ describe('Toucher : retour dans la vue pendant une question', () => {
     v.vue.desactiver();
     v.vue.activer();
     toucher(v.vue, true);
-    expect(v.retro.textContent).toContain('3 essais');
+    vi.advanceTimersByTime(1200);
+    v.terminer.click();
+    expect(v.bilan.textContent).toContain('3 essais');
   });
 
   it('garde « Voir » et la distance au premier faux : la note du bilan en dépend', () => {
@@ -163,9 +165,9 @@ describe('Toucher : retour dans la vue pendant une question', () => {
     vi.advanceTimersByTime(1200);
     v.terminer.click();
     const bilan = v.bilan.textContent;
-    expect(bilan).toContain('0 / 1 justes du premier coup');
+    expect(bilan).toContain('0/1 du premier coup');
     expect(bilan).toContain('2 essais après « Voir »');
-    expect(bilan).toContain('premier toucher à 250 km');
+    expect(bilan).toContain('à 250 km');
   });
 
   it('une nouvelle question repart de zéro', () => {
@@ -177,7 +179,9 @@ describe('Toucher : retour dans la vue pendant une question', () => {
     v.vue.desactiver();
     v.vue.activer();
     toucher(v.vue, true);
-    expect(v.retro.textContent).toContain('1 essai ');
+    vi.advanceTimersByTime(1200);
+    v.terminer.click();
+    expect(v.bilan.textContent).toContain('1/2 du premier coup');
   });
 
   // Quitter pendant le « juste » affiché (1,2 s) valide la question (validerEnAttente,
@@ -192,12 +196,11 @@ describe('Toucher : retour dans la vue pendant une question', () => {
     v.vue.desactiver();
     v.vue.activer();
     toucher(v.vue, true);
-    expect(v.retro.textContent).toContain('1 essai ');
     vi.advanceTimersByTime(1200);
     v.terminer.click();
     const bilan = v.bilan.textContent;
-    expect(bilan).toContain('1 / 2 justes du premier coup');
-    expect(bilan.match(/premier toucher à/g)?.length ?? 0).toBe(1);
+    expect(bilan).toContain('1/2 du premier coup');
+    expect(bilan.match(/, à 250/g)?.length ?? 0).toBe(1);
   });
 
   it('remontre le message et les marques d’un faux : la zone touchée en rouge, la cible en vert', () => {
@@ -320,7 +323,9 @@ describe('Toucher : une partie choisie dans Jouer (décision « Écran Jouer »)
     expect(v.marques).toEqual([]);
     expect(v.retro.textContent).toBe('');
     toucher(v.vue, true);
-    expect(v.retro.textContent).toContain('1 essai ');
+    vi.advanceTimersByTime(1200);
+    v.terminer.click();
+    expect(v.bilan.textContent).toContain('1/1 du premier coup');
   });
 
   it('Toucher sur le monde part de la vue du monde, au départ comme à « Recommencer » (la vue zoomée d’un QCM du quiz ou de Reconnaître donnerait la réponse)', () => {
@@ -831,7 +836,7 @@ describe('Toucher : le rendu du sujet', () => {
       expect(v.retro.textContent).toBe('La mer, à 250\u00a0km. Touche la zone verte.');
       v.passer.click();
       v.terminer.click();
-      expect(v.bilan.textContent).toContain(`${NOMS_FE[id]} : passé, premier toucher à 250`);
+      expect(v.bilan.textContent).toContain(`${NOMS_FE[id]} : passé, à 250`);
     }
   });
 
@@ -849,7 +854,7 @@ describe('Toucher : le rendu du sujet', () => {
     vus.push(v.barre.innerText);
     admisSuivant = { zone: 'NE_B89', tenant: autre, sorte: 'contestee' };
     toucher(v.vue, true);
-    expect(v.retro.textContent).toMatch(new RegExp(`^Juste \\(zone contestée, tenue par lieu ${code(autre)}\\) · 2 essais`));
+    expect(v.retro.textContent).toMatch(new RegExp(`^Juste \\(zone contestée, tenue par lieu ${code(autre)}\\)`));
     vus.push(v.barre.innerText);
     vi.advanceTimersByTime(1200);
     v.passer.click();
@@ -961,7 +966,7 @@ describe('Toucher : le sujet Capitales', () => {
       v.vue.activer();
       expect(consigne(v).querySelector('strong')!.textContent).toBe(ville);
       toucher(v.vue, true);
-      expect(v.retro.textContent).toMatch(new RegExp(`^Juste : ${ville === 'La Haye' ? 'La Haye, siège du gouvernement \\(Pays-Bas\\)' : 'Amsterdam \\(Pays-Bas\\)'} · 2 essais`));
+      expect(v.retro.textContent).toMatch(new RegExp(`^Juste : ${ville === 'La Haye' ? 'La Haye, siège du gouvernement \\(Pays-Bas\\)' : 'Amsterdam \\(Pays-Bas\\)'}$`));
       expect(v.marques.some((m) => m.startsWith('anneauEn '))).toBe(true);
       vi.advanceTimersByTime(1200);
       expect(v.bilan.textContent).toContain(`${ville} (Pays-Bas) : 2 essais`);
@@ -978,7 +983,7 @@ describe('Toucher : le sujet Capitales', () => {
     expect(consigne(v).textContent).toBe('Pays dont la capitale est : Jérusalem');
     admisSuivant = { zone: 'PSE', tenant: 'PSE', sorte: 'capitale' };
     toucher(v.vue, true);
-    expect(v.retro.textContent).toMatch(/^Juste \(capitale revendiquée aussi par la Palestine\) : Jérusalem \(Israël\) · 1 essai/);
+    expect(v.retro.textContent).toMatch(/^Juste \(capitale revendiquée aussi par la Palestine\) : Jérusalem \(Israël\)$/);
     const o = optionsNotees.at(-1) as { acceptes: ReadonlyMap<string, { zone: string; sorte: string }[]> };
     expect([...o.acceptes.get('ISR')!].map((z) => [z.zone, z.sorte])).toEqual([['PSE', 'capitale']]);
     const p = monter({}, { ids: ['ISR'], noms: NOMS_FR });
@@ -1091,7 +1096,7 @@ describe('Toucher : le sujet Drapeaux', () => {
     v.vue.activer();
     expect(consigne(v).querySelector('strong img')!.getAttribute('src')).toBe(montre(id));
     toucher(v.vue, true);
-    expect(v.retro.textContent).toMatch(new RegExp(`^Juste : ${NOMS_FR[id]} · 2 essais`));
+    expect(v.retro.textContent).toMatch(new RegExp(`^Juste : ${NOMS_FR[id]}$`));
     vi.advanceTimersByTime(1200);
     v.passer.click();
     expect(v.bilan.textContent).toContain(`${NOMS_FR[id]} : 2 essais`);
@@ -1137,7 +1142,7 @@ describe('Toucher : le sujet Drapeaux', () => {
     expect(v.cible()).toBe('IDN');
     admisSuivant = { zone: 'MCO', tenant: 'MCO', sorte: 'jumeau' };
     toucher(v.vue, true);
-    expect(v.retro.textContent).toMatch(/^Juste \(même drapeau que Monaco\) : Indonésie · 1 essai/);
+    expect(v.retro.textContent).toMatch(/^Juste \(même drapeau que Monaco\) : Indonésie$/);
     const o = optionsNotees.at(-1) as { acceptes: ReadonlyMap<string, { zone: string; sorte: string }[]> };
     expect([...o.acceptes.get('IDN')!].map((z) => [z.zone, z.sorte])).toEqual([['MCO', 'jumeau']]);
     // Sous Pays, Monaco au terrain aussi (sinon acceptesEnPlus ne le trouverait pas, et rendrait la table commune de lui-même).
@@ -1174,7 +1179,7 @@ describe('Toucher : le sujet Drapeaux', () => {
     expect(s.el('#barre-essai .essai-consigne strong img').getAttribute('src')).toBe(montre('FRA'));
     justeSuivant = true;
     s.vue.toucher?.(1, 1, {} as PointerEvent);
-    expect(s.el('#barre-essai .essai-retro').textContent).toMatch(/^Juste : France · 1 essai/);
+    expect(s.el('#barre-essai .essai-retro').textContent).toMatch(/^Juste : France/);
     vi.advanceTimersByTime(1200);
     expect(s.el('#barre-nommer .essai-consigne').textContent).toBe('Quel est son drapeau ?');
     const bs = s.zone.querySelectorAll('#barre-nommer .nommer-choix');

@@ -218,7 +218,7 @@ describe('parties d’une mer : zones admises du seul sujet Mers, et leur rétro
       expect(note.juste).toBe(true);
       expect(note.admis).toEqual({ zone: 'caraibes', tenant: 'caraibes', sorte: 'partie' });
       const via = texteAdmis(rs, 'atlant', note.admis);
-      expect(remplir(T.juste, { via, essais: remplir(T.essai_un, { n: 1 }), temps: '1,2 s' })).toBe("Juste : mer des Caraïbes, dans l'Atlantique · 1 essai · 1,2 s");
+      expect(remplir(T.juste, { admis: via })).toBe("Juste : mer des Caraïbes, dans l'Atlantique");
       expect(remplir(textes.epreuves.juste, { admis: via })).toBe("Juste : mer des Caraïbes, dans l'Atlantique");
       // Sans les zones du sujet (de fait strict, ou sous un autre sujet) : faux.
       expect(noter(ctx, 'atlant', x, y, { acceptes: true }).juste).toBe(false);

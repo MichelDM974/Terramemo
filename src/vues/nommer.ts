@@ -314,7 +314,7 @@ export function vueNommer(ctx: ContexteVue, o: { bilan: HTMLElement; actions: ()
     const lieu = rs.retro(id);
     // Des choix en images : la région aria-live dit aussi celui qu'on a pris (« tu avais choisi : Roumanie »), que rien d'autre ne nomme.
     const texte = juste
-      ? remplir(lieu ? T.nommer_juste_lieu : T.nommer_juste, { lieu, temps: fmtS(temps_ms) })
+      ? remplir(lieu ? T.nommer_juste_lieu : T.nommer_juste, { lieu })
       : rs.visuel
         ? remplir(D.faux, { cible: lieu || rs.nomChoix(id, id), choisi: rs.nomChoix(choisi, id) })
         : remplir(T.nommer_faux, { cible: lieu || rs.nomChoix(id, id) });
@@ -370,7 +370,7 @@ export function vueNommer(ctx: ContexteVue, o: { bilan: HTMLElement; actions: ()
         'p',
         { class: 'hint' },
         b.n
-          ? `${remplir(T.bilan_nommer, { justes: b.justes, n: b.n })} · ${remplir(T.bilan_nommer_temps, { temps: b.temps_median_ms == null ? '—' : fmtS(b.temps_median_ms) })}`
+          ? `${remplir(T.bilan_nommer, { justes: b.justes, n: b.n })}${b.temps_median_ms == null ? '' : ` · ${remplir(T.bilan_nommer_temps, { temps: fmtS(b.temps_median_ms) })}`}`
           : T.bilan_vide,
       ),
       creer(

@@ -884,10 +884,11 @@ describe('séance : plusieurs sujets du monde (lot 0c)', () => {
       a.repondre(juste(q.id, q.forme === 'trouver' ? 'localiser' : 'nommer'));
     }
     a.terminer();
-    // Aucun pays d'Europe appris : la grappe est prise quand même, avec le conseil (D39 b).
+    // Aucun pays d'Europe appris : la grappe est prise quand même ; le conseil (D39 b) s'est dit avant, pas au bilan.
     const el = new El('div');
     a.bilan(el as never, { continuer: vi.fn(), carte: vi.fn(), autre: vi.fn() });
-    expect(el.innerText).toContain(remplir(textes.sujets.pays.conseil, { chemin: 'Pays › Europe › Apprendre' }));
+    expect(a.conseil).toBe(remplir(textes.sujets.pays.conseil, { chemin: 'Pays › Europe › Apprendre' }));
+    expect(el.innerText).not.toContain('Conseillé avant');
     await m.memoire.ecrire([]);
     expect((await m.depot.tous()).every((e) => e.fiche.startsWith('capitales:'))).toBe(true);
     // Apprendre Capitales sur une autre série : la grappe entamée passe avant (texte du sujet).
@@ -1222,7 +1223,7 @@ describe('séance : le sujet Drapeaux (lot 2)', () => {
     const el = new El('div');
     p.bilan(el as never, { continuer: vi.fn(), carte: vi.fn(), autre: vi.fn() });
     const txt = el.innerText;
-    const nouveaux = /Nouveaux : ([^\n]+?)(Les pays|$)/.exec(txt)?.[1] ?? '';
+    const nouveaux = el.querySelectorAll('.seance-resume').map((x) => x.textContent).find((x) => x.startsWith('Nouveaux : '))!.slice('Nouveaux : '.length);
     expect(nouveaux.split(', ').sort()).toEqual(europe.membres.map((id) => monde.noms[id]).sort());
     expect(txt).toContain(`${monde.noms[europe.membres[0]!]} : touché à 300`);
     sansBrut(txt, [...questions.map((q) => q.id)]);

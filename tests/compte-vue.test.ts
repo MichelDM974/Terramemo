@@ -210,7 +210,7 @@ describe('vue Compte', () => {
     $('#compte-mdp-voir')!.click();
     expect(m.getAttribute('type')).toBe('password');
     // La politique de confidentialité, avant de créer le compte (lot 5, § 3.2).
-    expect($('#compte-politique')!.textContent).toBe(`${T.politique}${T.politique_lien}`);
+    expect($('#compte-politique')!.textContent).toBe(T.politique_lien);
     expect($('#compte-lien-politique')!.getAttribute('href')).toBe('#confidentialite');
   });
 
@@ -330,7 +330,7 @@ describe('vue Compte', () => {
     await attendre();
     await attendre();
     expect(c.changerPseudo).toHaveBeenCalledWith('Michel D');
-    expect($('#compte-message')!.textContent).toBe('Pseudo enregistré dans ton compte : Michel D.');
+    expect($('#compte-message')!.textContent).toBe('Pseudo enregistré : Michel D.');
     expect($('#compte-pseudo-actuel')!.innerText).toContain('Pseudo : Michel D');
     // Hors ligne, ou joueurs/ encore fermé : gardé sur l'appareil, il partira plus tard.
     etatChangement = 'refuse';
@@ -366,7 +366,7 @@ describe('vue Compte', () => {
     localStorage.setItem('terramemo.pseudo.pris', 'Michel');
     const c = fauxComptes({ etat: 'compte', uid: 'u1', adresse: 'ana@exemple.fr', verifiee: true, fournisseurs: ['password'] });
     await ouvrir(c);
-    expect($('#compte-pseudo-actuel')!.innerText).toContain('« Michel » est déjà pris par un autre compte');
+    expect($('#compte-pseudo-actuel')!.innerText).toContain('« Michel » est déjà pris');
     expect($('#compte-vers-pseudo')!.textContent).toBe(T.pseudo_choisir);
   });
 
@@ -501,7 +501,7 @@ describe('vue Compte', () => {
     expect(texteSynchro(e({ attente: 3 }))).toBe("3 séances en attente d'envoi");
     expect(texteSynchro(e({ horsLigne: true }))).toBe(T.synchro_a_jour);
     expect(texteSynchro(e({ attente: 3, horsLigne: true }))).toBe(T.synchro_hors_ligne);
-    expect(texteSynchro(e({ attente: 3, refusees: 2 }))).toBe('2 séances refusées par le serveur, gardées sur cet appareil');
+    expect(texteSynchro(e({ attente: 3, refusees: 2 }))).toBe('2 séances refusées, gardées sur cet appareil');
     expect(texteSynchro(e({ refusees: 2, coupee: true }))).toBe(T.synchro_coupee);
   });
 
@@ -1003,7 +1003,7 @@ describe('vue Compte, lot 4 : question de fusion, déconnexion reprenable, effac
 
   it('la ligne de la synchro dit les réponses qu’une version plus récente a écrites', () => {
     const e = (o: Partial<EtatSynchro>): EtatSynchro => ({ coupee: false, attente: 0, refusees: 0, horsLigne: false, aRelire: 0, ...o });
-    expect(texteSynchro(e({ aRelire: 5 }))).toBe('Mets à jour l\'appli : 5 réponses venues d\'un autre appareil attendent');
+    expect(texteSynchro(e({ aRelire: 5 }))).toBe('Mets l\'appli à jour : 5 réponses attendent');
     expect(texteSynchro(e({ aRelire: 1 }))).toBe(T.synchro_a_relire_une);
     expect(texteSynchro(e({ aRelire: 5, refusees: 1 }))).toBe(T.synchro_refusee_une);
   });

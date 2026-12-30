@@ -376,7 +376,7 @@ describe('une page fermée en pleine partie (D55 a)', () => {
     contexte(partiePays);
     expect(recordDe(lireRecords(localStorage), idQuiz('moyen'), 'toujours')).toMatchObject({ justes: 1, questions: 20, temps_ms: 3_000 });
     // Le joueur le sait : l'avis pour l'accueil, une seule fois.
-    expect(avis).toEqual(['La partie du quiz laissée en cours (Moyen) a compté : 1/20 · 5\u00a0%.']);
+    expect(avis).toEqual(['Ton quiz interrompu (Moyen) a compté : 1/20 · 5\u00a0%.']);
     expect(enCours()).toBeNull();
     expect(publierPartie).toHaveBeenCalledTimes(1);
     expect(publierPartie.mock.calls[0]!.slice(0, 2)).toEqual(['Michel', idQuiz('moyen')]);

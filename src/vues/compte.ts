@@ -839,7 +839,7 @@ function moteurCompte(o: OptionsMoteur): MoteurCompte {
           ),
           // La politique de confidentialité, avant de créer le compte (§ 3.2, § 7.3) : la vue #confidentialite,
           // d'où « Retour » ramène au formulaire, saisie gardée.
-          creer('p', { class: 'hint compte-politique', id: ident('politique') }, T.politique, creer('a', { href: '#confidentialite', id: ident('lien-politique') }, T.politique_lien)),
+          creer('p', { class: 'hint compte-politique', id: ident('politique') }, creer('a', { href: '#confidentialite', id: ident('lien-politique') }, T.politique_lien)),
           bouton(ident('deja'), T.deja_compte, () => {
             adresseSaisie = a.input.value;
             effacerAvis();
