@@ -407,12 +407,21 @@ function couche(ctx: ContexteCarte, cible: string): CoucheLieu {
 export const SEUIL_VILLE_KM = 100;
 
 /**
+ * Deux villes à cette distance l'une de l'autre au plus sont jumelles (31/12/2026) : Kinshasa et Brazzaville (7 km), La
+ * Haye et Rotterdam (21 km). Moins de deux pixels les séparent sur la carte d'un continent : le doigt ne les distingue
+ * pas, toucher l'une vaut pour l'autre.
+ */
+export const JUMELLES_KM = 25;
+
+/**
  * Notation d'une ville (étude J4 § 4.2, D610, D611) : juste si elle est à
  * SEUIL_VILLE_KM du doigt au plus et la plus proche de lui parmi celles de la
- * carte (sinon toucher Amsterdam pour Rotterdam serait juste). La distance est
- * géodésique, au point de la ville, rendue juste comme fausse ; `pick` est la
- * ville la plus proche du doigt, jamais un pays ni une pastille. Hors du
- * globe : faux, sans distance ni ville.
+ * carte (sinon toucher Amsterdam pour Rotterdam serait juste), ses jumelles
+ * (JUMELLES_KM) mises à part. La distance est géodésique, au point de la
+ * ville, rendue juste comme fausse ; `pick` est la ville touchée, jamais un
+ * pays ni une pastille : la plus proche du doigt, à SEUIL_VILLE_KM au plus ;
+ * null au-delà (à 924 km de Brazzaville, « plus près de Kinshasa » ferait
+ * croire à une confusion). Hors du globe : faux, sans distance ni ville.
  */
 export function noterPoint(ctx: ContexteCarte, cible: string, x: number, y: number): Note {
   const villes = ctx.villes ?? [];
@@ -426,10 +435,11 @@ export function noterPoint(ctx: ContexteCarte, cible: string, x: number, y: numb
   let [proche, d] = [c, distance_km];
   for (const v of villes) {
     const dv = km(v);
-    if (dv < d) [proche, d] = [v, dv];
+    if (dv < d && geoDistance(v.point, c.point) * RAYON_TERRE_KM > JUMELLES_KM) [proche, d] = [v, dv];
   }
-  const juste = proche === c && distance_km <= SEUIL_VILLE_KM;
-  return { juste, via: juste ? 'trace' : null, distance_km, admis: null, lonlat: ll, pick: { id: proche.id, via: 'trace', distance_px: 0 } };
+  const touchee = d <= SEUIL_VILLE_KM;
+  const juste = proche === c && touchee;
+  return { juste, via: juste ? 'trace' : null, distance_km, admis: null, lonlat: ll, pick: touchee ? { id: proche.id, via: 'trace', distance_px: 0 } : null };
 }
 
 /**

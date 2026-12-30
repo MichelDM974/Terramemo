@@ -60,13 +60,13 @@ describe('noterPoint (D610 : à 100 km au plus, et la plus proche du doigt)', ()
   /** Un degré de latitude : ≈ 111,2 km. */
   const auNord = (km: number) => LYON.point[1] + km / 111.195;
 
-  it('Lyon touché à 95 km, sans autre ville plus près : juste, avec la distance ; à 105 km : faux, et Lyon reste la plus proche', () => {
+  it('Lyon touché à 95 km, sans autre ville plus près : juste, avec la distance ; à 105 km : faux, sans ville touchée', () => {
     const ctx = contexte();
     const n = toucher(ctx, LYON.id, LYON.point[0], auNord(95));
     expect(n).toMatchObject({ juste: true, via: 'trace', admis: null, pick: { id: LYON.id } });
     expect(n.distance_km).toBeCloseTo(95, 0);
     const f = toucher(ctx, LYON.id, LYON.point[0], auNord(105));
-    expect(f).toMatchObject({ juste: false, via: null, pick: { id: LYON.id } });
+    expect(f).toMatchObject({ juste: false, via: null, pick: null });
     expect(f.distance_km).toBeGreaterThan(SEUIL_VILLE_KM);
   });
 
@@ -77,6 +77,21 @@ describe('noterPoint (D610 : à 100 km au plus, et la plus proche du doigt)', ()
     expect(n).toMatchObject({ juste: false, pick: { id: id('Amsterdam') } });
   });
 
+  it('des villes jumelles (25 km au plus) valent l’une pour l’autre : Kinshasa et Brazzaville, La Haye et Rotterdam, aucune autre', () => {
+    const ctx = contexte();
+    const point = (nom: string) => villes.find((v) => v.nom === nom)!.point;
+    for (const [a, b] of [['Kinshasa', 'Brazzaville'], ['La Haye', 'Rotterdam']] as const)
+      for (const [cible, doigt] of [[a, b], [b, a]] as const) expect(toucher(ctx, id(cible), ...point(doigt)), cible).toMatchObject({ juste: true, pick: { id: id(cible) } });
+    expect(toucher(ctx, id('Kyoto'), ...point('Osaka'))).toMatchObject({ juste: false, pick: { id: id('Osaka') } });
+    expect(toucher(ctx, id('Bruxelles'), ...point('Anvers'))).toMatchObject({ juste: false, pick: { id: id('Anvers') } });
+  });
+
+  it('loin de toute ville (le centre du Congo pour Brazzaville) : faux, la distance seule, sans nommer Kinshasa', () => {
+    const n = toucher(contexte(), id('Brazzaville'), 23.5, -3);
+    expect(n).toMatchObject({ juste: false, pick: null });
+    expect(n.distance_km).toBeGreaterThan(800);
+  });
+
   it('l’antiméridien : Suva touchée de l’autre côté du 180e méridien est à sa vraie distance', () => {
     // Suva n'est pas dans la liste validée : posée ici, comme cas le plus proche du 180e méridien.
     const suva = { ...LYON, id: 'Q38807', nom: 'Suva', point: [178.44, -18.14] as [number, number] };
@@ -85,7 +100,7 @@ describe('noterPoint (D610 : à 100 km au plus, et la plus proche du doigt)', ()
     const n = toucher(pacifique, suva.id, -179.4, suva.point[1]);
     expect(n.distance_km).toBeLessThan(300);
     expect(n.distance_km).toBeGreaterThan(200);
-    expect(n.pick?.id).toBe(suva.id);
+    expect(n.pick).toBeNull();
     expect(toucher(pacifique, suva.id, 179, suva.point[1]).juste).toBe(true);
   });
 
