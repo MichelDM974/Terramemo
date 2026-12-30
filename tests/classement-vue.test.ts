@@ -748,12 +748,12 @@ describe('zone du pseudo et comptes (J1b, § 3.1)', () => {
     return b.querySelector('.chrono-pseudo')!;
   };
 
-  it('compte : le pseudo du compte, et « Changer » mène à la vue Compte', async () => {
+  it('compte : ni pseudo ni « Changer » (sa ligne le montre, il se change dans ⚙ › Compte)', async () => {
     localStorage.setItem('terramemo.pseudo', 'Ana');
     poserEtatCompte('compte');
     const z = await zone();
-    expect(z.innerText).toContain('Pseudo du compte : Ana');
-    expect(z.querySelector('a.chrono-pseudo-compte')?.getAttribute('href')).toBe('#compte');
+    expect(z.innerText).toBe('');
+    expect(z.querySelector('input')).toBeNull();
     expect(z.querySelector('.chrono-invite-compte')).toBeNull();
   });
 
@@ -799,13 +799,13 @@ describe('zone du pseudo et comptes (J1b, § 3.1)', () => {
     expect((await zone()).querySelector('.chrono-pseudo-avis')).toBeNull();
   });
 
-  it('sans DEV ni drapeau : ouverts (11/11), le pseudo du compte ; fermés (urgence), rien ne change, même pour un compte', async () => {
+  it('sans DEV ni drapeau : ouverts (11/11), rien à dire du pseudo du compte ; fermés (urgence), rien ne change, même pour un compte', async () => {
     vi.stubEnv('DEV', false);
     localStorage.setItem('terramemo.pseudo', 'Ana');
     poserEtatCompte('compte');
     const z = await zone();
     if (COMPTES_OUVERTS) {
-      expect(z.innerText).toContain('Pseudo du compte : Ana');
+      expect(z.innerText).toBe('');
     } else {
       expect(z.innerText).toContain('Pseudo : Ana');
       expect(z.querySelector('a')).toBeNull();

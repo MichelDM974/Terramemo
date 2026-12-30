@@ -2164,8 +2164,8 @@ def commande_ui(args):
         # Le score en pourcentage (décision « Barème et classements », #30) : une seule erreur, la première,
         # donc « 11/12 · 91 % » (N − 1 sur N, tronqué), le temps total à part, plus aucun point.
         m = MOTIF_PART.search(sans_insecables(lu))
-        if not m or int(m[1]) != int(m[2]) - 1 or not part_juste(m) or "Temps total" not in lu or "point" in lu.lower():
-            defauts.append(f"bilan du Chrono : pas de « N−1/N · P % » (P tronqué) et « Temps total », ou des points ({lu[:160]!r})")
+        if not m or int(m[1]) != int(m[2]) - 1 or not part_juste(m) or "En " not in lu or "point" in lu.lower():
+            defauts.append(f"bilan du Chrono : pas de « N−1/N · P % » (P tronqué) et « En N s », ou des points ({lu[:160]!r})")
         capturer("9-chrono-bilan")
         croix_vers_carte(p, defauts, "bilan du Chrono", "#chrono-bilan")
         ui_reunion(p, capturer, defauts)
@@ -5454,7 +5454,7 @@ def ui_quiz(p, capturer, defauts, base, parametres=""):
     95 % », « Quiz général · Facile », le premier record, le détail par
     sujet, le raté (16-quiz-bilan) ; « Rejouer » : un nouveau tirage, puis
     « Abandonner » dès sa première question, qui compte (D55 a : bilan,
-    « Partie abandonnée à la question 1 », record à battre ; 16-quiz-abandon) ;
+    « abandonnée à la question 1 », record ; 16-quiz-abandon) ;
     « Autre difficulté » : #jouer/quiz, le record « 19/20 · 95 % » sur Facile
     (16-quiz-record) ; le retour arrière : la racine de Jouer ; « × » : la
     carte ; une partie laissée en cours (deux justes, la page rechargée) :
@@ -5569,8 +5569,8 @@ def ui_quiz(p, capturer, defauts, base, parametres=""):
         defauts.append(f"quiz facile : questions {dict(sujets_vus)} (des mers et d'autres sujets attendus, à parts égales)")
     verifier_pastilles(p, defauts, "bilan du quiz", False)
     m = MOTIF_PART.search(lu)
-    if titre != "Quiz général · Facile" or not m or (int(m[1]), int(m[2])) != (19, 20) or not part_juste(m) or "Premier record pour cette difficulté." not in lu or "Temps total" not in lu:
-        defauts.append(f"bilan du quiz : {titre!r}, {lu[:200]!r} (« 19/20 · 95 % », « Temps total », le premier record attendus)")
+    if titre != "Quiz général · Facile" or not m or (int(m[1]), int(m[2])) != (19, 20) or not part_juste(m) or "Premier record pour cette difficulté." not in lu or "En " not in lu:
+        defauts.append(f"bilan du quiz : {titre!r}, {lu[:200]!r} (« 19/20 · 95 % », « En N s », le premier record attendus)")
     if p.js("document.querySelectorAll('#quiz-bilan .essai-rates li').length") != 1:
         defauts.append("bilan du quiz : pas un raté et un seul")
     if p.js("location.hash") != "#quiz":
@@ -5584,7 +5584,7 @@ def ui_quiz(p, capturer, defauts, base, parametres=""):
     verifier_pastilles(p, defauts, "bilan du quiz abandonné", False)
     lu = sans_insecables(texte(p, "#quiz-bilan"))
     dire(f"  quiz, abandon : {lu[:200]!r}")
-    if "Partie abandonnée à la question 1" not in lu or "0/20 · 0 %" not in lu or "Record à battre : 19/20 · 95 %" not in lu:
+    if "abandonnée à la question 1" not in lu or "0/20 · 0 %" not in lu or "Record : 19/20 · 95 %" not in lu:
         defauts.append(f"abandon du quiz (D55 a) : {lu[:200]!r} (« 0/20 · 0 % », l'abandon dit, le record à battre attendus)")
     capturer("16-quiz-abandon")
     # « Autre difficulté » : les difficultés, le record sur Facile.

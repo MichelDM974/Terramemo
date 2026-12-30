@@ -474,7 +474,8 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
     const score = p.score();
     const detail = [...p.parSujet()].map(([su, x]) => remplir(Q.par_sujet, { sujet: nomSujet(su), justes: x.justes, n: x.questions })).join(' · ');
     // Une erreur touchée : la fiche de la cible, sur le monde (#34, lot F6).
-    const rates = p.questions.flatMap((q, i) => {
+    // Une partie abandonnée : les questions jamais montrées n'y sont pas.
+    const rates = (p.finie ? p.questions : p.questions.slice(0, posee)).flatMap((q, i) => {
       const j = p.jouees[i];
       const ouvrir = ficheDe(q.sujet, ctx.ouvrirFiche);
       return j?.juste ? [] : [ligneFiche(q.cible, rs(q).lieu(q.cible), rate(q, j), ouvrir && (() => ouvrir(t.nom, q.cible)))];
@@ -518,9 +519,9 @@ export function vueQuiz(ctx: ContexteVue, o: OptionsQuiz): VueQuiz {
         : []),
       creer('h2', {}, remplir(Q.bilan_titre, { quiz: nomQuiz(), difficulte: nomDifficulte(d) })),
       creer('p', { class: 'chrono-score' }, scoreCourt(epreuve, score)),
-      creer('p', { class: 'hint' }, remplir(T.bilan_detail, { temps: fmtTemps(score.temps_ms) })),
-      ...(p.finie ? [] : [creer('p', { class: 'hint quiz-abandon' }, remplir(Q.abandonne, { n: posee }))]),
-      creer('p', { class: 'hint quiz-sujets' }, detail),
+      creer('p', { class: 'hint' }, [remplir(T.bilan_detail, { temps: fmtTemps(score.temps_ms) }), ...(p.finie ? [] : [remplir(Q.abandonne, { n: posee })])].join(' · ')),
+      // Le détail par sujet ne dit rien d'une partie abandonnée.
+      ...(p.finie ? [creer('p', { class: 'hint quiz-sujets' }, detail)] : []),
       ...(df ? [df.bilan(score)] : suiteNormale()),
       ...(rates.length ? [creer('ul', { class: 'essai-rates' }, ...rates)] : []),
     );

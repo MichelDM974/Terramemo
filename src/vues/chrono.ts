@@ -532,8 +532,7 @@ export function vueChrono(ctx: ContexteVue, o: OptionsChrono): VueChrono {
       // « Chrono · Afrique », « Chrono · Capitales · Afrique » (nomEpreuve, étude J2 § 3.2).
       creer('h2', {}, remplir(T.bilan_titre, { mode: nomMode(mode), serie: nomEpreuve(epreuve) })),
       creer('p', { class: 'chrono-score' }, ligneScore),
-      creer('p', { class: 'hint' }, detail),
-      ...(d && !finie ? [creer('p', { class: 'hint' }, remplir(textes.quiz.abandonne, { n: posee }))] : []),
+      creer('p', { class: 'hint' }, [detail, ...(d && !finie ? [remplir(textes.quiz.abandonne, { n: posee })] : [])].join(' · ')),
       ...(d ? [d.bilan(score)] : suiteNormale()),
       ...(manquees.length
         ? [creer('ul', { class: 'essai-rates' }, ...manquees.map((q) => ligneFiche(q.id, r.lieu(q.id), ligne(q), ouvrir && (() => ouvrir(terrain, q.id)))))]

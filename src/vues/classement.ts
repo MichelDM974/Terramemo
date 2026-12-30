@@ -523,7 +523,8 @@ export function blocClassement(
       const lignes = t.places.map((p, i) => ligne(p, i + 1, p.cle === t.moi?.cle));
       if (t.moi && t.rang && t.rang > t.places.length) lignes.push(creer('li', { class: 'ellipse' }, '…'), ligne(t.moi, t.rang, true));
       liste.replaceChildren(...lignes);
-      etat.textContent = t.joueurs ? remplir(T.joueurs, { n: t.joueurs }) : T.vide;
+      // Le nombre de joueurs seulement s'il dit plus que la liste.
+      etat.textContent = !t.joueurs ? T.vide : t.joueurs > t.places.length ? remplir(T.joueurs, { n: t.joueurs }) : '';
     } catch {
       if (n !== derniere) return;
       liste.replaceChildren();
@@ -542,10 +543,8 @@ export function blocClassement(
     const visibles = comptesVisibles();
     const etatCompte = etatCompteConnu();
     if (pseudo && visibles && etatCompte === 'compte') {
-      pseudoZone.replaceChildren(
-        creer('span', { class: 'hint' }, remplir(T.pseudo_compte, { pseudo })),
-        creer('a', { href: '#compte', class: 'lien chrono-pseudo-compte' }, T.changer),
-      );
+      // Sa ligne du classement le montre déjà ; il se change dans ⚙ › Compte.
+      pseudoZone.replaceChildren();
     } else if (pseudo) {
       const changer = creer('button', { type: 'button', class: 'lien' }, T.changer);
       changer.addEventListener('click', () => formulaire(pseudo));

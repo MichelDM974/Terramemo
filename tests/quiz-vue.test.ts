@@ -185,7 +185,7 @@ describe('une partie du quiz', () => {
     expect(bilan.querySelector('h2')!.textContent).toBe('Quiz général · Moyen');
     expect(bilan.querySelector('.chrono-score')!.textContent).toBe('17/20 · 85 %');
     expect(bilan.querySelector('.quiz-sujets')!.textContent).toBe('Pays 17/20');
-    expect(bilan.querySelector('.quiz-abandon')).toBeNull();
+    expect(bilan.querySelectorAll('p.hint')[0]!.textContent).not.toContain('abandonnée');
     expect(bilan.querySelector('.chrono-record')!.textContent).toBe(Q.premier_record);
     expect(bilan.querySelectorAll('.essai-rates li')).toHaveLength(3);
     // Le record de toujours et de la semaine, sous l'id de la difficulté ; le classement de la difficulté.
@@ -219,7 +219,7 @@ describe('une partie du quiz', () => {
       p.repondre(true, 500);
       p.suivante();
     }
-    // Le même score, pas plus rapide : « Record à battre : 20/20 · 100 % en 10 s ».
+    // Le même score, pas plus rapide : « Record : 20/20 · 100 % en 10 s ».
     expect(p.el('#quiz-bilan .chrono-record').textContent).toContain('20/20');
     p.el('#quiz-autre').click();
     expect(p.versJouer).toHaveBeenCalledWith('jouer/quiz');
@@ -314,10 +314,12 @@ describe('fin d’une partie (D55 a)', () => {
     const bilan = p.el('#quiz-bilan');
     expect(bilan.hidden).toBe(false);
     expect(bilan.querySelector('.chrono-score')!.textContent).toBe('1/20 · 5 %');
-    expect(bilan.querySelector('.quiz-abandon')!.textContent).toBe(remplir(Q.abandonne, { n: 2 }));
+    expect(bilan.querySelectorAll('p.hint')[0]!.textContent).toBe(`En 3\u00a0s · ${remplir(Q.abandonne, { n: 2 })}`);
+    expect(bilan.querySelector('.quiz-sujets')).toBeNull();
     expect(recordDe(lireRecords(localStorage), idQuiz('moyen'), 'toujours')).toMatchObject({ justes: 1, questions: 20, temps_ms: 3_000 });
     expect(p.versJouer).not.toHaveBeenCalled();
-    // La question sans réponse est dans les ratés.
+    // La question sans réponse est dans les ratés, pas les 18 jamais montrées.
+    expect(bilan.querySelectorAll('.essai-rates li')).toHaveLength(1);
     expect(bilan.querySelectorAll('.essai-rates li')[0]!.textContent).toBe(remplir(Q.bilan_sans_reponse, { cible: NOMS[LIEUX[1]!]! }));
   });
 
@@ -332,7 +334,7 @@ describe('fin d’une partie (D55 a)', () => {
     vi.advanceTimersByTime(300);
     p.el('#quiz-abandonner').click();
     expect(p.el('#quiz-bilan').querySelector('.chrono-score')!.textContent).toBe('5/20 · 25 %');
-    expect(p.el('#quiz-bilan').querySelector('.quiz-abandon')!.textContent).toBe(remplir(Q.abandonne, { n: 5 }));
+    expect(p.el('#quiz-bilan').querySelectorAll('p.hint')[0]!.textContent).toContain(remplir(Q.abandonne, { n: 5 }));
   });
 
   it('dès la première question montrée, sans réponse : quitter la vue la fait compter (0/20), le bilan au retour', () => {

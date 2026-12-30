@@ -102,7 +102,7 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   Classé › Pays › Amérique du Sud : les deux épreuves, sans record sur le
   profil neuf), `8-chrono-faux` et `9-chrono-bilan` (l'Amérique du Sud
   jouée jusqu'au bilan, ~25 s, la première réponse fausse : « 11/12 ·
-  91 % », le pourcentage tronqué, et « Temps total », sans points) dans `--out`
+  91 % », le pourcentage tronqué, et « En N s », sans points) dans `--out`
   (`/tmp/terramemo-captures`), et affiche les textes lus (barre,
   rétroaction, liste de la Saisie, bilan du Chrono). Puis La Réunion et
   Nommer (#15) : `10-reunion` (Toucher → La Réunion : l'île entière, barre
@@ -590,7 +590,7 @@ python3 .claude/skills/run-terramemo/driver.py lignes             # les lignes d
   total », « Premier record pour cette difficulté. », un raté, l'adresse
   `#quiz`) ; `#quiz-rejouer` puis `#quiz-abandonner` dès la première
   question (D55 a : elle compte ; `16-quiz-abandon` : « Partie abandonnée
-  à la question 1 », « 0/20 · 0 % », « Record à battre : 19/20 · 95 % ») ;
+  à la question 1 », « 0/20 · 0 % », « Record : 19/20 · 95 % ») ;
   `#quiz-autre` : `#jouer/quiz`, le record « 19/20 · 95 % » sur Facile,
   marqué (`16-quiz-record`) ; le retour arrière ramène à la racine de
   Jouer, « × » à la carte. Invité sans pseudo : rien n'est publié.

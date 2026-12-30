@@ -285,7 +285,7 @@ describe('Sans faute (décisions « Sans faute et Minute », « Barème et class
     expect(bilan().hidden).toBe(false);
     // La part de la série faite d'affilée (3 sur 12, 25 %), et le temps des justes au détail.
     expect(bilan().querySelector('.chrono-score')?.textContent).toBe("3 d'affilée sur 12 · 25\u00a0%");
-    expect(bilan().innerText).toContain('Temps des justes : 6\u00a0s');
+    expect(bilan().innerText).toContain('En 6\u00a0s');
     const e = idEpreuve(AMS, 'sansfaute');
     expect(lireRecords(localStorage).get(e)).toMatchObject({ points: 3, justes: 3, questions: 4, temps_ms: 6_000 });
     expect(lireRecords(localStorage).has(idEpreuve(AMS))).toBe(false);
@@ -372,7 +372,7 @@ describe('bilan du Chrono (décision « Barème et classements »)', () => {
     expect(bilan.hidden).toBe(false);
     // 11 sur 12 : 91,7 %, tronqué à 91 % (jamais 100 % sans tout juste).
     expect(bilan.querySelector('.chrono-score')?.textContent).toBe('11/12 · 91\u00a0%');
-    expect(bilan.querySelector('.hint')?.textContent).toBe('Temps total : 12\u00a0s');
+    expect(bilan.querySelector('.hint')?.textContent).toBe('En 12\u00a0s');
     const rates = bilan.querySelector('.essai-rates')!.innerText;
     expect(rates).toContain(', à 120');
     expect(rates).not.toContain('+');
@@ -385,7 +385,7 @@ describe('bilan du Chrono (décision « Barème et classements »)', () => {
     expect(lireRecords(localStorage).get(idEpreuve(AMS))).toMatchObject({ points: 12, justes: 12, questions: 12, temps_ms: 12_000 });
   });
 
-  it('Sans faute : « Record à battre » dit la part de la série (taille de l’épreuve) et le temps des justes', () => {
+  it('Sans faute : « Record » dit la part de la série (taille de l’épreuve) et le temps des justes', () => {
     faux = new Set([3, 5]);
     const { v, zone, lancer } = contexte();
     lancer('sansfaute');
@@ -402,7 +402,7 @@ describe('bilan du Chrono (décision « Barème et classements »)', () => {
     continuer(zone);
     const bilan = zone.querySelector('#chrono-bilan')!;
     expect(bilan.querySelector('.chrono-score')?.textContent).toBe("1 d'affilée sur 12 · 8\u00a0%");
-    expect(bilan.querySelector('.chrono-record')?.textContent).toBe("Record à battre : 2 d'affilée sur 12 · 16\u00a0% en 4\u00a0s.");
+    expect(bilan.querySelector('.chrono-record')?.textContent).toBe("Record : 2 d'affilée sur 12 · 16\u00a0% en 4\u00a0s");
   });
 });
 
