@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chargerCapitales } from '../src/map/capitales';
 import { chargerDrapeaux, drapeauxCharges, oublierDrapeaux } from '../src/map/drapeaux';
+import { sensDrapeau } from '../src/map/drapeaux-sens';
 import type { Pays } from '../src/map/types';
 import type { Lancement } from '../src/vues/arbre';
 import type { ContexteVue, Vue } from '../src/vues/commun';
@@ -1091,7 +1092,8 @@ describe('Toucher : le sujet Drapeaux', () => {
     // Le drapeau de la question suivante, préchargé pendant celle-ci.
     expect(precharges).toEqual([montre(id === 'TCD' ? 'NER' : 'TCD')]);
     toucher(v.vue, false);
-    expect(v.retro.textContent).toMatch(/^La mer, à 250\u00a0km\. Touche la zone verte\.$/);
+    // Puis, sous la correction, ce que veut dire le drapeau manqué (#40 : le Tchad et le Niger ont leur phrase).
+    expect(v.retro.textContent).toBe(`La mer, à 250\u00a0km. Touche la zone verte.${sensDrapeau(id)!.texte}`);
     v.vue.desactiver();
     v.vue.activer();
     expect(consigne(v).querySelector('strong img')!.getAttribute('src')).toBe(montre(id));

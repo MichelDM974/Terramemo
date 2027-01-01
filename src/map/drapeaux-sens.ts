@@ -10,12 +10,12 @@
 // au premier affichage. Son échec (hors ligne) ne coûte que ces phrases.
 
 /**
- * Les textes sont-ils relus par l'utilisateur ? Tant que non, ils ne sont ni
- * chargés ni montrés (même règle que LIGNES_RELUES, src/fiches/relues.ts).
- * En passant à true : dire « sens de drapeaux » aux Crédits, à la ligne du
- * World Factbook (textes-credits.fr.json).
+ * Les textes sont-ils relus par l'utilisateur ? Les 30 l'ont été et sont validés
+ * le 01/01/2027. À false, ils ne sont ni chargés ni montrés (même règle que
+ * LIGNES_RELUES, src/fiches/relues.ts) : un texte ajouté attend sa relecture
+ * avant d'entrer dans le fichier.
  */
-export const SENS_RELUS = false;
+export const SENS_RELUS = true;
 
 export interface SensDrapeau {
   texte: string;
