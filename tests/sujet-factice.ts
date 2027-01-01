@@ -60,6 +60,7 @@ export function renduFactice(): RenduSujet {
     imageEnonce: () => null,
     question: () => null,
     comparaison: () => null,
+    sens: () => null,
     qcmPosable: () => true,
     qcmExclus: () => new Set(),
     qcmPareils: () => false,

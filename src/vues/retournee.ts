@@ -7,10 +7,13 @@
 // fois, posée par la séance (src/vues/seance.ts, via essai.ts). Une silhouette
 // (D623 a, RenduSujet.question) : le dessin dans la barre, aucune zone allumée
 // (elle donnerait la réponse) ; « Révéler » donne le nom, puis le pays s'allume.
+// Un drapeau oublié qui a sa signification (#40, RenduSujet.sens) la montre, et
+// attend le toucher au lieu de la pause.
 import type { Terrain } from '../terrains';
 import type { Forme, Lieu } from '../map/types';
-import { creer, pastillesPour, poserContenu, zonesDuSujet, type ContexteVue } from './commun';
+import { ajouterSens, creer, pastillesPour, poserContenu, zonesDuSujet, type ContexteVue } from './commun';
 import { allumerZone } from './nommer';
+import { creerSuite } from './suite';
 import { rendu, type RenduSujet } from './sujets';
 import { textes } from './textes';
 
@@ -40,6 +43,8 @@ export interface Retournee {
   /** Vue quittée : la réponse donnée compte déjà. */
   quitter(): void;
   arreter(): void;
+  /** Un toucher de la carte : la suite, si la phrase d'un oubli l'attend (suite.ts) ; sinon rien. */
+  toucher(): void;
 }
 
 export function vueRetournee(ctx: ContexteVue): Retournee {
@@ -56,6 +61,7 @@ export function vueRetournee(ctx: ContexteVue): Retournee {
   const reponses = creer('div', { class: 'retournee-reponses' }, savais, oublie);
   const retro = creer('div', { class: 'essai-retro', 'aria-live': 'polite' });
   const terminer = creer('button', { type: 'button', class: 'secondary', id: 'retournee-terminer' }, T.terminer);
+  const actions = creer('div', { class: 'essai-actions' });
   const barre = creer(
     'div',
     { class: 'carte-barre essai', id: 'barre-retournee' },
@@ -65,8 +71,11 @@ export function vueRetournee(ctx: ContexteVue): Retournee {
     reveler,
     reponses,
     retro,
-    creer('div', { class: 'essai-actions' }, terminer),
+    actions,
   );
+  /** Un oubli qui a sa phrase (RenduSujet.sens, #40) : elle reste jusqu'au toucher, comme la correction d'une erreur. */
+  const suite = creerSuite(barre, 'retournee-continuer');
+  actions.append(suite.bouton, terminer);
   barre.hidden = true;
   ctx.zone.append(barre);
 
@@ -87,6 +96,7 @@ export function vueRetournee(ctx: ContexteVue): Retournee {
   function arreterAttente(): void {
     clearTimeout(attente);
     attente = 0;
+    suite.annuler();
   }
 
   function afficher(): void {
@@ -105,6 +115,7 @@ export function vueRetournee(ctx: ContexteVue): Retournee {
     savais.disabled = oublie.disabled = etape === 'repondu';
     retro.className = etape === 'repondu' ? `essai-retro ${juste ? 'juste' : 'faux'}` : 'essai-retro';
     retro.textContent = etape === 'repondu' ? ligne : '';
+    if (etape === 'repondu' && !juste) ajouterSens(retro, rs.sens(id));
     barre.hidden = false;
     const montre = rs.question(id);
     dessin.hidden = !montre;
@@ -140,7 +151,8 @@ export function vueRetournee(ctx: ContexteVue): Retournee {
     etape = 'repondu';
     ligne = crochets.surReponse({ id, savais: oui, temps_ms: temps, zoom: t.carte.transfo.k });
     afficher();
-    attente = window.setTimeout(suivante, oui ? PAUSE_SAVAIS_MS : PAUSE_OUBLIE_MS);
+    if (!oui && rs?.sens(id)) suite.attendre(suivante);
+    else attente = window.setTimeout(suivante, oui ? PAUSE_SAVAIS_MS : PAUSE_OUBLIE_MS);
   };
   savais.addEventListener('click', () => repondre(true));
   oublie.addEventListener('click', () => repondre(false));
@@ -176,6 +188,7 @@ export function vueRetournee(ctx: ContexteVue): Retournee {
       if (etape === 'question') debut = performance.now();
     },
     quitter,
+    toucher: () => void suite.toucher(),
     arreter() {
       quitter();
       etape = null;

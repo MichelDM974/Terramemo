@@ -501,6 +501,9 @@ body:has(#barre-essai:not([hidden]), #barre-nommer:not([hidden]), #barre-chrono:
    ce pays ? ») : « Révéler » pleine largeur, le nom en grand, puis deux
    réponses sous le pouce, 48 px au moins comme les choix de Nommer. */
 .seance-ligne { color: var(--muted); }
+/* Ce que veut dire un drapeau manqué (#40), sous la rétroaction ; dans la fiche du pays, sous son nom. */
+.retro-sens { display: block; margin-top: 4px; color: var(--text); line-height: 1.4; }
+.fiche-sens { margin: 4px 0 8px; font-size: 0.9rem; line-height: 1.45; }
 .retournee-nom { font-size: 1.25rem; font-weight: 700; text-align: center; padding: 2px 0 4px; }
 #retournee-reveler { min-height: 48px; }
 .retournee-reponses { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

@@ -61,6 +61,7 @@
 // l'autre.
 import type { DonneesCapitales } from '../map/capitales';
 import type { DonneesDrapeaux } from '../map/drapeaux';
+import { sensDrapeau } from '../map/drapeaux-sens';
 import { oceansDeMer } from '../map/mers';
 import type { Mer, NomTerrain, Pays } from '../map/types';
 import type { DonneesFichesCommunes, DonneesFichesMers, DonneesFichesMonde, DrapeauxTerritoires, SourceLigne, SourceMer } from '../fiches/donnees';
@@ -116,6 +117,8 @@ export interface ModeleFiche {
   drapeaux: readonly string[];
   /** Un pays, un territoire qui a un code ISO (les 40 drapeaux de territoires) : le drapeau a sa place (4:3), même avant le manifeste. */
   avecDrapeau: boolean;
+  /** Un pays : ce que veut dire son drapeau (#40), sous lui ; absent sans texte, ou tant qu'il n'est pas lu. */
+  sens?: string;
   /** Les lignes « libellé · valeur » (dt, dd), sans ligne vide. */
   faits: readonly FaitFiche[];
   /** Les pays jouables d'abord (alphabétique), puis les autres entités avec leur statut. */
@@ -184,6 +187,12 @@ function statutFiche(sorte: SorteLieu, p: Pays, ecrit: string | undefined, relu:
 
 /** Le nom d'une source de ligne écrite à la main hors de Wikidata. */
 const sourceLigne = (s: SourceLigne): string => (s === 'fb' ? T.noms_sources.factbook : T.noms_sources.wikipedia);
+
+/** La signification du drapeau d'un pays et les noms de ses sources au pied de la fiche ; null sans texte lu. */
+function sensFiche(id: string): { texte: string; sources: string[] } | null {
+  const s = sensDrapeau(id);
+  return s && { texte: s.texte, sources: [...new Set(s.sources.map((x) => (x === 'fb' ? T.noms_sources.factbook : T.noms_sources.wikipedia)))] };
+}
 
 /**
  * Ce que montre la fiche du lieu `id` du monde (une entité de pays.json, ou une mer : lot F4), ou
@@ -269,6 +278,8 @@ export function composerFiche(id: string, d: DonneesComposition): ModeleFiche | 
   const drapeauT = territoire ? d.drapeauxTerritoires?.get(id) : undefined;
   const drapeaux = pays ? (d.drapeaux?.parPays.get(id)?.justes ?? []) : drapeauT ? [drapeauT] : [];
   if (avecDrapeau) citer(S.flag_icons);
+  const sens = pays ? sensFiche(id) : null;
+  sens?.sources.forEach(citer);
   if (f.wp) citer(S.wikidata);
   return {
     terrain: 'monde',
@@ -278,6 +289,7 @@ export function composerFiche(id: string, d: DonneesComposition): ModeleFiche | 
     statut: statutFiche(sorte, p, f.statut, relues.statut),
     drapeaux,
     avecDrapeau,
+    ...(sens ? { sens: sens.texte } : {}),
     faits,
     voisins: rangerVoisins(p.voisins, d),
     titreVoisins: T.voisins,
@@ -514,6 +526,10 @@ export function creerFeuille(zone: HTMLElement, actions: ActionsFiche, situation
     if (!heures.length) arreterHeure();
   }
   const drapeauxEl = creer('div', { class: 'fiche-drapeaux' });
+  /** La signification du drapeau (#40), sous le nom du pays. */
+  const sensEl = creer('p', { class: 'fiche-sens' });
+  /** « Sources : … » au pied : refait si la signification arrive après coup. */
+  const sourcesEl = creer('span');
 
   // Les photos (lot P2) : le carrousel de la fiche montrée, gardé quand elle est refaite (rafraichir), et le plein
   // écran, posé une fois dans #app au-dessus de la feuille ; il se ferme par le retour de l'historique (avant()).
@@ -540,6 +556,9 @@ export function creerFeuille(zone: HTMLElement, actions: ActionsFiche, situation
   /** Les drapeaux de la tête : la place grise (4:3) tant qu'ils ne sont pas là. */
   function poserDrapeaux(m: ModeleFiche): void {
     drapeauxEl.hidden = !m.avecDrapeau;
+    sensEl.hidden = !m.sens;
+    sensEl.textContent = m.sens ?? '';
+    sourcesEl.textContent = remplir(T.sources, { sources: m.sources.join(' · ') });
     drapeauxEl.replaceChildren(
       ...(m.drapeaux.length
         ? m.drapeaux.map((src) => {
@@ -564,7 +583,7 @@ export function creerFeuille(zone: HTMLElement, actions: ActionsFiche, situation
     const statut = m.statut ? [creer('p', { class: 'fiche-statut' }, m.statut)] : [];
     // La carte de situation flotte à droite, à côté de « × » : sa place est là dès la pose (carte.css : .fiche-situation).
     const place = carte ? [carte.place({ terrain: m.terrain, id: m.id, sorte: m.sorte })] : [];
-    const t = creer('header', { class: 'fiche-tete' }, croix(() => actions.fermer()), avant, ...place, drapeauxEl, titre, ...statut);
+    const t = creer('header', { class: 'fiche-tete' }, croix(() => actions.fermer()), avant, ...place, drapeauxEl, titre, ...statut, sensEl);
     // Glissé vers le bas de 60 px ou plus, commencé sur la tête : la fiche se ferme (la feuille ne suit pas le doigt).
     let depart: number | null = null;
     t.addEventListener('pointerdown', (e) => {
@@ -667,7 +686,7 @@ export function creerFeuille(zone: HTMLElement, actions: ActionsFiche, situation
     }
     const pied: (HTMLElement | string)[] = [];
     if (m.wikipedia) pied.push(creer('p', {}, creer('a', { class: 'fiche-wikipedia', href: m.wikipedia, target: '_blank', rel: 'noopener' }, T.wikipedia)));
-    pied.push(creer('p', { class: 'fiche-sources' }, remplir(T.sources, { sources: m.sources.join(' · ') }), ' · ', creer('a', { href: '#credits', class: 'fiche-credits' }, T.credits)));
+    pied.push(creer('p', { class: 'fiche-sources' }, sourcesEl, ' · ', creer('a', { href: '#credits', class: 'fiche-credits' }, T.credits)));
     enfants.push(creer('footer', { class: 'fiche-pied' }, ...pied));
     return creer('div', { class: 'fiche-contenu' }, ...enfants);
   }
@@ -722,7 +741,8 @@ export function creerFeuille(zone: HTMLElement, actions: ActionsFiche, situation
     },
     drapeaux(adresses) {
       if (!modele) return;
-      modele = { ...modele, drapeaux: adresses };
+      const sens = modele.sorte === 'pays' ? sensFiche(modele.id) : null;
+      modele = { ...modele, drapeaux: adresses, ...(sens ? { sens: sens.texte, sources: [...new Set([...modele.sources, ...sens.sources])] } : {}) };
       poserDrapeaux(modele);
     },
     pleinEcran(i) {

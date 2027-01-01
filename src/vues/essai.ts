@@ -38,7 +38,7 @@ import type { FormeEtape } from '../srs/seance';
 import type { Terrain } from '../terrains';
 import { adresse, niveauDe, type Lancement } from './arbre';
 import { melanger, nomSerie, type Serie } from './cibles';
-import { anneauZone, cadrerVilles, chargementSujet, creer, croix, enTete, estPetite, etiquetteUtile, ficheDe, fmtKm, fmtS, idsSerie, lieuPose, ligneFiche, optionsNoter, pastillesPour, pointTouche, poserComparaison, poserEnonce, prechargerEnonces, RAYON_TOUCHE_PX, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
+import { ajouterSens, anneauZone, cadrerVilles, chargementSujet, creer, croix, enTete, estPetite, etiquetteUtile, ficheDe, fmtKm, fmtS, idsSerie, lieuPose, ligneFiche, optionsNoter, pastillesPour, pointTouche, poserComparaison, poserEnonce, prechargerEnonces, RAYON_TOUCHE_PX, rendreFocusLigne, texteAdmis, type ContexteVue, type Vue } from './commun';
 import { vueNommer, type ReponseNommer } from './nommer';
 import { vueRetournee } from './retournee';
 import { curseurCharge, rendu, voisinsCharges, type RenduSujet } from './sujets';
@@ -945,8 +945,10 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
       // Nommer : les touchers sur la carte ne répondent pas (cibles est vide), sauf pour passer la correction d'une
       // erreur (suite.ts) ; le curseur non plus (on y règle un nombre).
       if (nommer.enCours) return nommer.toucher();
+      // La carte retournée : de même, quand un oubli montre une phrase à lire.
+      if (retournee.enCours) return retournee.toucher();
       const id = courante();
-      if (!id || enAttente || nommer.enCours || retournee.enCours || qc) return;
+      if (!id || enAttente || nommer.enCours || qc) return;
       const carte = t.carte;
       const v = qv;
       if (v)
@@ -1005,6 +1007,7 @@ export function vueEssai(ctx: ContexteVue, o: OptionsEssai): VueEssai {
             ou: ecart === null && note.distance_km != null ? remplir(T.faux_ou, { km: fmtKm(note.distance_km) }) : '',
             suite: rs.fauxSuite(id),
           }));
+          ajouterSens(retro, rs.sens(id));
         }
         return { pick: r, cible: id, juste: note.juste, distance_km: note.distance_km };
       });

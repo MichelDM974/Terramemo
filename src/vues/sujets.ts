@@ -81,6 +81,7 @@
 import type { SorteAdmise } from '../map/acceptes';
 import { ADMET_EN_PLUS, capitalesChargees, type Capitale, type DonneesCapitales } from '../map/capitales';
 import { drapeauxCharges, type DonneesDrapeaux } from '../map/drapeaux';
+import { sensDrapeau } from '../map/drapeaux-sens';
 import { villesChargees, type Ville } from '../map/villes';
 import { mersChargees, mersPareilles, nomsMersCharges, parenteMer, zonesParties } from '../map/mers';
 import type { DonneesCarte } from '../map/donnees';
@@ -227,6 +228,11 @@ export interface RenduSujet {
    * Laos », « C'était : le Cambodge ») ; null sans rien à montrer.
    */
   comparaison(choisi: string, id: string): readonly [Contenu, Contenu] | null;
+  /**
+   * Après une erreur en Entraînement ou en séance : une phrase qui aide à retenir ce lieu (ce que veut dire son
+   * drapeau, #40) ; null sans rien à dire. Le rendu la donne d'office (rendu()). Ni les épreuves ni le quiz ne la montrent.
+   */
+  sens(id: string): string | null;
   /** Les lieux jamais leurres pour la question de ce lieu (qcm.choix, option exclus). */
   qcmExclus(id: string): ReadonlySet<string>;
   /** Deux lieux qui montrent la même chose, jamais ensemble parmi les choix (les jumeaux d'un drapeau ; qcm.choix, option pareils). */
@@ -318,7 +324,7 @@ export function nomDe(d: DonneesSujet, id: string): string {
 }
 
 /** Le rendu d'un sujet, sur ses textes, les données de son terrain et ses options. */
-export type Fabrique = (ts: TextesSujet, d: DonneesSujet, o: OptionsRendu) => Omit<RenduSujet, 'sujet' | 'textes' | 'etiquette' | 'ecart'> & Partial<Pick<RenduSujet, 'etiquette' | 'ecart'>>;
+export type Fabrique = (ts: TextesSujet, d: DonneesSujet, o: OptionsRendu) => Omit<RenduSujet, 'sujet' | 'textes' | 'etiquette' | 'ecart' | 'sens'> & Partial<Pick<RenduSujet, 'etiquette' | 'ecart' | 'sens'>>;
 
 /** Les textes de chaque sujet : une clé de moins qu'aux pays ne compile pas. */
 const TEXTES: Readonly<Record<SujetRendu, TextesSujet>> = textes.sujets;
@@ -494,6 +500,7 @@ const parDrapeau: Fabrique = (ts, d, o) => {
     retro: pays,
     // Le nom, le drapeau en tête : celui de l'énoncé pour la cible (tiré et fixé), le premier d'un autre pays.
     etiquette: (id) => ({ texte: pays(id), image: (o.epreuve ? null : tires.deja(id)) ?? de(id)?.montre ?? null }),
+    sens: (id) => sensDrapeau(id)?.texte ?? null,
     point: () => null,
     points: () => [],
     question: () => null,
@@ -733,7 +740,7 @@ export function rendu(sujet: string, d: DonneesSujet, o: OptionsRendu = {}): Ren
   const s = verifier(sujet);
   const f = FABRIQUES[s](TEXTES[s], d, o);
   // Sans étiquette propre au sujet : le nom de la zone (lieu).
-  return { sujet: s, textes: TEXTES[s], etiquette: (id) => ({ texte: f.lieu(id) }), ecart: () => null, ...f };
+  return { sujet: s, textes: TEXTES[s], etiquette: (id) => ({ texte: f.lieu(id) }), ecart: () => null, sens: () => null, ...f };
 }
 
 /**

@@ -375,6 +375,11 @@ export function ecrireRetro(retro: HTMLElement, texte: string, lu: boolean | 'su
   else retro.textContent = texte;
 }
 
+/** Sous la rétroaction d'une erreur, la phrase qui aide à retenir le lieu (RenduSujet.sens) ; rien sans elle. */
+export function ajouterSens(retro: HTMLElement, sens: string | null): void {
+  if (sens) retro.append(creer('span', { class: 'retro-sens' }, sens));
+}
+
 /** La ligne de séance après la rétroaction ; sans « · » quand rien ne se voit devant elle. */
 export function ajouterLigneSeance(retro: HTMLElement, ligne: string, lu = false): void {
   retro.append(creer('span', { class: 'seance-ligne' }, lu ? ligne : ` · ${ligne}`));

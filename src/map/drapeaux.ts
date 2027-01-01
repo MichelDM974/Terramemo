@@ -17,6 +17,8 @@
 // leurres du quiz à partir du niveau moyen (D41 e, § 9.2 ; jamais en
 // Entraînement, où les voisins viennent d'abord).
 
+import { chargerSens } from './drapeaux-sens';
+
 /** Une ligne de drapeaux.json, telle que servie. */
 export interface LigneDrapeaux {
   pays: string;
@@ -100,7 +102,8 @@ let enCours: Promise<DonneesDrapeaux> | null = null;
 export function chargerDrapeaux(lire: Lecteur = lireHttp, base = '/geo/'): Promise<DonneesDrapeaux> {
   if (charges) return Promise.resolve(charges);
   if (!enCours) {
-    const p = Promise.resolve(lire(`${base}drapeaux.json`)).then((m) => {
+    // Les significations (#40) avec lui : chargerSens ne lève jamais, et ne lit rien tant qu'elles ne sont pas relues.
+    const p = Promise.all([lire(`${base}drapeaux.json`), chargerSens()]).then(([m]) => {
       charges = lireDrapeaux(m as ManifesteDrapeaux, base);
       return charges;
     });
