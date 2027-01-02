@@ -11,7 +11,7 @@
 
 /**
  * Les textes sont-ils relus par l'utilisateur ? Tous l'ont été, lot par lot
- * (30 puis 42, depuis le 01/01/2027). À false, ils ne sont ni chargés ni montrés (même règle que
+ * (depuis le 01/01/2027). À false, ils ne sont ni chargés ni montrés (même règle que
  * LIGNES_RELUES, src/fiches/relues.ts) : un texte ajouté attend sa relecture
  * avant d'entrer dans le fichier.
  */
