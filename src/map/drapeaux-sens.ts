@@ -1,5 +1,5 @@
-// La signification des drapeaux (#40, essai sur 30 pays, ceux qui se
-// confondent d'abord) : une à trois phrases courtes par drapeau, écrites à la main
+// La signification des drapeaux (#40, par lots relus, les pays qui
+// se confondent d'abord) : une à trois phrases courtes par drapeau, écrites à la main
 // dans drapeaux-sens.fr.json d'après le World Factbook (« fb », miroir figé de
 // geodata/fiches-sources.mjs) et Wikipédia (« wp:<langue>:<révision> », des
 // faits repris, aucun extrait). Montrées sous le drapeau dans la fiche du pays,
@@ -10,8 +10,8 @@
 // au premier affichage. Son échec (hors ligne) ne coûte que ces phrases.
 
 /**
- * Les textes sont-ils relus par l'utilisateur ? Les 30 l'ont été et sont validés
- * le 01/01/2027. À false, ils ne sont ni chargés ni montrés (même règle que
+ * Les textes sont-ils relus par l'utilisateur ? Tous l'ont été, lot par lot
+ * (30 puis 42, depuis le 01/01/2027). À false, ils ne sont ni chargés ni montrés (même règle que
  * LIGNES_RELUES, src/fiches/relues.ts) : un texte ajouté attend sa relecture
  * avant d'entrer dans le fichier.
  */

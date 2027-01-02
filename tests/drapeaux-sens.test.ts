@@ -32,9 +32,9 @@ afterEach(() => {
 });
 
 describe('les textes', () => {
-  it('30 pays du manifeste, jumeaux compris des deux côtés ; courts, ponctués, apostrophes courbes, et au moins une source bien formée', () => {
+  it('72 pays du manifeste, jumeaux compris des deux côtés ; courts, ponctués, apostrophes courbes, et au moins une source bien formée', () => {
     const lignes = Object.entries(SENS);
-    expect(lignes).toHaveLength(30);
+    expect(lignes).toHaveLength(72);
     const connus = new Map(manifeste.pays.map((l) => [l.pays, l]));
     for (const [id, { texte, sources }] of lignes) {
       expect(connus.has(id), id).toBe(true);
